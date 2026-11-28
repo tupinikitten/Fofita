@@ -23,7 +23,7 @@ int video_config_ler_linha(VideoPrefs *p, const char *linha) {
     if (!strncmp(linha, "video_escala=", 13)) {
         if (numero(linha + 13, &v) && v >= 0 && v <= 2) p->escala = v;
     } else if (!strncmp(linha, "video_filtro=", 13)) {
-        if (numero(linha + 13, &v) && v >= 0 && v <= 1) p->filtro = v;
+        if (numero(linha + 13, &v) && v >= 0 && v < VIDEO_FILTRO_TOTAL) p->filtro = v;
     } else if (!strncmp(linha, "video_proporcao=", 16)) {
         /* Valores antigos (ex.: 4:3 forcado = 2) migram para o original. */
         if (numero(linha + 16, &v)) p->proporcao = (v == 1);

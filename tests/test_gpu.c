@@ -9,6 +9,7 @@
 #include <string.h>
 #include "../shader_manager.h"
 #include "../game_video.h"
+#include "../video_config.h"
 #include "test_util.h"
 #include "test_grade.h"
 
@@ -276,6 +277,24 @@ static void testar_pipeline(const char *dir) {
     video_shader = SHADER_NENHUM;
     enviar_ao_video(160, 144);
     conferir_tela(160, 144, 4, 0, "sem shader");
+    video_filtro = VIDEO_FILTRO_SHARP;
+    conferir_tela(160, 144, 4, 0, "sharp inteiro");
+    SDL_SetWindowSize(janela, 535, 482);
+    esperar_janela(535, 482);
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    SDL_RenderClear(renderer);
+    game_video_desenhar("gb");
+    VERIFICAR(SDL_GetRenderTarget(renderer)==NULL, "sharp restaurou alvo");
+    unsigned char px[4] = {0};
+    SDL_Rect amostra={100,100,1,1};
+    VERIFICAR(SDL_RenderReadPixels(renderer,&amostra,SDL_PIXELFORMAT_RGBA32,px,4)==0 && px[0]>250 && px[1]<5, "sharp preserva interior vermelho");
+    amostra.x=267;
+    VERIFICAR(SDL_RenderReadPixels(renderer,&amostra,SDL_PIXELFORMAT_RGBA32,px,4)==0, "sharp le transicao");
+    printf("  sharp fracionario borda: %u,%u,%u\n",px[0],px[1],px[2]);
+    if (SDL_RenderTargetSupported(renderer))
+        VERIFICAR(px[0]>70 && px[0]<185 && px[1]>70 && px[1]<185, "sharp interpola borda central: %u,%u",px[0],px[1]);
+    SDL_RenderPresent(renderer);
+    video_filtro = VIDEO_FILTRO_NITIDO;
 
     descartar_textura_jogo(); shader_limpar_falha();
     video_shader = SHADER_SLANG_TESTE;

@@ -55,6 +55,10 @@ static void testar_config(const char *dir) {
     VERIFICAR(p.escala == 2, "escala invalida deve ser ignorada");
     video_config_ler_linha(&p, "video_filtro=1\r\n");
     VERIFICAR(p.filtro == 1, "linha CRLF");
+    video_config_ler_linha(&p, "video_filtro=2\n");
+    VERIFICAR(p.filtro == VIDEO_FILTRO_SHARP, "sharp bilinear");
+    video_config_ler_linha(&p, "video_filtro=3\n");
+    VERIFICAR(p.filtro == VIDEO_FILTRO_SHARP, "filtro invalido ignorado");
     video_config_ler_linha(&p, "video_proporcao=2\n");
     VERIFICAR(p.proporcao == 0, "4:3 forcado antigo migra para original");
     video_config_ler_linha(&p, "video_proporcao=1");
@@ -72,7 +76,7 @@ static void testar_config(const char *dir) {
 
     char caminho[1024];
     snprintf(caminho, sizeof(caminho), "%s/cfg_teste.cfg", dir);
-    VideoPrefs gravado = {1, 1, 1, SHADER_SLANG_TESTE}, lido;
+    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, 1, SHADER_SLANG_TESTE}, lido;
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;

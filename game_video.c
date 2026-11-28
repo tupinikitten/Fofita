@@ -1,6 +1,7 @@
 #include "game_video.h"
 #include "shader_manager.h"
 #include "video_math.h"
+#include "video_config.h"
 #include "video_audio.h"
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,14 @@ static size_t quadro_capacidade;
 static int quadro_w, quadro_h, quadro_novo;
 static Uint32 quadro_formato;
 static SDL_Texture *textura_slang;
+static SDL_Texture *textura_sharp;
+static int sharp_w, sharp_h;
+
+static void descartar_sharp(void) {
+    if (textura_sharp) SDL_DestroyTexture(textura_sharp);
+    textura_sharp = NULL;
+    sharp_w = sharp_h = 0;
+}
 static int slang_w, slang_h, slang_valida;
 
 static void descartar_saida_slang(void) {
@@ -27,6 +36,7 @@ static void descartar_saida_slang(void) {
 
 void descartar_textura_jogo(void) {
     shader_fechar();
+    descartar_sharp();
     descartar_saida_slang();
     free(quadro);
     quadro = NULL;
@@ -73,7 +83,7 @@ void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, s
             /* Game textures use nearest-neighbor scaling independently of the
                linear filtering used by PNGs and other interface assets. */
 #if SDL_VERSION_ATLEAST(2, 0, 12)
-            if (SDL_SetTextureScaleMode(textura_jogo, video_filtro ? SDL_ScaleModeLinear : SDL_ScaleModeNearest) != 0)
+            if (SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ? SDL_ScaleModeLinear : SDL_ScaleModeNearest) != 0)
                 SDL_Log("Nao foi possivel ativar escala nearest: %s", SDL_GetError());
 #endif
         }
@@ -118,6 +128,46 @@ static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
     return slang_valida ? textura_slang : NULL;
 }
 
+/* Sharp Bilinear: nearest inteiro, depois linear; sem readback ou DLL extra. */
+static int desenhar_sharp(const SDL_Rect *d, int fw, int fh) {
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    int sx = d->w / fw, sy = d->h / fh;
+    SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeNearest);
+    if (d->w % fw == 0 && d->h % fh == 0) return 0;
+    if (sx < 1 || sy < 1 || (sx == 1 && sy == 1)) {
+        SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeLinear);
+        return 0;
+    }
+    if (fw > 4096 || fh > 4096 || !SDL_RenderTargetSupported(renderer) ||
+        SDL_GetRenderTarget(renderer)) return 0;
+    if (sx > 4096 / fw) sx = 4096 / fw;
+    if (sy > 4096 / fh) sy = 4096 / fh;
+    int iw = fw*sx, ih = fh*sy;
+    if (!textura_sharp || iw != sharp_w || ih != sharp_h) {
+        descartar_sharp();
+        textura_sharp = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+                                          SDL_TEXTUREACCESS_TARGET, iw, ih);
+        if (!textura_sharp) return 0;
+        if (SDL_SetTextureScaleMode(textura_sharp, SDL_ScaleModeLinear) != 0 ||
+            SDL_SetTextureBlendMode(textura_sharp, SDL_BLENDMODE_NONE) != 0) {
+            descartar_sharp();
+            return 0;
+        }
+        sharp_w = iw; sharp_h = ih;
+    }
+    if (SDL_SetRenderTarget(renderer, textura_sharp) != 0) return 0;
+    int ok = SDL_RenderCopy(renderer, textura_jogo, NULL, NULL) == 0;
+    if (SDL_SetRenderTarget(renderer, NULL) != 0) {
+        SDL_Log("Sharp Bilinear: falha ao restaurar alvo SDL: %s", SDL_GetError());
+        return 1;
+    }
+    return ok && SDL_RenderCopy(renderer, textura_sharp, NULL, d) == 0;
+#else
+    (void)d; (void)fw; (void)fh;
+    return 0;
+#endif
+}
+
 void game_video_desenhar(const char *console_id) {
     if (!textura_jogo) return;
 
@@ -133,5 +183,13 @@ void game_video_desenhar(const char *console_id) {
         return;
 
     SDL_Texture *com_shader = aplicar_slang(destino.w, destino.h);
+    if (!com_shader && video_filtro == VIDEO_FILTRO_SHARP) {
+        if (desenhar_sharp(&destino, jogo_w, jogo_h)) return;
+    }
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    else if (!com_shader)
+        SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ?
+                               SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+#endif
     SDL_RenderCopy(renderer, com_shader ? com_shader : textura_jogo, NULL, &destino);
 }

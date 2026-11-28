@@ -274,3 +274,11 @@ Após o checklist manual em GPU real (incluindo a média por quadro do log): V2.
 ## V2.2c.3 — correção da grade em escala fracionária (28/11/2026)
 
 Validação manual inicial **não aprovada visualmente**: capturas da usuária mostram faixas, moiré e irregularidade da grade ao redimensionar. O preset usava limiar binário em coordenadas de texel; os testes anteriores privilegiavam escalas inteiras. Substituído por integração da cobertura da faixa escura por pixel de saída, usando SourceSize/OutputSize, mantendo cor, proporção e fallback. Referência CPU por interseção geométrica e testes de fundo branco em dimensões fracionárias, anisotrópicas e redução; atualizadas as expectativas de imagem dos testes existentes. A correção ainda exige CI e confirmação em GPU real; não concluir que toda irregularidade (inclusive possível artefato temporal/driver) desapareceu. V2.3 permanece posterior à validação.
+
+### Validação da correção de grade
+
+CI 46152880915 aprovado; usuária confirmou grade Slang uniforme. Métricas de desempenho em GPU física não recebidas. Usuária informou ter aberto issue para solicitar licença do Pixel Transparency; redistribuição continua bloqueada até autorização explícita.
+
+## V2.3a — Sharp Bilinear
+
+Opção Filtragem > Sharp Bilinear (valor 2; preserva Nitida=0 e Suave=1). Duas passagens SDL: nearest para textura intermediária de escala inteira por eixo e linear até o destino. Escala inteira usa nearest diretamente; escalas pequenas usam linear. Sem novas dependências ou readback; fallback nearest se alvo intermediário indisponível. Shader Slang ativo tem precedência nesta etapa, sem composição dos filtros; se Slang falhar, aplica-se filtro escolhido ao frame original. Testes de configuração e imagem em escala inteira e fracionária adicionados. CI e validação visual pendentes. Widescreen adaptativo fica em V2.3b.

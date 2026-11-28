@@ -1249,7 +1249,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 switch(opcao_configuracoes) {
                 case 0: video_proporcao=(video_proporcao+1)%2; break;
                 case 1: video_escala=(video_escala+1)%3; break;
-                case 2: video_filtro=!video_filtro; break;
+                case 2: video_filtro=(video_filtro+1)%VIDEO_FILTRO_TOTAL; break;
                 case 3: video_shader=(video_shader+1)%SHADER_TOTAL; shader_limpar_falha(); break;
                 case 4: video_proporcao=video_escala=video_filtro=video_shader=0; shader_limpar_falha(); break;
                 case 5: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
@@ -2223,7 +2223,7 @@ void ui_menu_desenhar(void) {
                     switch(i) {
                     case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",ratios[video_proporcao]); break;
                     case 1: snprintf(nome,sizeof(nome),"Balanceamento: %s",escalas[video_escala]); break;
-                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_filtro?"Suave":"Nitida"); break;
+                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
                     case 3: {
                         const char *shaders[SHADER_TOTAL]={"Nenhum","Passthrough (teste)","Slang (teste)"};
                         snprintf(nome,sizeof(nome),"Shader: %s%s",shaders[video_shader],
