@@ -80,6 +80,10 @@ static void testar_config(const char *dir) {
     VERIFICAR(p.proporcao == 1, "pixels quadrados");
     video_config_ler_linha(&p,"video_proporcao=3\n");
     VERIFICAR(p.proporcao==VIDEO_PROP_ADAPTATIVO,"adaptativo");
+    video_config_ler_linha(&p,"video_proporcao=4\n");
+    VERIFICAR(p.proporcao==VIDEO_PROP_CONVENCIONAL,"convencional");
+    video_config_ler_linha(&p,"video_proporcao=99\n");
+    VERIFICAR(p.proporcao==VIDEO_PROP_ORIGINAL,"proporcao invalida");
     video_config_ler_linha(&p, "video_shader=1\n");
     VERIFICAR(p.shader == SHADER_PASSTHROUGH, "config antiga de passthrough");
     video_config_ler_linha(&p, "video_shader=2\n");
@@ -93,7 +97,7 @@ static void testar_config(const char *dir) {
 
     char caminho[1024];
     snprintf(caminho, sizeof(caminho), "%s/cfg_teste.cfg", dir);
-    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, VIDEO_PROP_ADAPTATIVO, SHADER_SLANG_TESTE}, lido;
+    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, VIDEO_PROP_CONVENCIONAL, SHADER_SLANG_TESTE}, lido;
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;

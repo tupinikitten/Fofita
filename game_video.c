@@ -235,14 +235,18 @@ void game_video_desenhar(const char *console_id) {
         return;
 
     SDL_Rect amplo;
-    int adaptativo = video_proporcao == VIDEO_PROP_ADAPTATIVO &&
+    int expandir = (video_proporcao == VIDEO_PROP_ADAPTATIVO ||
+                    video_proporcao == VIDEO_PROP_CONVENCIONAL) &&
         video_destino_adaptativo(janela_w, &destino, &amplo);
+    int adaptativo = expandir && video_proporcao == VIDEO_PROP_ADAPTATIVO;
+    int convencional = expandir && video_proporcao == VIDEO_PROP_CONVENCIONAL;
+    const SDL_Rect *saida = convencional ? &amplo : &destino;
     /* Slang controla a propria amostragem; a geometria final independe do shader. */
-    SDL_Texture *fonte = aplicar_slang(destino.w, destino.h);
+    SDL_Texture *fonte = aplicar_slang(saida->w, saida->h);
     if (!fonte) {
         if (video_filtro == VIDEO_FILTRO_SHARP) {
             int falha_alvo = 0;
-            fonte = preparar_sharp(&destino, jogo_w, jogo_h, &falha_alvo, adaptativo);
+            fonte = preparar_sharp(saida, jogo_w, jogo_h, &falha_alvo, adaptativo);
             if (falha_alvo) return;
         }
 #if SDL_VERSION_ATLEAST(2, 0, 12)
@@ -253,5 +257,5 @@ void game_video_desenhar(const char *console_id) {
         if (!fonte) fonte = textura_jogo;
     }
     if (adaptativo && desenhar_adaptativo(fonte, &destino, &amplo)) return;
-    SDL_RenderCopy(renderer, fonte, NULL, &destino);
+    SDL_RenderCopy(renderer, fonte, NULL, saida);
 }

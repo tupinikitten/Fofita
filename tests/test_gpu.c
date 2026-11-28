@@ -267,8 +267,8 @@ static void enviar_ao_video(int w, int h) {
     free(q.dados);
 }
 
-static void conferir_adaptativo(const char *rotulo, int efeito) {
-    video_proporcao = VIDEO_PROP_ADAPTATIVO;
+static void conferir_widescreen(const char *rotulo, int efeito, int modo) {
+    video_proporcao = modo;
     SDL_SetWindowSize(janela,640,360);
     esperar_janela(640,360);
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
@@ -317,11 +317,14 @@ static void testar_pipeline(const char *dir) {
     VERIFICAR(SDL_QueryTexture(textura_jogo,&fmt_real,NULL,NULL,NULL)==0 && fmt_real==SDL_PIXELFORMAT_ARGB8888, "mudanca de formato sem mudar resolucao");
     conferir_tela(160,144,4,0,"apos mudanca de formato");
     video_filtro = VIDEO_FILTRO_NITIDO;
-    conferir_adaptativo("adaptativo nitido",0);
+    conferir_widescreen("adaptativo nitido",0,VIDEO_PROP_ADAPTATIVO);
+    conferir_widescreen("convencional nitido",0,VIDEO_PROP_CONVENCIONAL);
     video_filtro = VIDEO_FILTRO_SUAVE;
-    conferir_adaptativo("adaptativo suave",0);
+    conferir_widescreen("adaptativo suave",0,VIDEO_PROP_ADAPTATIVO);
+    conferir_widescreen("convencional suave",0,VIDEO_PROP_CONVENCIONAL);
     video_filtro = VIDEO_FILTRO_SHARP;
-    conferir_adaptativo("adaptativo sharp",0);
+    conferir_widescreen("adaptativo sharp",0,VIDEO_PROP_ADAPTATIVO);
+    conferir_widescreen("convencional sharp",0,VIDEO_PROP_CONVENCIONAL);
     conferir_tela(160, 144, 4, 0, "sharp inteiro");
     SDL_SetWindowSize(janela, 535, 482);
     esperar_janela(535, 482);
@@ -344,9 +347,11 @@ static void testar_pipeline(const char *dir) {
     video_shader = SHADER_SLANG_TESTE;
     enviar_ao_video(160, 144);
     conferir_tela(160, 144, 4, 1, "slang 4x");
-    conferir_adaptativo("adaptativo slang",1);
+    conferir_widescreen("adaptativo slang",1,VIDEO_PROP_ADAPTATIVO);
+    conferir_widescreen("convencional slang",1,VIDEO_PROP_CONVENCIONAL);
     video_filtro = VIDEO_FILTRO_SHARP;
-    conferir_adaptativo("adaptativo slang com preferencia sharp",1);
+    conferir_widescreen("adaptativo slang com preferencia sharp",1,VIDEO_PROP_ADAPTATIVO);
+    conferir_widescreen("convencional slang com preferencia sharp",1,VIDEO_PROP_CONVENCIONAL);
     video_filtro = VIDEO_FILTRO_NITIDO;
     conferir_tela(160, 144, 3, 1, "slang apos redimensionar");
     enviar_ao_video(256, 240); /* core muda a resolucao durante o jogo */
