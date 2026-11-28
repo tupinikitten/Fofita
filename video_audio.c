@@ -1,10 +1,15 @@
 #include "video_audio.h"
 #include <SDL2/SDL_image.h>
+#include <math.h>
+#include <limits.h>
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
 SDL_AudioDeviceID dispositivo_audio;
 static SDL_AudioDeviceID dispositivo_ui = 0;
+static SDL_AudioStream *conversao_jogo = NULL;
+static int taxa_jogo = 44100;
+static int audio_jogo_valido = 1;
 static Uint8 *sons_ui[2] = {NULL,NULL};
 static Uint32 tamanhos_ui[2] = {0,0};
 static Uint32 ultimo_som_navegacao = 0;
@@ -94,12 +99,18 @@ void configurar_video_menu(void) {
     SDL_RenderSetScale(renderer, 1.0f, 1.0f);
     SDL_RenderSetLogicalSize(renderer, FOFITA_UI_W, FOFITA_UI_H);
     modo_menu_ativo=1;
+#if SDL_VERSION_ATLEAST(2,0,18)
+    SDL_RenderSetVSync(renderer,1);
+#endif
 }
 
 void configurar_video_jogo(void) {
     if(dispositivo_ui) SDL_ClearQueuedAudio(dispositivo_ui);
     if (!renderer) return;
     modo_menu_ativo=0;
+#if SDL_VERSION_ATLEAST(2,0,18)
+    SDL_RenderSetVSync(renderer,0); /* relogio do core controla a cadencia */
+#endif
     SDL_RenderSetLogicalSize(renderer,0,0);
     SDL_RenderSetScale(renderer,1.0f,1.0f);
     SDL_RenderSetViewport(renderer,NULL);
@@ -150,6 +161,7 @@ void fechar_video_audio(void) {
         sons_ui[i]=NULL;
         tamanhos_ui[i]=0;
     }
+    if (conversao_jogo) { SDL_FreeAudioStream(conversao_jogo); conversao_jogo=NULL; }
     if (dispositivo_audio) {
         SDL_CloseAudioDevice(dispositivo_audio);
         dispositivo_audio=0;
@@ -163,14 +175,49 @@ void fechar_video_audio(void) {
 
 void limpar_audio(void) {
     if (dispositivo_audio) SDL_ClearQueuedAudio(dispositivo_audio);
+    if (conversao_jogo) SDL_AudioStreamClear(conversao_jogo);
 }
 
-void retro_audio_sample_cb(int16_t left, int16_t right) {
-    int16_t frame[2] = {left, right};
-    SDL_QueueAudio(dispositivo_audio, frame, sizeof(frame));
+void configurar_taxa_audio(double taxa) {
+    limpar_audio();
+    if (conversao_jogo) SDL_FreeAudioStream(conversao_jogo);
+    conversao_jogo = NULL;
+    taxa_jogo = isfinite(taxa) && taxa>=8000 && taxa<=192000 ? (int)(taxa+0.5) : 44100;
+    audio_jogo_valido = 1;
+    if (taxa_jogo != 44100) {
+        conversao_jogo = SDL_NewAudioStream(AUDIO_S16SYS,2,taxa_jogo,AUDIO_S16SYS,2,44100);
+        if (!conversao_jogo) {
+            audio_jogo_valido = 0;
+            SDL_Log("Audio: conversao indisponivel: %s",SDL_GetError());
+        }
+    }
 }
 
 size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames) {
-    SDL_QueueAudio(dispositivo_audio, data, frames * 2 * sizeof(int16_t));
+    if (!data || !frames || frames > INT_MAX/4) return 0;
+    if (!dispositivo_audio || !audio_jogo_valido) return frames;
+    /* Limitar backlog a ~250 ms: evita acumulo indefinido em sobrecarga. */
+    if (SDL_GetQueuedAudioSize(dispositivo_audio) > 44100u) {
+        if (conversao_jogo) SDL_AudioStreamClear(conversao_jogo);
+        return frames;
+    }
+    if (!conversao_jogo) {
+        if (SDL_QueueAudio(dispositivo_audio,data,(Uint32)(frames*4)) != 0) return 0;
+    } else {
+        if (SDL_AudioStreamPut(conversao_jogo,data,(int)(frames*4)) != 0) return 0;
+        int16_t bloco[2048];
+        int n;
+        while ((n=SDL_AudioStreamGet(conversao_jogo,bloco,sizeof(bloco)))>0) {
+            if (SDL_QueueAudio(dispositivo_audio,bloco,(Uint32)n)!=0) {
+                SDL_AudioStreamClear(conversao_jogo);
+                return 0;
+            }
+        }
+    }
     return frames;
+}
+
+void retro_audio_sample_cb(int16_t left, int16_t right) {
+    int16_t frame[2] = {left,right};
+    retro_audio_sample_batch_cb(frame,1);
 }

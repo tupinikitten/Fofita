@@ -1,6 +1,7 @@
 #include "libretro_core.h"
 #include "video_audio.h" // Usamos isto para ligar o áudio e o vídeo
 #include "libretro.h"
+#include "frame_clock.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
@@ -16,6 +17,9 @@ bool (*core_load_game)(const struct retro_game_info*);
 void (*core_unload_game)(void);
 void (*core_run_ptr)(void);
 void (*core_deinit)(void);
+static void (*core_get_av_info)(struct retro_system_av_info *);
+static double fps_core = 60.0;
+double core_fps(void) { return fps_core; }
 
 HMODULE core_dll = NULL;
 
@@ -72,10 +76,11 @@ bool init_core(const char* core_path) {
     core_unload_game = (void (*)(void))GetProcAddress(core_dll, "retro_unload_game");
     core_run_ptr = (void (*)(void))GetProcAddress(core_dll, "retro_run");
     core_deinit = (void (*)(void))GetProcAddress(core_dll, "retro_deinit");
+    core_get_av_info = (void (*)(struct retro_system_av_info *))GetProcAddress(core_dll,"retro_get_system_av_info");
 
     if (!core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
         !core_set_input_poll || !core_set_input_state || !core_init || !core_load_game ||
-        !core_run_ptr || !core_deinit) {
+        !core_run_ptr || !core_deinit || !core_get_av_info) {
         printf("Erro: %s nao parece ser um nucleo libretro valido.\n", core_path);
         FreeLibrary(core_dll);
         core_dll = NULL;
@@ -141,6 +146,11 @@ bool load_game(const char* game_path) {
     }
 
     jogo_carregado = 1;
+    struct retro_system_av_info av = {0};
+    core_get_av_info(&av);
+    fps_core = frame_fps_valido(av.timing.fps);
+    configurar_taxa_audio(av.timing.sample_rate);
+    SDL_Log("Core: %.3f FPS, audio %.1f Hz",fps_core,av.timing.sample_rate);
     return true;
 }
 
@@ -163,4 +173,6 @@ void close_core(void) {
     core_dll = NULL;
     core_run_ptr = NULL;
     core_deinit = NULL;
+    core_get_av_info = NULL;
+    fps_core = 60.0;
 }

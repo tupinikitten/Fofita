@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../video_math.h"
+#include "../frame_clock.h"
 #include "../video_config.h"
 #include "../shader_manager.h"
 #include "test_util.h"
@@ -16,6 +17,17 @@ static void destino(int jw, int jh, int gw, int gh, const char *id, float core,
     VERIFICAR(ok && r.x == x && r.y == y && r.w == w && r.h == h,
               "%s %dx%d em %dx%d modo=%d escala=%d -> %d,%d %dx%d (esperado %d,%d %dx%d)",
               id ? id : "?", gw, gh, jw, jh, modo, escala, r.x, r.y, r.w, r.h, x, y, w, h);
+}
+
+static void testar_relogio(void) {
+    double p=10.0;
+    VERIFICAR(frame_clock_devidos(9.99,&p,60)==0,"nao antecipar frame");
+    VERIFICAR(frame_clock_devidos(10.0,&p,60)==1,"primeiro frame");
+    VERIFICAR(fabs(p-(10.0+1.0/60))<1e-9,"periodo 60");
+    VERIFICAR(frame_clock_devidos(11.0,&p,60)==3 && p>11.0,"recuperacao limitada");
+    p=0;
+    VERIFICAR(frame_clock_devidos(0,&p,50)==1 && fabs(p-0.02)<1e-9,"PAL 50 Hz");
+    VERIFICAR(frame_fps_valido(NAN)==60 && frame_fps_valido(0)==60,"fps invalido");
 }
 
 static void testar_proporcao(void) {
@@ -187,6 +199,7 @@ int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "uso: %s dir stub_abi stub_incompleto\n", argv[0]); return 2; }
     SDL_SetMainReady();
     if (SDL_Init(0) != 0) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
+    testar_relogio();
     testar_proporcao();
     testar_config(argv[1]);
     testar_pixels();

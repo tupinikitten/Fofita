@@ -27,6 +27,7 @@ bool init_video_audio(void);
 void fechar_video_audio(void);
 /* Chamadas ao voltar ao menu: o proximo jogo pode ter outro tamanho/formato de video. */
 void limpar_audio(void);
+void configurar_taxa_audio(double taxa);
 
 /* Efeitos de interface em dispositivo independente do audio Libretro. */
 typedef enum { UI_SOM_NAVEGACAO, UI_SOM_TROCA } UiSom;

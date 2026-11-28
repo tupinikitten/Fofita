@@ -12,6 +12,7 @@
 #include "console_registry.h"
 #include "ui_carousel.h"
 #include "ui_menu.h"
+#include "frame_clock.h"
 
 /* true enquanto o menu esta na tela; input.c usa isto para nao repassar teclas ao jogo. */
 bool em_menu = true;
@@ -86,6 +87,8 @@ int main(int argc, char *argv[]) {
         controle=SDL_GameControllerOpen(0);
     ui_menu_controle_conectado(controle!=NULL);
 
+    double proximo = 0.0, fps_anterior = 0.0;
+    const double freq = (double)SDL_GetPerformanceFrequency();
     while (rodando) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
@@ -213,6 +216,16 @@ int main(int argc, char *argv[]) {
             } else direcao_dpad=0;
         }
 
+        if (!rodando) break;
+        if (!em_menu) {
+            double agora = SDL_GetPerformanceCounter()/freq;
+            double fps = core_fps();
+            if (fps_anterior != fps) { proximo = agora; fps_anterior = fps; }
+            int devidos = frame_clock_devidos(agora,&proximo,fps);
+            if (!devidos) { SDL_Delay(1); continue; }
+            for (int i=0;i<devidos;++i) run_core();
+        } else fps_anterior = 0.0;
+
         /* O fundo preto tambem preenche as barras do video em letterbox. */
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -220,13 +233,12 @@ int main(int argc, char *argv[]) {
         if (em_menu) {
             ui_menu_desenhar();
         } else {
-            run_core();
             const ConsoleConfig *console = ui_menu_console_atual();
             game_video_desenhar(console ? console->id : NULL);
         }
 
         SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        if (em_menu) SDL_Delay(8);
     }
 
     if (controle) SDL_GameControllerClose(controle);
