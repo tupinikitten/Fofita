@@ -292,6 +292,20 @@ static void testar_pipeline(const char *dir) {
     Uint32 fmt_real = 0;
     VERIFICAR(SDL_QueryTexture(textura_jogo,&fmt_real,NULL,NULL,NULL)==0 && fmt_real==SDL_PIXELFORMAT_ARGB8888, "mudanca de formato sem mudar resolucao");
     conferir_tela(160,144,4,0,"apos mudanca de formato");
+    video_proporcao = VIDEO_PROP_ADAPTATIVO;
+    video_filtro = VIDEO_FILTRO_NITIDO;
+    SDL_SetWindowSize(janela,640,360);
+    esperar_janela(640,360);
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    SDL_RenderClear(renderer);
+    game_video_desenhar("gb");
+    unsigned char lateral[4]={0};
+    SDL_Rect ponto={5,180,1,1};
+    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto,SDL_PIXELFORMAT_RGBA32,lateral,4)==0,"ler lateral adaptativa");
+    /* Alguns backends podem nao oferecer geometria; original e fallback valido. */
+    printf("  adaptativo lateral: %u,%u,%u\n",lateral[0],lateral[1],lateral[2]);
+    SDL_RenderPresent(renderer);
+    video_proporcao = VIDEO_PROP_QUADRADOS;
     video_filtro = VIDEO_FILTRO_SHARP;
     conferir_tela(160, 144, 4, 0, "sharp inteiro");
     SDL_SetWindowSize(janela, 535, 482);

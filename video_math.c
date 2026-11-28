@@ -1,5 +1,6 @@
 #include "video_math.h"
 #include <string.h>
+#include <math.h>
 
 float video_proporcao_console(const char *id) {
     if (!id) return 0.0f;
@@ -25,10 +26,11 @@ int video_calcular_destino(int janela_w, int janela_h, int jogo_w, int jogo_h,
 
     float nativa = (float)jogo_w / jogo_h;
     float proporcao = video_proporcao_console(console_id);
-    if (proporcao <= 0.0f) proporcao = proporcao_core > 0.0f ? proporcao_core : nativa;
+    if (proporcao <= 0.0f) proporcao = isfinite(proporcao_core) && proporcao_core > 0.0f && proporcao_core <= 1000.0f && proporcao_core >= 0.001f ? proporcao_core : nativa;
     if (modo_proporcao == 1) proporcao = nativa;
     int destino_w = janela_w;
-    int destino_h = (int)(destino_w / proporcao + 0.5f);
+    int destino_h = (double)destino_w / proporcao > janela_h ? janela_h : (int)((double)destino_w / proporcao + 0.5);
+    if ((double)destino_w / proporcao > janela_h) destino_w = (int)((double)janela_h * proporcao + 0.5);
 
     if (destino_h > janela_h) {
         destino_h = janela_h;
@@ -49,6 +51,27 @@ int video_calcular_destino(int janela_w, int janela_h, int jogo_w, int jogo_h,
     destino->w = destino_w;
     destino->h = destino_h;
     return 1;
+}
+
+int video_destino_adaptativo(int janela_w, const SDL_Rect *original, SDL_Rect *destino) {
+    if (!original || !destino || janela_w <= 0 || original->w <= 0 ||
+        original->h <= 0 || original->w >= janela_w) return 0;
+    double alvo = (double)original->h * 16.0 / 9.0;
+    int w = alvo >= janela_w ? janela_w : (int)(alvo + 0.5);
+    if (w <= original->w) return 0;
+    *destino = *original;
+    destino->w = w;
+    destino->x = (janela_w - w) / 2;
+    return 1;
+}
+
+float video_adaptativo_x(float u, float razao) {
+    if (!isfinite(u) || !isfinite(razao)) return 0.0f;
+    if (u <= 0.0f) return 0.0f;
+    if (u >= 1.0f) return 1.0f;
+    if (razao <= 0.0f || razao >= 1.0f) return u;
+    float t = 2.0f*u - 1.0f;
+    return 0.5f + 0.5f*(razao*t + (1.0f-razao)*t*t*t);
 }
 
 int video_frame_para_rgba(const void *origem, int w, int h, int pitch,

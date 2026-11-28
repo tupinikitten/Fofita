@@ -41,6 +41,20 @@ static void testar_proporcao(void) {
     SDL_Rect r;
     VERIFICAR(!video_calcular_destino(0, 720, 160, 144, "gb", 0, 0, 0, &r), "janela 0");
     VERIFICAR(!video_calcular_destino(1280, 720, 160, 0, "gb", 0, 0, 0, &r), "jogo 0");
+    SDL_Rect original = {160,0,960,720}, amplo;
+    VERIFICAR(video_destino_adaptativo(1280,&original,&amplo) && amplo.x==0 && amplo.w==1280 && amplo.h==720,"adaptativo 720p");
+    VERIFICAR(video_destino_adaptativo(2560,&original,&amplo) && amplo.x==640 && amplo.w==1280,"limite 16:9");
+    VERIFICAR(!video_destino_adaptativo(960,&original,&amplo),"sem espaco lateral");
+    VERIFICAR(video_adaptativo_x(0,0.75f)==0 && video_adaptativo_x(1,0.75f)==1 &&
+              video_adaptativo_x(0.5f,0.75f)==0.5f,"extremos e centro");
+    float anterior = 0;
+    for (int i=1;i<=64;i++) {
+        float atual = video_adaptativo_x((float)i/64,0.75f);
+        VERIFICAR(atual>anterior && atual<=1,"malha monotona");
+        anterior=atual;
+    }
+    VERIFICAR(video_adaptativo_x(0.51f,0.75f)<0.508f &&
+              video_adaptativo_x(0.99f,0.75f)<0.988f,"centro preservado e bordas ampliadas");
     /* Janela minima nunca produz dimensao zero. */
     VERIFICAR(video_calcular_destino(1, 1, 256, 240, "nes", 0, 0, 0, &r) &&
               r.w >= 1 && r.h >= 1, "janela 1x1");
@@ -63,6 +77,8 @@ static void testar_config(const char *dir) {
     VERIFICAR(p.proporcao == 0, "4:3 forcado antigo migra para original");
     video_config_ler_linha(&p, "video_proporcao=1");
     VERIFICAR(p.proporcao == 1, "pixels quadrados");
+    video_config_ler_linha(&p,"video_proporcao=3\n");
+    VERIFICAR(p.proporcao==VIDEO_PROP_ADAPTATIVO,"adaptativo");
     video_config_ler_linha(&p, "video_shader=1\n");
     VERIFICAR(p.shader == SHADER_PASSTHROUGH, "config antiga de passthrough");
     video_config_ler_linha(&p, "video_shader=2\n");
@@ -76,7 +92,7 @@ static void testar_config(const char *dir) {
 
     char caminho[1024];
     snprintf(caminho, sizeof(caminho), "%s/cfg_teste.cfg", dir);
-    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, 1, SHADER_SLANG_TESTE}, lido;
+    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, VIDEO_PROP_ADAPTATIVO, SHADER_SLANG_TESTE}, lido;
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;

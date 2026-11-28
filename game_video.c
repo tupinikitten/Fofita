@@ -192,6 +192,35 @@ static int desenhar_sharp(const SDL_Rect *d, int fw, int fh) {
 #endif
 }
 
+/* Malha horizontal: UVs monotonicamente crescentes, sem recorte.
+   Nenhuma textura nova ou readback; fallback se backend nao suporta geometria. */
+static int desenhar_adaptativo(const SDL_Rect *original, const SDL_Rect *d) {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    enum { N = 64 };
+    SDL_Vertex vertices[2*(N+1)];
+    int indices[6*N];
+    float razao = (float)original->w / d->w;
+    if (SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ?
+                                SDL_ScaleModeLinear : SDL_ScaleModeNearest) != 0)
+        return 0;
+    for (int i = 0; i <= N; ++i) {
+        float u = (float)i/N;
+        float x = d->x + d->w*video_adaptativo_x(u, razao);
+        vertices[2*i] = (SDL_Vertex){{x,(float)d->y},{255,255,255,255},{u,0}};
+        vertices[2*i+1] = (SDL_Vertex){{x,(float)d->y+d->h},{255,255,255,255},{u,1}};
+        if (i < N) {
+            int j = 6*i, k = 2*i;
+            indices[j]=k; indices[j+1]=k+2; indices[j+2]=k+1;
+            indices[j+3]=k+2; indices[j+4]=k+3; indices[j+5]=k+1;
+        }
+    }
+    return SDL_RenderGeometry(renderer,textura_jogo,vertices,2*(N+1),indices,6*N)==0;
+#else
+    (void)original; (void)d;
+    return 0;
+#endif
+}
+
 void game_video_desenhar(const char *console_id) {
     if (!textura_jogo) return;
 
@@ -207,6 +236,12 @@ void game_video_desenhar(const char *console_id) {
                                 &destino))
         return;
 
+    if (video_proporcao == VIDEO_PROP_ADAPTATIVO &&
+        video_shader != SHADER_SLANG_TESTE && video_filtro != VIDEO_FILTRO_SHARP) {
+        SDL_Rect amplo;
+        if (video_destino_adaptativo(janela_w,&destino,&amplo) &&
+            desenhar_adaptativo(&destino,&amplo)) return;
+    }
     SDL_Texture *com_shader = aplicar_slang(destino.w, destino.h);
     if (!com_shader && video_filtro == VIDEO_FILTRO_SHARP) {
         if (desenhar_sharp(&destino, jogo_w, jogo_h)) return;
