@@ -4,6 +4,7 @@
 #include "video_config.h"
 #include "video_audio.h"
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 
 SDL_Texture *textura_jogo = NULL;
@@ -68,18 +69,41 @@ static void guardar_quadro(const void *data, int w, int h, size_t pitch) {
 
 void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch) {
     if (data) {
+        /* O core fornece dimensoes/pitch externos; validar antes de qualquer
+           leitura ou conversao para int. NULL continua sendo frame repetido. */
+        Uint32 fmt = (Uint32)formato_de_cor;
+        if (!renderer || width == 0 || height == 0 || width > 4096 || height > 4096 ||
+            (fmt != SDL_PIXELFORMAT_RGB555 && fmt != SDL_PIXELFORMAT_RGB565 &&
+             fmt != SDL_PIXELFORMAT_ARGB8888) ||
+            pitch < (size_t)width * SDL_BYTESPERPIXEL(fmt) || pitch > INT_MAX ||
+            (height > 1 && pitch > (SIZE_MAX - (size_t)width * SDL_BYTESPERPIXEL(fmt)) / (height - 1)))
+            return;
         int textura_w = 0, textura_h = 0;
-        if (textura_jogo)
-            SDL_QueryTexture(textura_jogo, NULL, NULL, &textura_w, &textura_h);
+        Uint32 textura_fmt = SDL_PIXELFORMAT_UNKNOWN;
+        if (textura_jogo &&
+            SDL_QueryTexture(textura_jogo, &textura_fmt, NULL, &textura_w, &textura_h) != 0)
+            return;
 
         /* Alguns nucleos podem alterar a resolucao durante a execucao.
            Os shaders continuam carregados: apenas a textura e recriada. */
-        if (!textura_jogo || textura_w != (int)width || textura_h != (int)height) {
+        if (!textura_jogo || textura_w != (int)width || textura_h != (int)height ||
+            textura_fmt != fmt) {
+            SDL_Texture *nova = SDL_CreateTexture(renderer, fmt,
+                                                 SDL_TEXTUREACCESS_STREAMING,
+                                                 (int)width, (int)height);
+            if (!nova) return;
+            if (SDL_SetTextureBlendMode(nova, SDL_BLENDMODE_NONE) != 0) {
+                SDL_DestroyTexture(nova);
+                return;
+            }
+            if (SDL_UpdateTexture(nova, NULL, data, (int)pitch) != 0) {
+                SDL_DestroyTexture(nova);
+                return;
+            }
             if (textura_jogo) SDL_DestroyTexture(textura_jogo);
-            textura_jogo = SDL_CreateTexture(renderer, formato_de_cor,
-                                             SDL_TEXTUREACCESS_STREAMING,
-                                             (int)width, (int)height);
-            if (!textura_jogo) return;
+            textura_jogo = nova;
+            descartar_sharp();
+            descartar_saida_slang();
             /* Game textures use nearest-neighbor scaling independently of the
                linear filtering used by PNGs and other interface assets. */
 #if SDL_VERSION_ATLEAST(2, 0, 12)
@@ -132,7 +156,7 @@ static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
 static int desenhar_sharp(const SDL_Rect *d, int fw, int fh) {
 #if SDL_VERSION_ATLEAST(2, 0, 12)
     int sx = d->w / fw, sy = d->h / fh;
-    SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeNearest);
+    if (SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeNearest) != 0) return 0;
     if (d->w % fw == 0 && d->h % fh == 0) return 0;
     if (sx < 1 || sy < 1 || (sx == 1 && sy == 1)) {
         SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeLinear);
@@ -173,8 +197,9 @@ void game_video_desenhar(const char *console_id) {
 
     int janela_w = 0, janela_h = 0;
     int jogo_w = 0, jogo_h = 0;
-    SDL_GetRendererOutputSize(renderer, &janela_w, &janela_h);
-    SDL_QueryTexture(textura_jogo, NULL, NULL, &jogo_w, &jogo_h);
+    if (SDL_GetRendererOutputSize(renderer, &janela_w, &janela_h) != 0 ||
+        SDL_QueryTexture(textura_jogo, NULL, NULL, &jogo_w, &jogo_h) != 0)
+        return;
 
     SDL_Rect destino;
     if (!video_calcular_destino(janela_w, janela_h, jogo_w, jogo_h, console_id,

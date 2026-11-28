@@ -362,6 +362,13 @@ jobs:
           ./test_menu.exe
           echo "::endgroup::"
 
+      - name: Registrar integridade e procedencia do pacote
+        run: |
+          set -euo pipefail
+          pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
+          printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
+          (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+
       - name: Publicar pacote para download (ZIP unico)
         uses: actions/upload-artifact@v4
         with:
