@@ -270,3 +270,7 @@ Nome do menu reconfirmado. Loader SDL verifica DLL ao lado do executável, ABI 2
 ### Próximo passo
 
 Após o checklist manual em GPU real (incluindo a média por quadro do log): V2.3, Sharp Bilinear e widescreen adaptativo. Sharp Bilinear pode ser um preset próprio no pipeline já validado, com alternativa sem GPU a avaliar.
+
+## V2.2c.3 — correção da grade em escala fracionária (28/11/2026)
+
+Validação manual inicial **não aprovada visualmente**: capturas da usuária mostram faixas, moiré e irregularidade da grade ao redimensionar. O preset usava limiar binário em coordenadas de texel; os testes anteriores privilegiavam escalas inteiras. Substituído por integração da cobertura da faixa escura por pixel de saída, usando SourceSize/OutputSize, mantendo cor, proporção e fallback. Referência CPU por interseção geométrica e testes de fundo branco em dimensões fracionárias, anisotrópicas e redução; atualizadas as expectativas de imagem dos testes existentes. A correção ainda exige CI e confirmação em GPU real; não concluir que toda irregularidade (inclusive possível artefato temporal/driver) desapareceu. V2.3 permanece posterior à validação.

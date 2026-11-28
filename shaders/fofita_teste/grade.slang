@@ -5,6 +5,7 @@
 layout(push_constant) uniform Push
 {
     vec4 SourceSize;
+    vec4 OutputSize;
 } params;
 
 layout(std140, set = 0, binding = 0) uniform UBO
@@ -28,11 +29,26 @@ layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
 layout(set = 0, binding = 2) uniform sampler2D Source;
 
+// Integral da faixa escura periodica [0.7, 1.0) em unidades de texel.
+float integral_grade(float x)
+{
+    return floor(x) * 0.3 + max(fract(x) - 0.7, 0.0);
+}
+
+// Cobertura da faixa no pixel de saida, inclusive em escala fracionaria.
+float cobertura(float centro, float largura)
+{
+    float p = fract(centro);
+    return clamp((integral_grade(p + largura * 0.5) -
+                  integral_grade(p - largura * 0.5)) / largura, 0.0, 1.0);
+}
+
 void main()
 {
     vec3 cor = texture(Source, vTexCoord).rgb;
-    vec2 dentro = fract(vTexCoord * params.SourceSize.xy);
-    float linha = dentro.y > 0.7 ? 0.5 : 1.0;
-    float coluna = dentro.x > 0.7 ? 0.75 : 1.0;
+    vec2 centro = vTexCoord * params.SourceSize.xy;
+    vec2 largura = params.SourceSize.xy / params.OutputSize.xy;
+    float linha = 1.0 - 0.5 * cobertura(centro.y, largura.y);
+    float coluna = 1.0 - 0.25 * cobertura(centro.x, largura.x);
     FragColor = vec4(cor * linha * coluna, 1.0);
 }

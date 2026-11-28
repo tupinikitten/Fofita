@@ -10,6 +10,7 @@
 #include "../shader_manager.h"
 #include "../game_video.h"
 #include "test_util.h"
+#include "test_grade.h"
 
 SDL_Renderer *renderer; /* usado por game_video.c */
 static SDL_Window *janela;
@@ -46,14 +47,17 @@ static Quadro criar_quadro(int w, int h, Uint32 fmt) {
    Retorna a quantidade de pixels fora da tolerancia. */
 static int comparar(const unsigned char *px, int sw, int sh, int fw, int fh,
                     int modo, const char *rotulo) {
-    int ruins = 0, escala = sw / fw;
+    int ruins = 0;
     for (int y = 0; y < sh; ++y) for (int x = 0; x < sw; ++x) {
         int c[3];
-        cor_fonte(x / escala, y / escala, fw, fh, c);
+        /* O nearest pode escolher qualquer vizinho na fronteira exata. */
+        if ((2*x+1)*fw == sw*(fw/2)*2 || (2*y+1)*fh == sh*(fh/2)*2) continue;
+        cor_fonte((int)(((2.0*x+1)*fw)/(2*sw)),
+                  (int)(((2.0*y+1)*fh)/(2*sh)), fw, fh, c);
         double fator[3] = {1, 1, 1};
         if (modo == 1) {
-            double linha = ((y % escala) + 0.5) / escala > 0.7 ? 0.5 : 1.0;
-            double coluna = ((x % escala) + 0.5) / escala > 0.7 ? 0.75 : 1.0;
+            double linha = 1.0 - 0.5 * cobertura_grade(y, fh, sh);
+            double coluna = 1.0 - 0.25 * cobertura_grade(x, fw, sw);
             fator[0] = 1.0 * linha * coluna;
             fator[1] = 0.9 * linha * coluna;
             fator[2] = 0.72 * linha * coluna;
@@ -94,6 +98,31 @@ static void slang_direto(int w, int h, Uint32 fmt, int escala) {
     free(q.dados);
 }
 
+/* Fundo branco: evidencia batimentos da grade sem depender da ROM. */
+static void testar_grade_fracionaria(void) {
+    Quadro q = criar_quadro(160, 144, SDL_PIXELFORMAT_RGB565);
+    memset(q.dados, 255, (size_t)q.pitch * q.h);
+    const int tamanhos[][2] = {{536,480},{666,599},{940,846},{988,900},
+                               {320,240},{127,113},{640,576}};
+    for (size_t i = 0; i < sizeof(tamanhos)/sizeof(tamanhos[0]); ++i) {
+        int w = tamanhos[i][0], h = tamanhos[i][1];
+        const unsigned char *r = shader_slang_processar(q.dados, q.w, q.h, q.pitch, q.fmt, w, h);
+        VERIFICAR(r != NULL, "grade %dx%d: %s", w, h, shader_ultimo_erro());
+        if (!r) continue;
+        int ruins = 0;
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            double f = (1.0 - 0.5*cobertura_grade(y,q.h,h)) *
+                       (1.0 - 0.25*cobertura_grade(x,q.w,w));
+            const double tom[] = {1.0,0.9,0.72};
+            for (int k=0;k<3;++k) if (abs(r[(y*w+x)*4+k]-(int)(255*tom[k]*f+0.5))>3) {
+                ++ruins; break;
+            }
+        }
+        VERIFICAR(ruins == 0, "grade fracionaria %dx%d: %d pixels divergentes", w,h,ruins);
+    }
+    free(q.dados);
+}
+
 static void testar_falha_preset(const char *preset, const char *rotulo) {
     Quadro q = criar_quadro(160, 144, SDL_PIXELFORMAT_RGB565);
     shader_fechar();
@@ -124,6 +153,7 @@ static void testar_slang(const char *dir) {
     slang_direto(160, 144, SDL_PIXELFORMAT_RGB565, 3);  /* muda so a saida */
     slang_direto(256, 240, SDL_PIXELFORMAT_RGB565, 3);  /* muda a entrada */
     slang_direto(160, 144, SDL_PIXELFORMAT_RGB565, 8);
+    testar_grade_fracionaria();
 
     /* Muitos quadros seguidos: estabilidade e medida de referencia. */
     Quadro q = criar_quadro(256, 240, SDL_PIXELFORMAT_RGB565);

@@ -11,6 +11,7 @@
 #include "../libretro_core.h"
 #include "../shader_manager.h"
 #include "test_util.h"
+#include "test_grade.h"
 
 bool em_menu = false; /* definido em mini_frontend.c no app */
 
@@ -141,8 +142,8 @@ static int divergentes(const unsigned char *px, int w, int h, const unsigned cha
     int ruins = 0;
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
         const double tom[3] = {1.0, 0.9, 0.72};
-        double linha = com_grade && y % 3 == 2 ? 0.5 : 1.0;
-        double coluna = com_grade && x % 3 == 2 ? 0.75 : 1.0;
+        double linha = com_grade ? 1.0 - 0.5 * cobertura_grade(y,h/3,h) : 1.0;
+        double coluna = com_grade ? 1.0 - 0.25 * cobertura_grade(x,w/3,w) : 1.0;
         for (int k = 0; k < 3; ++k) {
             int esperado = (int)(cor[k] * (com_grade ? tom[k] * linha * coluna : 1.0) + 0.5);
             if (abs(px[(y * w + x) * 4 + k] - esperado) > 3) { ++ruins; break; }
