@@ -2221,9 +2221,9 @@ void ui_menu_desenhar(void) {
 
                     const char *escalas[]={"Automatico","Inteira (Pixel Perfect)","Ajuste livre"};
                     switch(i) {
-                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_ADAPTATIVO ? ((video_shader==SHADER_SLANG_TESTE || video_filtro==VIDEO_FILTRO_SHARP) ? "Adaptativo (fallback original)" : "Widescreen adaptativo") : video_proporcao==VIDEO_PROP_QUADRADOS ? "Pixels quadrados" : "Original do console"); break;
+                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_ADAPTATIVO ? "Widescreen adaptativo" : video_proporcao==VIDEO_PROP_QUADRADOS ? "Pixels quadrados" : "Original do console"); break;
                     case 1: snprintf(nome,sizeof(nome),"Balanceamento: %s",escalas[video_escala]); break;
-                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
+                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_shader==SHADER_SLANG_TESTE?"Controlada pelo shader":video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
                     case 3: {
                         const char *shaders[SHADER_TOTAL]={"Nenhum","Passthrough (teste)","Slang (teste)"};
                         snprintf(nome,sizeof(nome),"Shader: %s%s",shaders[video_shader],

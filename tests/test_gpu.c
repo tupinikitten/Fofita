@@ -267,6 +267,30 @@ static void enviar_ao_video(int w, int h) {
     free(q.dados);
 }
 
+static void conferir_adaptativo(const char *rotulo, int efeito) {
+    video_proporcao = VIDEO_PROP_ADAPTATIVO;
+    SDL_SetWindowSize(janela,640,360);
+    esperar_janela(640,360);
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    SDL_RenderClear(renderer);
+    game_video_desenhar("gb");
+    unsigned char px[4]={0};
+    SDL_Rect ponto={5,250,1,1};
+    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto,SDL_PIXELFORMAT_RGBA32,px,4)==0 &&
+              px[0]<10 && px[1]<10 && px[2]>60,
+              "%s: lateral esquerda preenchida (%u,%u,%u)",rotulo,px[0],px[1],px[2]);
+    ponto.x=635;
+    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto,SDL_PIXELFORMAT_RGBA32,px,4)==0 &&
+              px[0]>60 && px[1]>60 && px[2]>60,"%s: lateral direita preenchida",rotulo);
+    ponto.x=310; ponto.y=70;
+    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto,SDL_PIXELFORMAT_RGBA32,px,4)==0 &&
+              px[0]>60 && px[1]<10 && px[2]<10,"%s: centro preservado",rotulo);
+    if (efeito) VERIFICAR(!shader_falhou(),"%s: shader ativo",rotulo);
+    VERIFICAR(SDL_GetRenderTarget(renderer)==NULL,"%s: alvo restaurado",rotulo);
+    SDL_RenderPresent(renderer);
+    video_proporcao = VIDEO_PROP_QUADRADOS;
+}
+
 static void testar_pipeline(const char *dir) {
     video_proporcao = 1; /* pixels quadrados: escala exata */
     video_escala = 2;
@@ -292,21 +316,12 @@ static void testar_pipeline(const char *dir) {
     Uint32 fmt_real = 0;
     VERIFICAR(SDL_QueryTexture(textura_jogo,&fmt_real,NULL,NULL,NULL)==0 && fmt_real==SDL_PIXELFORMAT_ARGB8888, "mudanca de formato sem mudar resolucao");
     conferir_tela(160,144,4,0,"apos mudanca de formato");
-    video_proporcao = VIDEO_PROP_ADAPTATIVO;
     video_filtro = VIDEO_FILTRO_NITIDO;
-    SDL_SetWindowSize(janela,640,360);
-    esperar_janela(640,360);
-    SDL_SetRenderDrawColor(renderer,0,0,0,255);
-    SDL_RenderClear(renderer);
-    game_video_desenhar("gb");
-    unsigned char lateral[4]={0};
-    SDL_Rect ponto={5,180,1,1};
-    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto,SDL_PIXELFORMAT_RGBA32,lateral,4)==0,"ler lateral adaptativa");
-    /* Alguns backends podem nao oferecer geometria; original e fallback valido. */
-    printf("  adaptativo lateral: %u,%u,%u\n",lateral[0],lateral[1],lateral[2]);
-    SDL_RenderPresent(renderer);
-    video_proporcao = VIDEO_PROP_QUADRADOS;
+    conferir_adaptativo("adaptativo nitido",0);
+    video_filtro = VIDEO_FILTRO_SUAVE;
+    conferir_adaptativo("adaptativo suave",0);
     video_filtro = VIDEO_FILTRO_SHARP;
+    conferir_adaptativo("adaptativo sharp",0);
     conferir_tela(160, 144, 4, 0, "sharp inteiro");
     SDL_SetWindowSize(janela, 535, 482);
     esperar_janela(535, 482);
@@ -329,6 +344,10 @@ static void testar_pipeline(const char *dir) {
     video_shader = SHADER_SLANG_TESTE;
     enviar_ao_video(160, 144);
     conferir_tela(160, 144, 4, 1, "slang 4x");
+    conferir_adaptativo("adaptativo slang",1);
+    video_filtro = VIDEO_FILTRO_SHARP;
+    conferir_adaptativo("adaptativo slang com preferencia sharp",1);
+    video_filtro = VIDEO_FILTRO_NITIDO;
     conferir_tela(160, 144, 3, 1, "slang apos redimensionar");
     enviar_ao_video(256, 240); /* core muda a resolucao durante o jogo */
     conferir_tela(256, 240, 3, 1, "slang apos mudar resolucao");

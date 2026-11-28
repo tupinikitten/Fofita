@@ -153,11 +153,11 @@ static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
 }
 
 /* Sharp Bilinear: nearest inteiro, depois linear; sem readback ou DLL extra. */
-static int desenhar_sharp(const SDL_Rect *d, int fw, int fh) {
+static SDL_Texture *preparar_sharp(const SDL_Rect *d, int fw, int fh, int *falha_alvo, int adaptativo) {
 #if SDL_VERSION_ATLEAST(2, 0, 12)
     int sx = d->w / fw, sy = d->h / fh;
     if (SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeNearest) != 0) return 0;
-    if (d->w % fw == 0 && d->h % fh == 0) return 0;
+    if (!adaptativo && d->w % fw == 0 && d->h % fh == 0) return NULL;
     if (sx < 1 || sy < 1 || (sx == 1 && sy == 1)) {
         SDL_SetTextureScaleMode(textura_jogo, SDL_ScaleModeLinear);
         return 0;
@@ -183,26 +183,24 @@ static int desenhar_sharp(const SDL_Rect *d, int fw, int fh) {
     int ok = SDL_RenderCopy(renderer, textura_jogo, NULL, NULL) == 0;
     if (SDL_SetRenderTarget(renderer, NULL) != 0) {
         SDL_Log("Sharp Bilinear: falha ao restaurar alvo SDL: %s", SDL_GetError());
-        return 1;
+        *falha_alvo = 1;
+        return NULL;
     }
-    return ok && SDL_RenderCopy(renderer, textura_sharp, NULL, d) == 0;
+    return ok ? textura_sharp : NULL;
 #else
-    (void)d; (void)fw; (void)fh;
-    return 0;
+    (void)d; (void)fw; (void)fh; (void)falha_alvo; (void)adaptativo;
+    return NULL;
 #endif
 }
 
 /* Malha horizontal: UVs monotonicamente crescentes, sem recorte.
    Nenhuma textura nova ou readback; fallback se backend nao suporta geometria. */
-static int desenhar_adaptativo(const SDL_Rect *original, const SDL_Rect *d) {
+static int desenhar_adaptativo(SDL_Texture *fonte, const SDL_Rect *original, const SDL_Rect *d) {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     enum { N = 64 };
     SDL_Vertex vertices[2*(N+1)];
     int indices[6*N];
     float razao = (float)original->w / d->w;
-    if (SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ?
-                                SDL_ScaleModeLinear : SDL_ScaleModeNearest) != 0)
-        return 0;
     for (int i = 0; i <= N; ++i) {
         float u = (float)i/N;
         float x = d->x + d->w*video_adaptativo_x(u, razao);
@@ -214,9 +212,9 @@ static int desenhar_adaptativo(const SDL_Rect *original, const SDL_Rect *d) {
             indices[j+3]=k+2; indices[j+4]=k+3; indices[j+5]=k+1;
         }
     }
-    return SDL_RenderGeometry(renderer,textura_jogo,vertices,2*(N+1),indices,6*N)==0;
+    return SDL_RenderGeometry(renderer,fonte,vertices,2*(N+1),indices,6*N)==0;
 #else
-    (void)original; (void)d;
+    (void)fonte; (void)original; (void)d;
     return 0;
 #endif
 }
@@ -236,20 +234,24 @@ void game_video_desenhar(const char *console_id) {
                                 &destino))
         return;
 
-    if (video_proporcao == VIDEO_PROP_ADAPTATIVO &&
-        video_shader != SHADER_SLANG_TESTE && video_filtro != VIDEO_FILTRO_SHARP) {
-        SDL_Rect amplo;
-        if (video_destino_adaptativo(janela_w,&destino,&amplo) &&
-            desenhar_adaptativo(&destino,&amplo)) return;
-    }
-    SDL_Texture *com_shader = aplicar_slang(destino.w, destino.h);
-    if (!com_shader && video_filtro == VIDEO_FILTRO_SHARP) {
-        if (desenhar_sharp(&destino, jogo_w, jogo_h)) return;
-    }
+    SDL_Rect amplo;
+    int adaptativo = video_proporcao == VIDEO_PROP_ADAPTATIVO &&
+        video_destino_adaptativo(janela_w, &destino, &amplo);
+    /* Slang controla a propria amostragem; a geometria final independe do shader. */
+    SDL_Texture *fonte = aplicar_slang(destino.w, destino.h);
+    if (!fonte) {
+        if (video_filtro == VIDEO_FILTRO_SHARP) {
+            int falha_alvo = 0;
+            fonte = preparar_sharp(&destino, jogo_w, jogo_h, &falha_alvo, adaptativo);
+            if (falha_alvo) return;
+        }
 #if SDL_VERSION_ATLEAST(2, 0, 12)
-    else if (!com_shader)
-        SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ?
-                               SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        else
+            SDL_SetTextureScaleMode(textura_jogo, video_filtro == VIDEO_FILTRO_SUAVE ?
+                                    SDL_ScaleModeLinear : SDL_ScaleModeNearest);
 #endif
-    SDL_RenderCopy(renderer, com_shader ? com_shader : textura_jogo, NULL, &destino);
+        if (!fonte) fonte = textura_jogo;
+    }
+    if (adaptativo && desenhar_adaptativo(fonte, &destino, &amplo)) return;
+    SDL_RenderCopy(renderer, fonte, NULL, &destino);
 }

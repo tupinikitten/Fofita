@@ -47,6 +47,7 @@ static void testar_proporcao(void) {
     VERIFICAR(!video_destino_adaptativo(960,&original,&amplo),"sem espaco lateral");
     VERIFICAR(video_adaptativo_x(0,0.75f)==0 && video_adaptativo_x(1,0.75f)==1 &&
               video_adaptativo_x(0.5f,0.75f)==0.5f,"extremos e centro");
+    VERIFICAR(video_adaptativo_x(0.75f,0.75f)<0.5f+0.5f*(0.75f*0.5f+0.25f*0.125f),"curva refinada preserva mais o centro");
     float anterior = 0;
     for (int i=1;i<=64;i++) {
         float atual = video_adaptativo_x((float)i/64,0.75f);
