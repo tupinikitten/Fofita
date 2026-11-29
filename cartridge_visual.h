@@ -1,0 +1,32 @@
+#ifndef CARTRIDGE_VISUAL_H
+#define CARTRIDGE_VISUAL_H
+
+/* Texturas de um cartucho colorido. Sao recriadas somente quando a cor muda. */
+
+#include <SDL2/SDL.h>
+#include "cartridge_color.h"
+
+typedef struct {
+    const ConsoleConfig *console;
+    SDL_Surface *molde;      /* RGBA32 */
+    SDL_Surface *interior;   /* assets/<id>/body/interior.png; opcional */
+    SDL_Texture *base;
+    SDL_Texture *aceso;      /* so para o brilho no escuro */
+    SDL_Texture *halo;
+    SDL_Texture *cintilacao[2];
+    CorCartucho cor;         /* cor das texturas atuais */
+    int pronto;
+} CartuchoVisual;
+
+/* Retorna 0 se o molde do console nao existir. */
+int cartucho_visual_abrir(CartuchoVisual *v, const ConsoleConfig *console);
+void cartucho_visual_fechar(CartuchoVisual *v);
+/* Nao faz nada se a cor nao mudou. */
+void cartucho_visual_aplicar(CartuchoVisual *v, SDL_Renderer *r,
+                             const CorCartucho *cor);
+/* 'rect' e a area do canvas do molde. 'intensidade' escurece os laterais;
+   'luz' (0 a 1) e a intensidade do brilho no escuro. */
+void cartucho_visual_desenhar(CartuchoVisual *v, SDL_Renderer *r,
+                              const SDL_Rect *rect, int intensidade, float luz);
+
+#endif

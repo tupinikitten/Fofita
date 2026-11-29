@@ -154,6 +154,18 @@ int main(int argc, char *argv[]) {
                 }
                 continue;
             }
+            if(event.type==SDL_MOUSEMOTION) {
+                if(em_menu && (event.motion.state & SDL_BUTTON_LMASK)) {
+                    float lx=0.0f,ly=0.0f;
+                    SDL_RenderWindowToLogical(renderer,event.motion.x,event.motion.y,&lx,&ly);
+                    ui_menu_arrastar((int)lx,(int)ly);
+                }
+                continue;
+            }
+            if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
+                ui_menu_soltar();
+                continue;
+            }
             SDL_Keycode tecla=SDLK_UNKNOWN;
             Uint16 mod=0;
             int repetir=0;

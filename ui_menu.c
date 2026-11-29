@@ -8,6 +8,8 @@
 #include "shader_manager.h"
 #include "video_config.h"
 #include "ui_wallpaper.h"
+#include "cartridge_color_ui.h"
+#include "cartridge_color.h"
 #include <SDL2/SDL_image.h>
 #include <stdio.h>
 #include <string.h>
@@ -124,7 +126,7 @@ static int opcao_visualizacao = 0;
 static char pacote_consoles[TAM_PACOTE] = "";
 static char pacotes_consoles[MAX_PACOTES_USUARIO][TAM_PACOTE];
 static int total_pacotes_consoles = 0;
-#define TOTAL_OPCOES_APARENCIA 6
+#define TOTAL_OPCOES_APARENCIA 7
 #define TOTAL_OPCOES_LATERAL 6
 #define TOTAL_OPCOES_CONSOLES 4
 #define TOTAL_OPCOES_VISUALIZACAO 6
@@ -849,6 +851,22 @@ static void avaliar_contraste_wallpaper(void) {
     if(lum>155) auto_preset=PRESET_DARK;
     else if(lum<122) auto_preset=PRESET_LIGHT;
 }
+/* Brilho medio atras dos cartuchos (faixa central), para o material que
+   acende em wallpapers escuros. */
+static float luminancia_atras_dos_cartuchos(void) {
+    if(!ui_wallpaper_textura()) {
+        SDL_Color f=ui_tema_atual()->cor_fundo;
+        return 0.2126f*f.r+0.7152f*f.g+0.0722f*f.b;
+    }
+    if(!mapa_brilho_valido) return 0.0f;
+    long soma=0; int n=0;
+    for(int y=MAPA_BRILHO_H*18/100;y<MAPA_BRILHO_H*72/100;++y)
+        for(int x=MAPA_BRILHO_W*18/100;x<MAPA_BRILHO_W*88/100;++x) {
+            soma+=mapa_brilho[y*MAPA_BRILHO_W+x];
+            ++n;
+        }
+    return n?(float)soma/n:0.0f;
+}
 /* So troca a textura em uso quando o caminho realmente mudou.
    Isso evita reiniciar um GIF ao navegar entre consoles que herdam o fundo. */
 static int carregar_wallpaper_exibido(const char *caminho) {
@@ -919,6 +937,7 @@ int ui_menu_init(void) {
 }
 
 void ui_menu_fechar(void) {
+    cores_ui_liberar();
     for (int i = 0; i < total_itens; ++i)
         if (itens[i].icone) SDL_DestroyTexture(itens[i].icone);
 
@@ -974,6 +993,10 @@ static int tecla_confirmar(SDL_Keycode t) {
 }
 
 MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
+    if (cores_ui_ativa()) {
+        cores_ui_tecla(tecla);
+        return MENU_ACAO_NENHUMA;
+    }
     /* Edicao por ROM: bloquear troca de jogo/console ate salvar ou cancelar. */
     if (ui_cards_editando()) {
         if (tecla==SDLK_ESCAPE) {
@@ -1233,7 +1256,8 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 tela_wallpapers=1;
                 opcao_wallpapers=0;
                 break;
-            case 5: tela_aparencia=0; break;
+            case 5: cores_ui_abrir(console_selecionado()); break;
+            case 6: tela_aparencia=0; break;
             }
             salvar_config();
         }
@@ -1446,6 +1470,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
     int vw=0,vh=0;
     obter_tamanho_ui(&vw,&vh);
     if(vw<=0 || vh<=0) return MENU_ACAO_NENHUMA;
+    if(cores_ui_ativa()) { cores_ui_clique(mx,my); return MENU_ACAO_NENHUMA; }
     if(ui_cards_editando() || tela_previa_wallpaper) return MENU_ACAO_NENHUMA;
     MenuModal modal=menu_modal_atual();
     if(modal!=MODAL_NENHUM) {
@@ -1515,8 +1540,10 @@ MenuAcao ui_menu_clique(int mx,int my) {
     else if(my>=cy-cart/2 && my<cy+cart/2) return MENU_ACAO_INICIAR_JOGO;
     return MENU_ACAO_NENHUMA;
 }
+void ui_menu_arrastar(int mx,int my) { cores_ui_arrastar(mx,my); }
+void ui_menu_soltar(void) { cores_ui_soltar(); }
 void ui_menu_rolagem(int direcao) {
-    if(ui_cards_editando() || tela_previa_wallpaper ||
+    if(cores_ui_ativa() || ui_cards_editando() || tela_previa_wallpaper ||
        tela_aparencia || tela_configuracoes || tela_estilo_lateral ||
        tela_estilo_consoles || tela_visualizacao || tela_wallpapers ||
        !direcao) return;
@@ -1529,6 +1556,7 @@ void ui_menu_rolagem(int direcao) {
 
 /* Arrastar uma imagem para a janela abre a previa, sem modificar preferencias ate confirmar. */
 void ui_menu_wallpaper_solto(const char *caminho) {
+    if(cores_ui_ativa()) return;
     if(!caminho || !*caminho || !extensao_imagem(caminho)) {
         ui_menu_aviso("Solte um PNG, JPG ou GIF"); return;
     }
@@ -1656,6 +1684,9 @@ static void arredondado_traco(SDL_Rect a,int raio,SDL_Color cor,float borda) {
 }
 static void arredondado(SDL_Rect a,int raio,SDL_Color cor,int borda) {
     arredondado_traco(a,raio,cor,(float)borda);
+}
+void ui_menu_retangulo(SDL_Rect r,int raio,SDL_Color cor,int borda) {
+    arredondado(r,raio,cor,borda);
 }
 static void desenhar_capsula(SDL_Rect r,SDL_Color fundo,SDL_Color borda) {
     arredondado(r,r.h/2,fundo,0);
@@ -1983,6 +2014,7 @@ void ui_menu_desenhar(void) {
     if (vh <= 0) vh = 600;
 
     desenhar_fundo(vw, vh);
+    cores_brilho_passo(luminancia_atras_dos_cartuchos(), SDL_GetTicks());
     if(sidebar_visivel) desenhar_sidebar(vh);
     desenhar_relogio(vw);
 
@@ -2076,6 +2108,8 @@ void ui_menu_desenhar(void) {
         ui_texto_desenhar_centro(cabecalho_previa,vw/2,caixa.y+258,1,
                  (SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
         ui_texto_desenhar_centro("ENTER Aplicar   ESC Cancelar",vw/2,caixa.y+284,1,(SDL_Color){220,225,235,255},(SDL_Color){0,0,0,0});
+    } else if(cores_ui_ativa()) {
+        cores_ui_desenhar(renderer, vw, vh);
     } else if(menu_modal_atual()!=MODAL_NENHUM) {
         const MenuModal modal=menu_modal_atual();
         const int n=menu_modal_quantidade(modal);
@@ -2212,6 +2246,7 @@ void ui_menu_desenhar(void) {
                              nomes_modos_texto[modo_texto]);
                     break;
                 case 4: snprintf(nome,sizeof(nome),"Wallpapers"); break;
+                case 5: snprintf(nome,sizeof(nome),"Cores dos cartuchos"); break;
                 default: snprintf(nome,sizeof(nome),"Voltar"); break;
                 }
                 break;
