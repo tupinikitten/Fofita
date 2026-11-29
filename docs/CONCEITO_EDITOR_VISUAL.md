@@ -15,7 +15,7 @@ O seletor de efeito de tela é um dropdown de famílias (Nenhum, LCD, CRT e futu
 CRT: https://www.reddit.com/r/MiyooMini/comments/15gq899/i_made_a_crt_overlay/ e https://www.reddit.com/r/MiyooMini/comments/15u78vy/i_made_a_240p_crt_overlay/ . Perfect_CRT (PNG e CFG) é referência visual, não ativo autorizado para redistribuição. Criar implementação independente baseada em características físicas de CRT, sem copiar código ou assets sem licença. Blargg NTSC S-Video é candidato a estudo de sinal, não substituto de CRT; verificar licença antes de incorporar.
 LCD GBC: Pixel Transparency é referência exclusivamente estética; integração direta suspensa por ausência de autorização. Desenvolver shader independente, sem copiar código, texturas ou constantes expressivas não licenciadas. Brickboy DMG Apache-2.0 permanece base licenciada.
 
-## Ordem proposta (aguarda confirmação para mudança funcional)
+## Ordem aprovada para implementação
 V2.5b: estrutura de parâmetros persistentes, limites, migração, identificação de preset no log e testes.
 V2.5c: editor funcional mínimo com dropdown, carrossel DMG, ajustes de ghosting, grade e sombras, preview real quando viável, aplicar/cancelar e restaurar padrões; refinar DMG em hardware.
 V2.6: CRT próprio, curvatura, scanlines, máscara RGB e compensação de brilho, integrado ao mesmo editor.

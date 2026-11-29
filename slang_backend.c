@@ -18,6 +18,7 @@ static struct {
     PFN_libra_gl_filter_chain_create chain_create;
     PFN_libra_gl_filter_chain_frame chain_frame;
     PFN_libra_gl_filter_chain_free chain_free;
+    PFN_libra_gl_filter_chain_set_param chain_set_param;
 } api;
 static libra_gl_filter_chain_t cadeia;
 
@@ -72,6 +73,8 @@ int slang_biblioteca_carregar(const char *caminho, char *erro, size_t n) {
     SIMBOLO(chain_create, PFN_libra_gl_filter_chain_create, "libra_gl_filter_chain_create");
     SIMBOLO(chain_frame, PFN_libra_gl_filter_chain_frame, "libra_gl_filter_chain_frame");
     SIMBOLO(chain_free, PFN_libra_gl_filter_chain_free, "libra_gl_filter_chain_free");
+    /* Opcional para preservar o funcionamento de presets antigos. */
+    api.chain_set_param=(PFN_libra_gl_filter_chain_set_param)SDL_LoadFunction(api.lib,"libra_gl_filter_chain_set_param");
     return 1;
 falha:
     slang_biblioteca_descarregar();
@@ -137,6 +140,13 @@ int slang_cadeia_quadro(uint32_t entrada, int ew, int eh,
                     "renderizacao do shader", erro, n);
 }
 
+int slang_cadeia_parametro(const char *nome,float valor,char *erro,size_t n) {
+    if(!cadeia || !api.chain_set_param || !nome || !(valor>=0.0f && valor<=1.0f)) {
+        SDL_snprintf(erro,n,"API de parametros indisponivel ou valor invalido");
+        return 0;
+    }
+    return conferir(api.chain_set_param(&cadeia,nome,valor),"parametro do shader",erro,n);
+}
 void slang_cadeia_destruir(void) {
     if (cadeia && api.lib) {
         libra_error_t e = api.chain_free(&cadeia);

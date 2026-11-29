@@ -15,6 +15,15 @@ typedef enum {
 static inline int shader_usa_slang(int modo) { return modo >= SHADER_SLANG_TESTE && modo < SHADER_TOTAL; }
 static inline int shader_temporal(int modo) { return modo >= SHADER_DMG_ORIGINAL && modo < SHADER_TOTAL; }
 
+/* Percentuais inteiros, por variante DMG; sem caminhos ou nomes externos. */
+typedef struct { int ghost, grade, sombra; } DmgAjustes;
+#define DMG_VARIANTES 3
+#define DMG_PADRAO {20,62,34}
+extern DmgAjustes video_dmg[DMG_VARIANTES];
+void shader_dmg_padroes(void);
+int shader_dmg_definir(int modo, DmgAjustes ajustes);
+DmgAjustes shader_dmg_obter(int modo);
+
 extern int video_shader; /* ShaderModo escolhido nas Configuracoes de video */
 
 /* Passthrough offscreen, na resolucao do jogo. Retorna NULL se desativado ou

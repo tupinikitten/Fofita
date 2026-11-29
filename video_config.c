@@ -6,6 +6,7 @@
 void video_config_padroes(VideoPrefs *p) {
     p->escala = p->filtro = p->proporcao = 0;
     p->shader = SHADER_NENHUM;
+    for(int i=0;i<DMG_VARIANTES;++i) p->dmg[i]=(DmgAjustes)DMG_PADRAO;
 }
 
 static int numero(const char *texto, int *saida) {
@@ -32,7 +33,23 @@ int video_config_ler_linha(VideoPrefs *p, const char *linha) {
         if (numero(linha + 13, &v))
             p->shader = (v >= 0 && v < SHADER_TOTAL) ? v : SHADER_NENHUM;
         else p->shader = SHADER_NENHUM;
-    } else return 0;
+    } else {
+        /* Chaves fixas por variante; rejeitar indices e valores externos. */
+        for(int i=0;i<DMG_VARIANTES;++i) {
+            const char *nomes[]={"ghost","grade","sombra"};
+            int *campos[]={&p->dmg[i].ghost,&p->dmg[i].grade,&p->dmg[i].sombra};
+            for(int j=0;j<3;++j) {
+                char chave[48];
+                snprintf(chave,sizeof(chave),"video_dmg%d_%s=",i,nomes[j]);
+                size_t len=strlen(chave);
+                if(!strncmp(linha,chave,len)) {
+                    if(numero(linha+len,&v)&&v>=0&&v<=100) *campos[j]=v;
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
     return 1;
 }
 
@@ -40,5 +57,12 @@ int video_config_gravar(FILE *f, const VideoPrefs *p) {
     if (!f || !p) return -1;
     if (fprintf(f, "video_escala=%d\nvideo_filtro=%d\nvideo_proporcao=%d\n",
                 p->escala, p->filtro, p->proporcao) < 0) return -1;
-    return fprintf(f, "video_shader=%d\n", p->shader) < 0 ? -1 : 0;
+    if(fprintf(f,"video_shader=%d\n",p->shader)<0) return -1;
+    for(int i=0;i<DMG_VARIANTES;++i) {
+        DmgAjustes a=p->dmg[i];
+        if(a.ghost<0||a.ghost>100||a.grade<0||a.grade>100||a.sombra<0||a.sombra>100) return -1;
+        if(fprintf(f,"video_dmg%d_ghost=%d\nvideo_dmg%d_grade=%d\nvideo_dmg%d_sombra=%d\n",
+                   i,a.ghost,i,a.grade,i,a.sombra)<0) return -1;
+    }
+    return 0;
 }

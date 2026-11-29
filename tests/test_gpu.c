@@ -439,9 +439,12 @@ int main(int argc, char **argv) {
     shader_slang_definir_caminhos(lib_path,NULL);
     for (int modo=SHADER_DMG_ORIGINAL;modo<=SHADER_DMG_POCKET;++modo) {
         descartar_textura_jogo(); shader_limpar_falha(); video_shader=modo;
+        VERIFICAR(shader_dmg_definir(modo,(DmgAjustes){0,40,10}),"ajustes DMG validos");
+        VERIFICAR(!shader_dmg_definir(modo,(DmgAjustes){101,40,10}),"ajuste DMG invalido");
         enviar_ao_video(160,144);
         SDL_SetWindowSize(janela,640,576); esperar_janela(640,576);
         for(int i=0;i<4;i++) {
+            if(i==2) VERIFICAR(shader_dmg_definir(modo,(DmgAjustes){10,80,20}),"alteracao DMG em runtime");
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
             SDL_RenderClear(renderer); game_video_desenhar("gb");
             unsigned char pixel[4]={0};

@@ -33,6 +33,23 @@ typedef void (APIENTRY *DeleteFn)(GLsizei,const GLuint*);
 typedef void (APIENTRY *ActiveTexFn)(GLenum);
 
 int video_shader = SHADER_NENHUM;
+DmgAjustes video_dmg[DMG_VARIANTES] = {DMG_PADRAO,DMG_PADRAO,DMG_PADRAO};
+static int dmg_aplicado;
+static DmgAjustes dmg_ultimo;
+void shader_dmg_padroes(void) {
+    for(int i=0;i<DMG_VARIANTES;++i) video_dmg[i]=(DmgAjustes)DMG_PADRAO;
+}
+static int percentual(int v) { return v>=0 && v<=100; }
+int shader_dmg_definir(int modo,DmgAjustes a) {
+    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_POCKET ||
+       !percentual(a.ghost)||!percentual(a.grade)||!percentual(a.sombra)) return 0;
+    video_dmg[modo-SHADER_DMG_ORIGINAL]=a;
+    return 1;
+}
+DmgAjustes shader_dmg_obter(int modo) {
+    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_POCKET) return (DmgAjustes)DMG_PADRAO;
+    return video_dmg[modo-SHADER_DMG_ORIGINAL];
+}
 
 static SDL_Window *win;
 static SDL_GLContext ctx;
@@ -206,7 +223,7 @@ static int iniciar_slang(int modo) {
     ok = preset && slang_cadeia_criar(preset, erro, sizeof(erro));
     SDL_free(preset);
     if (!ok) { definir_erro(erro[0] ? erro : "sem memoria"); return 0; }
-    SDL_snprintf(texto, sizeof(texto), "Slang: preset carregado em %.0f ms",
+    SDL_snprintf(texto, sizeof(texto), "Slang: preset %s carregado em %.0f ms", rel,
                  (SDL_GetPerformanceCounter() - inicio) * 1000.0 /
                  SDL_GetPerformanceFrequency());
     registrar(texto);
@@ -231,7 +248,7 @@ void shader_fechar(void){
     ctx=NULL;win=NULL;program=input=output=fbo=0;
     in_w=in_h=out_w=out_h=0;
     free(rgba);free(result);rgba=result=NULL;capacity_rgba=capacity_result=0;
-    modo_ativo=0;contador_quadros=0;soma_ms=0;medidas=0;
+    modo_ativo=0;contador_quadros=0;soma_ms=0;medidas=0;dmg_aplicado=0;
 }
 
 static int preparar(int modo) {
@@ -344,6 +361,24 @@ const void *shader_slang_processar(const void *data,int w,int h,int pitch,
     SDL_GLContext old=SDL_GL_GetCurrentContext();
     ultimo_erro[0]='\0';
     if(!preparar(video_shader)) goto fail;
+    if(video_shader>=SHADER_DMG_ORIGINAL && video_shader<=SHADER_DMG_POCKET) {
+        DmgAjustes a=shader_dmg_obter(video_shader);
+        if(!dmg_aplicado || a.ghost!=dmg_ultimo.ghost || a.grade!=dmg_ultimo.grade || a.sombra!=dmg_ultimo.sombra) {
+            char erro[900]="";
+            if(!percentual(a.ghost)||!percentual(a.grade)||!percentual(a.sombra)) {
+                definir_erro("parametros DMG invalidos"); goto fail;
+            }
+            if(!slang_cadeia_parametro("bb_ghost_strength",a.ghost/100.0f,erro,sizeof(erro)) ||
+               !slang_cadeia_parametro("bb_strength",a.grade/100.0f,erro,sizeof(erro)) ||
+               !slang_cadeia_parametro("bb_drop_opacity",a.sombra/100.0f,erro,sizeof(erro))) {
+                definir_erro(erro); goto fail;
+            }
+            dmg_ultimo=a; dmg_aplicado=1;
+            char msg[160];
+            SDL_snprintf(msg,sizeof(msg),"DMG modo %d: ghost=%d grade=%d sombra=%d",video_shader,a.ghost,a.grade,a.sombra);
+            registrar(msg);
+        }
+    }
     Uint64 inicio=SDL_GetPerformanceCounter();
     size_t entrada=(size_t)w*h*4, saida=(size_t)saida_w*saida_h*4;
     if(!reservar(entrada,saida)) goto fail;

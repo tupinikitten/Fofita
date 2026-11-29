@@ -122,7 +122,18 @@ static void testar_config(const char *dir) {
 
     char caminho[1024];
     snprintf(caminho, sizeof(caminho), "%s/cfg_teste.cfg", dir);
-    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, VIDEO_PROP_CONVENCIONAL, SHADER_SLANG_TESTE}, lido;
+    VERIFICAR(p.dmg[0].ghost==20 && p.dmg[2].grade==62 && p.dmg[1].sombra==34,"defaults DMG");
+    video_config_ler_linha(&p,"video_dmg0_ghost=0");
+    video_config_ler_linha(&p,"video_dmg0_ghost=-1");
+    video_config_ler_linha(&p,"video_dmg0_ghost=101");
+    video_config_ler_linha(&p,"video_dmg0_ghost=abc");
+    VERIFICAR(p.dmg[0].ghost==0 && p.dmg[1].ghost==20,"limites e isolamento DMG");
+    VERIFICAR(!video_config_ler_linha(&p,"video_dmg9_ghost=50"),"indice invalido");
+    VideoPrefs gravado, lido;
+    video_config_padroes(&gravado);
+    gravado.escala=1; gravado.filtro=VIDEO_FILTRO_SHARP;
+    gravado.proporcao=VIDEO_PROP_CONVENCIONAL; gravado.shader=SHADER_SLANG_TESTE;
+    gravado.dmg[1]=(DmgAjustes){0,100,12};
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;
