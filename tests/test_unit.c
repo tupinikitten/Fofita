@@ -102,7 +102,7 @@ static void testar_config(const char *dir) {
     video_config_ler_linha(&p, "video_proporcao=1");
     VERIFICAR(p.proporcao == VIDEO_PROP_ORIGINAL, "pixels quadrados migram para original");
     video_config_ler_linha(&p,"video_proporcao=3\n");
-    VERIFICAR(p.proporcao==VIDEO_PROP_ADAPTATIVO,"adaptativo");
+    VERIFICAR(p.proporcao==VIDEO_PROP_ORIGINAL,"adaptativo suspenso migra para original");
     video_config_ler_linha(&p,"video_proporcao=4\n");
     VERIFICAR(p.proporcao==VIDEO_PROP_CONVENCIONAL,"convencional");
     video_config_ler_linha(&p,"video_proporcao=99\n");

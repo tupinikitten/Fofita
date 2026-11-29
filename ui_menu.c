@@ -1247,7 +1247,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         else if(tecla_confirmar(tecla)) {
             if(tela_configuracoes==2) {
                 switch(opcao_configuracoes) {
-                case 0: video_proporcao=video_proporcao==VIDEO_PROP_ADAPTATIVO?VIDEO_PROP_CONVENCIONAL:video_proporcao==VIDEO_PROP_CONVENCIONAL?VIDEO_PROP_ORIGINAL:VIDEO_PROP_ADAPTATIVO; break;
+                case 0: video_proporcao=video_proporcao==VIDEO_PROP_CONVENCIONAL?VIDEO_PROP_ORIGINAL:VIDEO_PROP_CONVENCIONAL; break;
                 case 1: video_escala=(video_escala+1)%3; break;
                 case 2: video_filtro=(video_filtro+1)%VIDEO_FILTRO_TOTAL; break;
                 case 3: video_shader=(video_shader+1)%SHADER_TOTAL; shader_limpar_falha(); break;
@@ -2221,7 +2221,7 @@ void ui_menu_desenhar(void) {
 
                     const char *escalas[]={"Automatico","Inteira (Pixel Perfect)","Ajuste livre"};
                     switch(i) {
-                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_ADAPTATIVO ? "Widescreen adaptativo" : video_proporcao==VIDEO_PROP_CONVENCIONAL ? "Widescreen convencional" : "Original do console"); break;
+                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_CONVENCIONAL ? "Widescreen" : "Original do console"); break;
                     case 1: snprintf(nome,sizeof(nome),"Balanceamento: %s",escalas[video_escala]); break;
                     case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_shader==SHADER_SLANG_TESTE?"Controlada pelo shader":video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
                     case 3: {

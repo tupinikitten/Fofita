@@ -25,8 +25,8 @@ int video_config_ler_linha(VideoPrefs *p, const char *linha) {
     } else if (!strncmp(linha, "video_filtro=", 13)) {
         if (numero(linha + 13, &v) && v >= 0 && v < VIDEO_FILTRO_TOTAL) p->filtro = v;
     } else if (!strncmp(linha, "video_proporcao=", 16)) {
-        /* Pixels quadrados (1) e 4:3 legado (2) migram para Original. */
-        if (numero(linha + 16, &v)) p->proporcao = (v == VIDEO_PROP_ADAPTATIVO || v == VIDEO_PROP_CONVENCIONAL) ? v : VIDEO_PROP_ORIGINAL;
+        /* Pixels quadrados (1), 4:3 legado (2) e adaptativo suspenso (3) migram para Original. */
+        if (numero(linha + 16, &v)) p->proporcao = (v == VIDEO_PROP_CONVENCIONAL) ? v : VIDEO_PROP_ORIGINAL;
     } else if (!strncmp(linha, "video_shader=", 13)) {
         /* Valor desconhecido ou invalido desativa o shader. */
         if (numero(linha + 13, &v))
