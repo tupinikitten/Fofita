@@ -16,6 +16,8 @@
 bool em_menu = true;
 /* Feedback provisório na barra de titulo, sem alterar o dashboard. */
 static Uint32 titulo_estado_ate=0;
+/* Exclusivo do Dashboard: duas confirmacoes para fechar jogo suspenso. */
+static Uint32 confirmar_fechamento_ate=0;
 static void aviso_savestate(const char *texto) {
     SDL_SetWindowTitle(window,texto);
     titulo_estado_ate=SDL_GetTicks()+2600u;
@@ -67,6 +69,27 @@ static bool iniciar_jogo_atual(void) {
         return false;
     }
 
+    /* O mesmo cartucho volta para a mesma instancia do core: nao
+       recarregar a ROM, nem aplicar SRAM/savestate implicitamente. */
+    if(game_session_state()==GAME_SESSION_PAUSED) {
+        if(!game_session_matches(console->caminho_core,rom)) {
+            ui_menu_aviso("Ha jogo em pausa. Use Delete/Y para fechar antes.");
+            return false;
+        }
+        if(!game_session_set_paused(false)) {
+            ui_menu_aviso("Nao foi possivel retomar a partida");
+            return false;
+        }
+        configurar_video_jogo();
+        limpar_audio();
+        pausar_audio(false);
+        input_latch_reset();
+        confirmar_fechamento_ate=0;
+        em_menu=false;
+        SDL_SetWindowTitle(window,"Fofita");
+        return true;
+    }
+
     proporcao_video = 0.0f;
     if (!game_session_start(console->caminho_core,rom)) {
         if(game_session_last_error()==GAME_SESSION_ERROR_CORE)
@@ -78,24 +101,42 @@ static bool iniciar_jogo_atual(void) {
 
     descartar_textura_jogo();
     limpar_audio();
+    pausar_audio(false);
     configurar_video_jogo();
     input_latch_reset();
     em_menu = false;
     return true;
 }
 
-/* Encerra o jogo atual e volta ao menu, sem fechar o aplicativo. */
+/* Volta ao Dashboard com a instancia do core e ROM ainda em memoria.
+   Somente a acao explicita de fechar libera o jogo. */
 static void voltar_ao_menu(void) {
-    game_session_stop();       /* descarrega o jogo e libera o nucleo */
-    proporcao_video = 0.0f;
-    descartar_textura_jogo();
+    if(!game_session_set_paused(true)) return;
     limpar_audio();
+    pausar_audio(true);
     configurar_video_menu();
     input_latch_reset();
-    em_menu = true;
-    ui_menu_focar_carrossel();  /* o cartucho do jogo que acabou de rodar continua em foco */
-    SDL_SetWindowTitle(window,"Fofita");
+    em_menu=true;
+    confirmar_fechamento_ate=0;
+    ui_menu_focar_carrossel();
+    ui_menu_aviso("Jogo em pausa: Enter/A retoma; Delete/Y fecha");
+    SDL_SetWindowTitle(window,"Fofita | Jogo em pausa");
     titulo_estado_ate=0;
+}
+
+/* Fechamento real: close_core preserva o comportamento de checkpoint SRAM.
+   Nenhum slot de savestate e apagado. */
+static void fechar_jogo_suspenso(void) {
+    if(game_session_state()!=GAME_SESSION_PAUSED) return;
+    game_session_stop();
+    limpar_audio();
+    pausar_audio(false);
+    descartar_textura_jogo();
+    proporcao_video=0.0f;
+    input_latch_reset();
+    confirmar_fechamento_ate=0;
+    SDL_SetWindowTitle(window,"Fofita");
+    ui_menu_aviso("Jogo fechado; estados salvos preservados");
 }
 
 int main(int argc, char *argv[]) {
@@ -208,6 +249,7 @@ int main(int argc, char *argv[]) {
                 case SDL_CONTROLLER_BUTTON_A: tecla=SDLK_RETURN; break;
                 case SDL_CONTROLLER_BUTTON_B: tecla=SDLK_ESCAPE; break;
                 case SDL_CONTROLLER_BUTTON_START: tecla=SDLK_TAB; break;
+                case SDL_CONTROLLER_BUTTON_Y: tecla=SDLK_DELETE; break;
                 default: break;
                 }
             } else if(event.type==SDL_CONTROLLERAXISMOTION && em_menu &&
@@ -224,6 +266,25 @@ int main(int argc, char *argv[]) {
                tecla!=SDLK_UP && tecla!=SDLK_DOWN) continue;
 
             if (em_menu) {
+                /* Duplo Delete/Y confirma fechar o jogo em pausa.
+                   Esc/B cancela; nenhum outro jogo substitui a sessao. */
+                if(confirmar_fechamento_ate &&
+                   (Sint32)(SDL_GetTicks()-confirmar_fechamento_ate)>=0)
+                    confirmar_fechamento_ate=0;
+                if(tecla==SDLK_ESCAPE && confirmar_fechamento_ate) {
+                    confirmar_fechamento_ate=0;
+                    ui_menu_aviso("Fechamento cancelado; jogo permanece em pausa");
+                    continue;
+                }
+                if(tecla==SDLK_DELETE && game_session_state()==GAME_SESSION_PAUSED) {
+                    if(confirmar_fechamento_ate) {
+                        fechar_jogo_suspenso();
+                    } else {
+                        confirmar_fechamento_ate=SDL_GetTicks()+6000u;
+                        ui_menu_aviso("Fechar jogo? Delete/Y confirma; Esc/B cancela");
+                    }
+                    continue;
+                }
                 MenuAcao acao = ui_menu_tecla(tecla, mod);
 
                 if (acao == MENU_ACAO_INICIAR_JOGO) {
@@ -263,6 +324,9 @@ int main(int argc, char *argv[]) {
             titulo_estado_ate=0;
             SDL_SetWindowTitle(window,"Fofita");
         }
+        if (confirmar_fechamento_ate &&
+            (Sint32)(SDL_GetTicks()-confirmar_fechamento_ate)>=0)
+            confirmar_fechamento_ate=0;
         if (em_menu && iniciar_apos && SDL_GetTicks()>=iniciar_apos) {
             iniciar_apos=0;
             iniciar_jogo_atual();

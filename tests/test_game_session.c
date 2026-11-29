@@ -38,6 +38,7 @@ int main(void) {
     assert(game_session_state()==GAME_SESSION_MENU);
     assert(game_session_last_error()==GAME_SESSION_OK);
     assert(game_session_state_slot()==1);
+    assert(!game_session_matches("core.dll","teste.nes"));
     assert(game_session_save_state()==STATE_IO_UNSUPPORTED);
     assert(game_session_load_state()==STATE_IO_UNSUPPORTED);
     assert(game_session_next_state_slot()==1);
@@ -73,6 +74,9 @@ int main(void) {
 
     assert(game_session_start("core.dll","teste.nes"));
     assert(game_session_state()==GAME_SESSION_PLAYING);
+    assert(game_session_matches("core.dll","teste.nes"));
+    assert(!game_session_matches("core.dll","outro.nes"));
+    assert(!game_session_matches("outro.dll","teste.nes"));
     assert(game_session_last_error()==GAME_SESSION_OK);
     assert(game_session_capabilities()->save_state_bytes==4096);
     assert(game_session_capabilities()->save_ram_bytes==2048);
@@ -94,18 +98,33 @@ int main(void) {
     assert(load_state_calls==1 && last_state_slot==2);
     assert(game_session_set_paused(true));
     assert(game_session_state()==GAME_SESSION_PAUSED);
+    assert(game_session_matches("core.dll","teste.nes"));
+    assert(!game_session_start("outra.dll","outro.nes"));
+    assert(game_session_state()==GAME_SESSION_PAUSED);
+    assert(game_session_last_error()==GAME_SESSION_ERROR_BUSY);
+    /* Suspender mantem a instancia original e o slot selecionado. */
+    assert(inicializacoes==3 && cargas==2 && fechamentos==2);
+    assert(game_session_state_slot()==2);
     assert(game_session_save_state()==STATE_IO_OK);
     assert(save_state_calls==2 && last_state_slot==2);
     game_session_run_frame();
     assert(quadros==1);
     assert(game_session_set_paused(false));
+    assert(game_session_state()==GAME_SESSION_PLAYING);
+    assert(game_session_matches("core.dll","teste.nes"));
+    assert(inicializacoes==3 && cargas==2 && fechamentos==2);
+    assert(game_session_state_slot()==2);
     game_session_run_frame();
     assert(quadros==2);
 
+    /* Nova suspensao pode ser encerrada sem abrir outro core. */
+    assert(game_session_set_paused(true));
+    assert(game_session_matches("core.dll","teste.nes"));
     game_session_stop();
     assert(game_session_state()==GAME_SESSION_MENU);
     assert(game_session_last_error()==GAME_SESSION_OK);
     assert(game_session_state_slot()==1);
+    assert(!game_session_matches("core.dll","teste.nes"));
     assert(game_session_save_state()==STATE_IO_UNSUPPORTED);
     assert(!game_session_capabilities()->save_states_available);
     assert(!game_session_capabilities()->cheat_api_present);

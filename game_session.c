@@ -1,4 +1,5 @@
 #include "game_session.h"
+#include <string.h>
 
 static GameSessionState estado = GAME_SESSION_MENU;
 static GameSessionError erro = GAME_SESSION_OK;
@@ -6,11 +7,20 @@ static CoreCapabilities recursos;
 /* Somente uma sessao que inicializou o core com sucesso e dona dele. */
 static bool core_ativo = false;
 static unsigned state_slot=1;
+#define SESSION_PATH_CAP 2048
+static char sessao_core[SESSION_PATH_CAP];
+static char sessao_jogo[SESSION_PATH_CAP];
 
 /* Estados e capacidades sao exclusivos da sessao atualmente aberta.
    Nao sao gravados em configuracao, nem atualizados pela interface. */
 GameSessionState game_session_state(void) { return estado; }
 GameSessionError game_session_last_error(void) { return erro; }
+bool game_session_matches(const char *core_path, const char *game_path) {
+    return (estado==GAME_SESSION_PLAYING || estado==GAME_SESSION_PAUSED) &&
+           core_path && game_path &&
+           strcmp(sessao_core,core_path)==0 &&
+           strcmp(sessao_jogo,game_path)==0;
+}
 const CoreCapabilities *game_session_capabilities(void) { return &recursos; }
 unsigned game_session_state_slot(void) { return state_slot; }
 unsigned game_session_next_state_slot(void) {
@@ -42,6 +52,12 @@ bool game_session_start(const char *core_path, const char *game_path) {
         return false;
     }
 
+    if(strlen(core_path)>=sizeof(sessao_core) ||
+       strlen(game_path)>=sizeof(sessao_jogo)) {
+        erro=GAME_SESSION_ERROR_ARGUMENT;
+        estado=GAME_SESSION_ERROR;
+        return false;
+    }
     estado=GAME_SESSION_STARTING;
     erro=GAME_SESSION_OK;
     state_slot=1;
@@ -61,6 +77,9 @@ bool game_session_start(const char *core_path, const char *game_path) {
         return false;
     }
 
+    /* Registrar a identidade so apos confirmar que a ROM foi carregada. */
+    strcpy(sessao_core,core_path);
+    strcpy(sessao_jogo,game_path);
     const CoreCapabilities *encontrados=core_get_capabilities();
     if(encontrados) recursos=*encontrados;
     estado=GAME_SESSION_PLAYING;
@@ -93,4 +112,6 @@ void game_session_stop(void) {
     erro=GAME_SESSION_OK;
     estado=GAME_SESSION_MENU;
     state_slot=1;
+    sessao_core[0]='\0';
+    sessao_jogo[0]='\0';
 }

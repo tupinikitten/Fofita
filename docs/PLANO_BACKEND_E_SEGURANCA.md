@@ -85,6 +85,8 @@ Separação obrigatória: o frontend **solicita ações** e exibe estados; o bac
 - **Fechar jogo:** ação explícita (e confirmada quando puder descartar progresso), gravar SRAM com segurança, descarregar jogo/core, soltar recursos e liberar a sessão. Não apagar savestates existentes.
 - **Savestate:** arquivo persistente manual, separado da suspensão e do save normal; os três slots continuam independentes por jogo/core. Ao encerrar o Fofita ou reiniciar o Switch, uma sessão só suspensa **não** poderá ser retomada em memória.
 
+> **Implementação inicial em andamento:** código de suspensão/retomada adicionado ao Windows com identidade de sessão e pausa do áudio; depende de CI e teste manual. O fechamento provisório no Dashboard usa Delete no teclado ou Y no gamepad duas vezes em até seis segundos (Esc/B cancela). Isso não substitui o menu visual final da B3.2/B3.3.
+
 #### B3.1 — Suspensão e retomada do jogo pelo Dashboard (backend primeiro)
 
 - [ ] Separar **visibilidade de tela** (Dashboard / em jogo / menu rápido) de **estado do core** (playing / paused / closed). O estado `PAUSED` existente não pode implicar fechamento.
@@ -226,3 +228,11 @@ Detalhes operacionais, comandos Git, conflitos e critérios conjuntos estão no 
 - [libnx, ambiente homebrew para Switch](https://github.com/switchbrew/libnx)
 
 > **Este documento descreve trabalho futuro.** Nenhuma credencial, conexão externa ou funcionalidade de conquistas foi adicionada ao executável apenas por criar este plano.
+
+### Registro de implementação B3.1 — código Windows
+
+- Ao pressionar Esc/Espaço em jogo ou Back+Start no gamepad, o Fofita deve pausar a sessão em memória, não descarregar o core. A seleção do mesmo cartucho/card no Dashboard retoma o processo.
+- A seleção de outro jogo com sessão pausada é bloqueada; o jogo anterior só pode ser fechado por ação explícita. Fechamento provisório: Delete/Y duas vezes no Dashboard com confirmação e opção de cancelar por Esc/B; a UI definitiva virá na B3.2.
+- A confirmação dos controles, da retenção da textura e do silêncio de áudio exige teste manual Windows, especialmente após redimensionamento e ciclos sucessivos de suspensão.
+- Os savestates F5/F6/F8 e a SRAM não foram modificados por esta mudança. A persistência da suspensão termina ao fechar o processo; não se deve confundi-la com savestate.
+- **Status de entrega:** implementação no código, validação automática pelo GitHub Actions e aprovação manual ainda necessárias; não é um build Switch.

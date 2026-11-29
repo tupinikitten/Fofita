@@ -85,6 +85,11 @@ void limpar_audio(void) {
     if (dispositivo_audio) SDL_ClearQueuedAudio(dispositivo_audio);
 }
 
+void pausar_audio(bool pausado) {
+    if (dispositivo_audio)
+        SDL_PauseAudioDevice(dispositivo_audio,pausado ? 1 : 0);
+}
+
 void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch) {
     if (data) {
         int textura_w = 0, textura_h = 0;

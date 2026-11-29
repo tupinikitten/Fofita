@@ -29,6 +29,9 @@ GameSessionError game_session_last_error(void);
 const CoreCapabilities *game_session_capabilities(void);
 
 bool game_session_start(const char *core_path, const char *game_path);
+/* Compara o cartucho selecionado ao core e ROM da sessao mantida em memoria.
+   Evita iniciar uma segunda ROM enquanto a primeira esta suspensa. */
+bool game_session_matches(const char *core_path, const char *game_path);
 bool game_session_set_paused(bool paused);
 void game_session_run_frame(void);
 void game_session_stop(void);
