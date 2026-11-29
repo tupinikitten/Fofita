@@ -291,6 +291,39 @@ static void conferir_widescreen(const char *rotulo, int efeito, int modo) {
     video_proporcao = VIDEO_PROP_QUADRADOS;
 }
 
+/* Full-frame coverage: a white source cannot produce black holes with
+   the current warm tint + grid preset, even at fractional wide sizes. */
+static void testar_cobertura_wide(int modo) {
+    video_proporcao=modo;
+    video_shader=SHADER_SLANG_TESTE;
+    Quadro q=criar_quadro(160,144,SDL_PIXELFORMAT_RGB565);
+    memset(q.dados,255,(size_t)q.pitch*q.h);
+    formato_de_cor=(int)q.fmt;
+    retro_video_refresh_cb(q.dados,q.w,q.h,q.pitch);
+    SDL_SetWindowSize(janela,640,360);
+    esperar_janela(640,360);
+    unsigned char *px=malloc(640u*360u*4u);
+    VERIFICAR(px!=NULL,"buffer cobertura");
+    if (px) {
+        for(int i=0;i<3;i++) {
+            retro_video_refresh_cb(q.dados,q.w,q.h,q.pitch);
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+            SDL_RenderClear(renderer);
+            game_video_desenhar("gb");
+            int ok=SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_RGBA32,px,640*4)==0;
+            int ruins=0;
+            if(ok) for(int j=0;j<640*360;j++)
+                if(px[j*4]<60 || px[j*4+1]<50 || px[j*4+2]<40) ++ruins;
+            VERIFICAR(ok && !ruins && !shader_falhou(),"cobertura wide %d frame %d: %d pixels escuros",modo,i,ruins);
+            SDL_RenderPresent(renderer);
+        }
+        free(px);
+    }
+    free(q.dados);
+    video_proporcao=VIDEO_PROP_QUADRADOS;
+    descartar_textura_jogo();
+}
+
 static void testar_pipeline(const char *dir) {
     video_proporcao = 1; /* pixels quadrados: escala exata */
     video_escala = 2;
@@ -401,6 +434,8 @@ int main(int argc, char **argv) {
     testar_slang(argv[4]);
     testar_passthrough();
     testar_pipeline(argv[4]);
+    testar_cobertura_wide(VIDEO_PROP_CONVENCIONAL);
+    testar_cobertura_wide(VIDEO_PROP_ADAPTATIVO);
     shader_slang_definir_caminhos(NULL, NULL);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(janela);

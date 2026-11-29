@@ -51,8 +51,16 @@ void descartar_textura_jogo(void) {
 
 static void guardar_quadro(const void *data, int w, int h, size_t pitch) {
     size_t linha = (size_t)w * SDL_BYTESPERPIXEL((Uint32)formato_de_cor);
-    quadro_w = 0; /* invalida ate a copia terminar */
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || pitch < linha) return;
+    /* O preset atual e estatico (sem tempo/historico). Reusar somente quando
+       todos os pixels e o formato coincidem; nao aplicar a presets temporais. */
+    if (quadro_w == w && quadro_h == h && quadro_formato == (Uint32)formato_de_cor) {
+        int iguais = 1;
+        for (int y=0; y<h; ++y)
+            if (memcmp(quadro+y*linha,(const unsigned char *)data+y*pitch,linha)!=0) { iguais=0; break; }
+        if (iguais) return;
+    }
+    quadro_w = 0; /* invalida ate a copia terminar */
     if (linha * h > quadro_capacidade) {
         unsigned char *novo = realloc(quadro, linha * h);
         if (!novo) return;
@@ -134,7 +142,6 @@ static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
     const void *pixels = shader_slang_processar(
         quadro, quadro_w, quadro_h,
         quadro_w * (int)SDL_BYTESPERPIXEL(quadro_formato), quadro_formato, w, h);
-    quadro_novo = 0;
     if (!pixels) { descartar_saida_slang(); return NULL; }
     if (!textura_slang || w != slang_w || h != slang_h) {
         descartar_saida_slang();
@@ -144,11 +151,15 @@ static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
 #if SDL_VERSION_ATLEAST(2, 0, 12)
         SDL_SetTextureScaleMode(textura_slang, SDL_ScaleModeNearest);
 #endif
-        SDL_SetTextureBlendMode(textura_slang, SDL_BLENDMODE_NONE);
+        if (SDL_SetTextureBlendMode(textura_slang, SDL_BLENDMODE_NONE) != 0) {
+            descartar_saida_slang();
+            return NULL;
+        }
         slang_w = w;
         slang_h = h;
     }
     slang_valida = SDL_UpdateTexture(textura_slang, NULL, pixels, w * 4) == 0;
+    if (slang_valida) quadro_novo = 0;
     return slang_valida ? textura_slang : NULL;
 }
 

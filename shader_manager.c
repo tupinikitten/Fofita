@@ -38,7 +38,7 @@ static SDL_Window *win;
 static SDL_GLContext ctx;
 static GLuint program, input, output, fbo;
 static unsigned char *rgba, *result;
-static size_t capacity;
+static size_t capacity_rgba, capacity_result;
 static int modo_ativo;              /* 0: nenhum recurso inicializado */
 static int modo_falhou;             /* modo que falhou (persiste apos fechar) */
 static char ultimo_erro[1024];
@@ -55,6 +55,7 @@ static BindFn bind_fbo;
 static AttachTexFn attach_tex;
 static CheckFn check_fbo;
 static ActiveTexFn active_tex;
+static BindFn bind_buffer;
 
 /* Diagnostico em arquivo: ajuda a reportar falhas sem depender do console. */
 static void registrar(const char *texto) {
@@ -186,7 +187,8 @@ static int iniciar_slang(void) {
     if (!criar_contexto(3, 3, SDL_GL_CONTEXT_PROFILE_CORE)) return 0;
     if (SDL_GL_MakeCurrent(win, ctx) != 0) { definir_erro(SDL_GetError()); return 0; }
     active_tex = (ActiveTexFn)SDL_GL_GetProcAddress("glActiveTexture");
-    if (!active_tex) { definir_erro("glActiveTexture ausente"); return 0; }
+    bind_buffer = (BindFn)SDL_GL_GetProcAddress("glBindBuffer");
+    if (!active_tex || !bind_buffer) { definir_erro("funcoes GL de textura/buffer ausentes"); return 0; }
     if (!carregar_fbo()) return 0;
 
     const char *versao = (const char *)glGetString(GL_VERSION);
@@ -226,7 +228,7 @@ void shader_fechar(void){
     if(win) SDL_DestroyWindow(win);
     ctx=NULL;win=NULL;program=input=output=fbo=0;
     in_w=in_h=out_w=out_h=0;
-    free(rgba);free(result);rgba=result=NULL;capacity=0;
+    free(rgba);free(result);rgba=result=NULL;capacity_rgba=capacity_result=0;
     modo_ativo=0;contador_quadros=0;soma_ms=0;medidas=0;
 }
 
@@ -253,12 +255,16 @@ static void falhar(int modo, SDL_Window *oldwin, SDL_GLContext old) {
     SDL_GL_MakeCurrent(oldwin, old);
 }
 
-static int reservar(size_t n) {
-    if (n <= capacity) return 1;
-    unsigned char *a=malloc(n),*b=malloc(n);
-    if(!a||!b){free(a);free(b);definir_erro("sem memoria");return 0;}
-    free(rgba);free(result);rgba=a;result=b;capacity=n;
+static int reservar_buffer(unsigned char **p, size_t *cap, size_t n) {
+    if (n <= *cap) return 1;
+    unsigned char *novo = realloc(*p,n);
+    if (!novo) { definir_erro("sem memoria"); return 0; }
+    *p=novo; *cap=n;
     return 1;
+}
+static int reservar(size_t entrada, size_t saida) {
+    return reservar_buffer(&rgba,&capacity_rgba,entrada) &&
+           reservar_buffer(&result,&capacity_result,saida);
 }
 
 static void enviar_entrada(int w, int h) {
@@ -305,7 +311,7 @@ const void *shader_processar(const void *data,int w,int h,int pitch,Uint32 forma
     SDL_GLContext old=SDL_GL_GetCurrentContext();
     ultimo_erro[0]='\0';
     if(!preparar(SHADER_PASSTHROUGH)) goto fail;
-    if(!reservar((size_t)w*h*4)) goto fail;
+    if(!reservar((size_t)w*h*4,(size_t)w*h*4)) goto fail;
     if(video_frame_para_rgba(data,w,h,pitch,format,rgba)!=0) goto fail;
     enviar_entrada(w,h);
     preparar_saida(w,h);
@@ -338,12 +344,16 @@ const void *shader_slang_processar(const void *data,int w,int h,int pitch,
     if(!preparar(SHADER_SLANG_TESTE)) goto fail;
     Uint64 inicio=SDL_GetPerformanceCounter();
     size_t entrada=(size_t)w*h*4, saida=(size_t)saida_w*saida_h*4;
-    if(!reservar(entrada>saida?entrada:saida)) goto fail;
+    if(!reservar(entrada,saida)) goto fail;
     if(video_frame_para_rgba(data,w,h,pitch,format,rgba)!=0) goto fail;
     /* Formatos sem alfa (XRGB) precisam chegar opacos ao shader. */
     for(size_t i=3;i<entrada;i+=4) rgba[i]=255;
     /* librashader altera bindings; restaurar o que usamos no upload. */
     active_tex(GL_TEXTURE0);
+    bind_buffer(GL_PIXEL_UNPACK_BUFFER,0);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
     enviar_entrada(w,h);
     preparar_saida(saida_w,saida_h);
     if(glGetError()!=GL_NO_ERROR) { definir_erro("erro OpenGL ao preparar texturas"); goto fail; }
@@ -359,7 +369,12 @@ const void *shader_slang_processar(const void *data,int w,int h,int pitch,
        o resultado e validado pela leitura abaixo. */
     for(int i=0;i<16 && glGetError()!=GL_NO_ERROR;++i) {}
     if(!anexar_saida()) goto fail;
+    bind_buffer(GL_PIXEL_PACK_BUFFER,0);
     glPixelStorei(GL_PACK_ALIGNMENT,1);
+    glPixelStorei(GL_PACK_ROW_LENGTH,0);
+    glPixelStorei(GL_PACK_SKIP_ROWS,0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS,0);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
     /* A linha 0 da textura de entrada volta como a linha 0 da leitura. */
     glReadPixels(0,0,saida_w,saida_h,GL_RGBA,GL_UNSIGNED_BYTE,result);
     if(glGetError()!=GL_NO_ERROR) { definir_erro("erro OpenGL ao ler o resultado"); goto fail; }
