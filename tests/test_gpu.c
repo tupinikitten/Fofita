@@ -442,7 +442,13 @@ int main(int argc, char **argv) {
         enviar_ao_video(160,144);
         SDL_SetWindowSize(janela,640,576); esperar_janela(640,576);
         for(int i=0;i<4;i++) {
-            SDL_RenderClear(renderer); game_video_desenhar("gb"); SDL_RenderPresent(renderer);
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+            SDL_RenderClear(renderer); game_video_desenhar("gb");
+            unsigned char pixel[4]={0};
+            SDL_Rect amostra={320,288,1,1};
+            VERIFICAR(SDL_RenderReadPixels(renderer,&amostra,SDL_PIXELFORMAT_RGBA32,pixel,4)==0,
+                      "Brickboy leitura do quadro");
+            SDL_RenderPresent(renderer);
         }
         VERIFICAR(!shader_falhou(),"Brickboy preset %d: %s",modo,shader_ultimo_erro());
     }

@@ -126,6 +126,7 @@ jobs:
             mingw-w64-x86_64-SDL2
             mingw-w64-x86_64-SDL2_image
             mingw-w64-x86_64-sdl3
+            git
             zip
 
       - name: Obter avisos de licenca
@@ -168,12 +169,13 @@ jobs:
           cp avisos/* dist/Fofita/licenses/librashader/
           cp -a shaders dist/Fofita/
           # Fonte externa fixada; copiar somente assets e documentos, sem executar codigo upstream.
-          bb="$RUNNER_TEMP/brickboy-dmg"
+          bb="$(cygpath -u "$RUNNER_TEMP")/brickboy-dmg"
           git init "$bb"
           git -C "$bb" fetch --depth 1 https://github.com/kathoc/brickboy-dmg-shader.git befc4d78c3d236ad029222504a79cd1bdb5e1ab3
           git -C "$bb" checkout --detach FETCH_HEAD
           test "$(git -C "$bb" rev-parse HEAD)" = befc4d78c3d236ad029222504a79cd1bdb5e1ab3
           cp -a "$bb/shaders" "$bb/LICENSE" "$bb/README.md" "$bb/brickboy-dmg.slangp" dist/Fofita/shaders/brickboy/
+          test "$(git hash-object dist/Fofita/shaders/brickboy/shaders/grain.png)" = 3fb9c2b373b3886ad698ca89c1c154158301ad0d
           for pal in dmg verde pocket; do
             { cat "$bb/brickboy-dmg.slangp"; printf '\n# Fofita: palette and reduced ghost/grain\n'; cat "shaders/brickboy/$pal.params"; } > "dist/Fofita/shaders/brickboy/$pal.slangp"
           done
