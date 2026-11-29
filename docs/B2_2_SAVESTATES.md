@@ -64,3 +64,11 @@ interface (B3). O teclado é suficiente para validar a B2.2.
 Os testes GitHub Actions exercitam arquivos simulados, checksums, isolamentos,
 backups, seleção de slots e compilação Windows. A compatibilidade real com
 Gambatte/FCEUmm ainda depende dos testes manuais da usuária.
+
+## Validação manual e continuidade para B3 (atualizado em 29/11/2026)
+
+- A usuária confirmou em 24/11/2026 que **salvar e carregar os três slots em uma mesma sessão funcionou**, com restauração correta da posição da personagem. O comportamento de F6 foi validado: **ele apenas muda o slot**, não salva.
+- O uso de F5/F6/F8 foi considerado confuso; a seleção direta dos slots e seu estado visual (vazio, salvo, erro) serão abordados na **B3.3**, sem eliminar as proteções dos arquivos atuais.
+- A SRAM foi relatada como aparentemente funcional; testes específicos de persistência após reiniciar o aplicativo e regressão com múltiplos jogos continuam necessários.
+- As novas funcionalidades de **jogo suspenso no Dashboard**, **continuar jogando** e **fechar/trocar jogo com confirmação** estão detalhadas nas etapas **B3.1 e B3.2** do [Plano atualizado do Backend](PLANO_BACKEND_E_SEGURANCA.md).
+- **Esc/Espaço atualmente encerram a sessão**; o comportamento de suspender sem descarregar o core **ainda não está implementado**. Nenhuma alteração de código foi realizada com esta atualização de planejamento.
