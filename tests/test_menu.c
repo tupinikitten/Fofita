@@ -56,16 +56,26 @@ int main(void) {
     VERIFICAR(video_shader == SHADER_SLANG_TESTE, "2o toque: %d", video_shader);
     VERIFICAR(config_contem("video_shader=2"), "slang nao foi salvo");
     desenhar();
-    tecla(SDLK_RETURN);
-    VERIFICAR(video_shader == SHADER_NENHUM, "o ciclo deve voltar a Nenhum: %d", video_shader);
-    tecla(SDLK_RETURN); tecla(SDLK_RETURN);
+    const int modos[] = {SHADER_DMG_ORIGINAL, SHADER_DMG_VERDE, SHADER_DMG_POCKET, SHADER_NENHUM};
+    for (size_t i=0;i<sizeof(modos)/sizeof(modos[0]);++i) {
+        tecla(SDLK_RETURN);
+        VERIFICAR(video_shader == modos[i], "ciclo de shader: esperado %d, atual %d", modos[i], video_shader);
+        char esperado[64];
+        snprintf(esperado,sizeof(esperado),"video_shader=%d",modos[i]);
+        VERIFICAR(config_contem(esperado),"preferencia nao salva: %s",esperado);
+        desenhar();
+    }
+    /* Selecionar um preset novo para validar persistencia real. */
+    for (int i=0;i<SHADER_DMG_VERDE;++i) tecla(SDLK_RETURN);
+    VERIFICAR(video_shader == SHADER_DMG_VERDE,"selecionar DMG Verde");
+    VERIFICAR(config_contem("video_shader=4"),"DMG Verde nao salvo");
 
     /* Reabrir o app: a escolha precisa voltar do arquivo. */
     tecla(SDLK_ESCAPE); tecla(SDLK_ESCAPE);
     ui_menu_fechar();
     video_shader = SHADER_NENHUM;
     if (!ui_menu_init()) return 2;
-    VERIFICAR(video_shader == SHADER_SLANG_TESTE, "preferencia apos reabrir: %d", video_shader);
+    VERIFICAR(video_shader == SHADER_DMG_VERDE, "preferencia apos reabrir: %d", video_shader);
 
     /* Restaurar padroes desliga o shader. */
     tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);

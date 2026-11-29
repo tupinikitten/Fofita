@@ -330,3 +330,7 @@ Integração do upstream Apache-2.0 kathoc/brickboy-dmg-shader fixado em befc4d7
 ## V2.5a — correção de empacotamento
 
 CI 46290640659: Linux ASan/UBSan, testes unitários Windows e compilação aprovados; empacotamento falhou com `git: command not found` (127), antes de executar testes GPU. Adicionado pacote git ao ambiente MSYS2 Windows, normalizado caminho temporário via cygpath e verificado hash do asset grain. Teste GPU mantém verificação de falha e acrescenta leitura de pixel; ainda não comprova fidelidade ou ausência de fallback silencioso. Sem mudança no executável de produção, dependências de runtime ou áudio. CI pendente; main intacta.
+
+## V2.5a — regressão dos testes do menu
+
+CI 46291330213: empacotamento corrigido; quatro renderizadores passaram, presets Brickboy carregaram/executaram quatro quadros por teste, cores e fidelidade ainda não validadas. Testes dos cores NES/GB/GBC e caminho com acentos passaram. Falha final em test_menu: duas expectativas antigas do ciclo de três shaders, agora seis. Atualizado teste para percorrer todos os modos, validar gravação individual, reabrir com DMG Verde e manter restauração de padrões. Sem alterações no código de produção nem remoção de testes. CI novo pendente. Primeiro quadro Brickboy no Mesa llvmpipe levou cerca de 1,1 s; não representa desempenho sustentado nem GPU física. Main intacta; revisão e validação em hardware pendentes.
