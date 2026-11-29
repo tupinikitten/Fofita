@@ -59,15 +59,26 @@ static void testar_proporcao(void) {
     VERIFICAR(!video_destino_adaptativo(960,&original,&amplo),"sem espaco lateral");
     VERIFICAR(video_adaptativo_x(0,0.75f)==0 && video_adaptativo_x(1,0.75f)==1 &&
               video_adaptativo_x(0.5f,0.75f)==0.5f,"extremos e centro");
-    VERIFICAR(video_adaptativo_x(0.75f,0.75f)<0.5f+0.5f*(0.75f*0.5f+0.25f*0.125f),"curva refinada preserva mais o centro");
+    VERIFICAR(video_adaptativo_x(0.75f,0.75f)>0.5f+0.5f*(0.75f*0.5f+0.25f*0.125f) && video_adaptativo_x(0.75f,0.75f)<0.75f,"curva entre adaptativo antigo e uniforme");
     float anterior = 0;
     for (int i=1;i<=64;i++) {
         float atual = video_adaptativo_x((float)i/64,0.75f);
         VERIFICAR(atual>anterior && atual<=1,"malha monotona");
         anterior=atual;
     }
-    VERIFICAR(video_adaptativo_x(0.51f,0.75f)<0.508f &&
-              video_adaptativo_x(0.99f,0.75f)<0.988f,"centro preservado e bordas ampliadas");
+    /* Inclui GB (10:9) e NES (4:3) expandidos para 16:9.
+       Escala local normalizada: centro >= 0.86, bordas <= 1.27. */
+    const float razoes[] = {0.625f,0.75f};
+    for (int r=0;r<2;r++) {
+        float prev=0;
+        for(int i=1;i<=64;i++) {
+            float x=video_adaptativo_x((float)i/64,razoes[r]);
+            float escala=(x-prev)*64;
+            VERIFICAR(escala>=0.86f && escala<=1.27f,"limite de deformacao local");
+            VERIFICAR(fabs(x+video_adaptativo_x(1.0f-(float)i/64,razoes[r])-1)<1e-5,"simetria");
+            prev=x;
+        }
+    }
     /* Janela minima nunca produz dimensao zero. */
     VERIFICAR(video_calcular_destino(1, 1, 256, 240, "nes", 0, 0, 0, &r) &&
               r.w >= 1 && r.h >= 1, "janela 1x1");
@@ -89,7 +100,7 @@ static void testar_config(const char *dir) {
     video_config_ler_linha(&p, "video_proporcao=2\n");
     VERIFICAR(p.proporcao == 0, "4:3 forcado antigo migra para original");
     video_config_ler_linha(&p, "video_proporcao=1");
-    VERIFICAR(p.proporcao == 1, "pixels quadrados");
+    VERIFICAR(p.proporcao == VIDEO_PROP_ORIGINAL, "pixels quadrados migram para original");
     video_config_ler_linha(&p,"video_proporcao=3\n");
     VERIFICAR(p.proporcao==VIDEO_PROP_ADAPTATIVO,"adaptativo");
     video_config_ler_linha(&p,"video_proporcao=4\n");

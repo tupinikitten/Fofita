@@ -71,10 +71,10 @@ float video_adaptativo_x(float u, float razao) {
     if (u >= 1.0f) return 1.0f;
     if (razao <= 0.0f || razao >= 1.0f) return u;
     float t = 2.0f*u - 1.0f;
-    /* Mistura moderada: mais area central preservada, sem concentrar toda
-       a expansao nas bordas como uma curva de quinta ordem pura. */
-    float curva = t*t*t*(0.75f + 0.25f*t*t);
-    return 0.5f + 0.5f*(razao*t + (1.0f-razao)*curva);
+    /* Mistura 65% uniforme e 35% cubica adaptativa. A escala local
+       varia menos nas bordas; o centro aceita parte da expansao. */
+    float k = 0.35f*(1.0f-razao);
+    return 0.5f + 0.5f*((1.0f-k)*t + k*t*t*t);
 }
 
 int video_frame_para_rgba(const void *origem, int w, int h, int pitch,
