@@ -122,7 +122,25 @@ static void testar_config(const char *dir) {
 
     char caminho[1024];
     snprintf(caminho, sizeof(caminho), "%s/cfg_teste.cfg", dir);
-    VideoPrefs gravado = {1, VIDEO_FILTRO_SHARP, VIDEO_PROP_CONVENCIONAL, SHADER_SLANG_TESTE}, lido;
+    VERIFICAR(p.dmg[0].ghost==20 && p.dmg[1].grade==62 && p.dmg[2].sombra==34,"defaults de arquivo antigo");
+    video_config_ler_linha(&p,"video_dmg0_ghost=0");
+    video_config_ler_linha(&p,"video_dmg0_ghost=-1");
+    video_config_ler_linha(&p,"video_dmg0_ghost=101");
+    video_config_ler_linha(&p,"video_dmg0_ghost=99999999999999999999999999");
+    video_config_ler_linha(&p,"video_dmg0_ghost=50\ntexto");
+    video_config_ler_linha(&p,"video_dmg0_ghost=abc");
+    VERIFICAR(p.dmg[0].ghost==0 && p.dmg[1].ghost==20,"limites, parser e isolamento DMG");
+    VERIFICAR(!video_config_ler_linha(&p,"video_dmg9_ghost=50"),"indice invalido");
+    video_config_ler_linha(&p,"video_dmg2_grade=100\r\n");
+    VERIFICAR(p.dmg[2].grade==100,"limite superior e CRLF");
+    VERIFICAR(!video_dmg_validos((DmgAjustes){0,101,0}),"validacao de estrutura");
+    video_dmg_padroes(p.dmg);
+    VERIFICAR(p.dmg[0].ghost==20 && p.dmg[2].grade==62,"reset");
+    VideoPrefs gravado, lido;
+    video_config_padroes(&gravado);
+    gravado.escala=1; gravado.filtro=VIDEO_FILTRO_SHARP;
+    gravado.proporcao=VIDEO_PROP_CONVENCIONAL; gravado.shader=SHADER_SLANG_TESTE;
+    gravado.dmg[1]=(DmgAjustes){0,100,12};
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;
@@ -134,7 +152,13 @@ static void testar_config(const char *dir) {
     while (f && fgets(linha, sizeof(linha), f)) video_config_ler_linha(&lido, linha);
     if (f) fclose(f);
     remove(caminho);
-    VERIFICAR(!memcmp(&gravado, &lido, sizeof(lido)), "ida e volta da configuracao");
+    VERIFICAR(gravado.escala==lido.escala && gravado.filtro==lido.filtro &&
+              gravado.proporcao==lido.proporcao && gravado.shader==lido.shader,
+              "ida e volta da configuracao");
+    for(int i=0;i<DMG_VARIANTES;++i)
+        VERIFICAR(gravado.dmg[i].ghost==lido.dmg[i].ghost &&
+                  gravado.dmg[i].grade==lido.dmg[i].grade &&
+                  gravado.dmg[i].sombra==lido.dmg[i].sombra,"persistencia variante %d",i);
 }
 
 static void testar_pixels(void) {

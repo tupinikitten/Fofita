@@ -39,6 +39,10 @@ static int config_contem(const char *esperado) {
 int main(void) {
     SDL_SetMainReady();
     remove("fofita_menu.cfg");
+    FILE *cfg=fopen("fofita_menu.cfg","w");
+    if(!cfg) return 2;
+    fputs("video_dmg1_ghost=7\nvideo_dmg2_grade=90\n",cfg);
+    if(fclose(cfg)!=0) return 2;
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
     init_carousel();
     if (!ui_menu_init()) return 2;
@@ -52,6 +56,8 @@ int main(void) {
     tecla(SDLK_RETURN);
     VERIFICAR(video_shader == SHADER_PASSTHROUGH, "1o toque: %d", video_shader);
     VERIFICAR(config_contem("video_shader=1"), "passthrough nao foi salvo");
+    VERIFICAR(config_contem("video_dmg1_ghost=7") && config_contem("video_dmg2_grade=90"),
+              "preservar ajustes DMG ao salvar outra preferencia");
     tecla(SDLK_RETURN);
     VERIFICAR(video_shader == SHADER_SLANG_TESTE, "2o toque: %d", video_shader);
     VERIFICAR(config_contem("video_shader=2"), "slang nao foi salvo");
@@ -85,6 +91,8 @@ int main(void) {
     desenhar();
     VERIFICAR(video_shader == SHADER_NENHUM, "restaurar padroes: %d", video_shader);
     VERIFICAR(config_contem("video_shader=0"), "padrao nao foi salvo");
+    VERIFICAR(config_contem("video_dmg1_ghost=20") && config_contem("video_dmg2_grade=62"),
+              "restaurar defaults DMG");
 
     ui_menu_fechar();
     fechar_carousel();

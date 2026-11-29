@@ -228,7 +228,10 @@ static const char *wallpaper_do_console(const ConsoleConfig *c) {
     return wallpaper_universal;
 }
 
+/* Armazenamento local do menu. A aplicacao GPU fica para V2.5b.2. */
+static DmgAjustes dmg_ajustes[DMG_VARIANTES];
 static void carregar_config(void) {
+    video_dmg_padroes(dmg_ajustes);
     FILE *f = fopen(ARQUIVO_CONFIG, "r");
     if (!f) return;
 
@@ -282,10 +285,12 @@ static void carregar_config(void) {
             else if(!strcmp(valor,"grid")) ui_card_layout_set(CARD_LAYOUT_GRID);
             else ui_card_layout_set(CARD_LAYOUT_3);
         } else if (strncmp(linha,"video_",6)==0) {
-            VideoPrefs v={video_escala,video_filtro,video_proporcao,video_shader};
+            VideoPrefs v={.escala=video_escala,.filtro=video_filtro,.proporcao=video_proporcao,.shader=video_shader};
+            memcpy(v.dmg,dmg_ajustes,sizeof(v.dmg));
             if (video_config_ler_linha(&v,linha)) {
                 video_escala=v.escala; video_filtro=v.filtro;
                 video_proporcao=v.proporcao; video_shader=v.shader;
+                memcpy(dmg_ajustes,v.dmg,sizeof(v.dmg));
             }
         } else if (strncmp(linha,"game_view=",10)==0) {
             ui_game_view_set(strcmp(linha+10,"card")==0
@@ -310,7 +315,8 @@ static void salvar_config(void) {
         fprintf(f,"wallpaper_console=%s|%s\n",
                 wallpapers_console[i].console,
                 wallpapers_console[i].caminho);
-    VideoPrefs video={video_escala,video_filtro,video_proporcao,video_shader};
+    VideoPrefs video={.escala=video_escala,.filtro=video_filtro,.proporcao=video_proporcao,.shader=video_shader};
+    memcpy(video.dmg,dmg_ajustes,sizeof(video.dmg));
     video_config_gravar(f,&video);
     fprintf(f,"game_view=%s\n",ui_game_view_get()==GAME_VIEW_CARD?"card":"cartridge");
     fprintf(f,"card_layout=%s\n",
@@ -1251,7 +1257,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 case 1: video_escala=(video_escala+1)%3; break;
                 case 2: video_filtro=(video_filtro+1)%VIDEO_FILTRO_TOTAL; break;
                 case 3: video_shader=(video_shader+1)%SHADER_TOTAL; shader_limpar_falha(); break;
-                case 4: video_proporcao=video_escala=video_filtro=video_shader=0; shader_limpar_falha(); break;
+                case 4: video_proporcao=video_escala=video_filtro=video_shader=0; video_dmg_padroes(dmg_ajustes); shader_limpar_falha(); break;
                 case 5: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
                 }
                 salvar_config();
