@@ -6,8 +6,14 @@ typedef enum {
     SHADER_NENHUM = 0,
     SHADER_PASSTHROUGH = 1, /* GLSL 1.20, apenas diagnostico */
     SHADER_SLANG_TESTE = 2, /* preset .slangp executado pelo librashader */
+    SHADER_DMG_ORIGINAL = 3,
+    SHADER_DMG_VERDE = 4,
+    SHADER_DMG_POCKET = 5,
     SHADER_TOTAL
 } ShaderModo;
+
+static inline int shader_usa_slang(int modo) { return modo >= SHADER_SLANG_TESTE && modo < SHADER_TOTAL; }
+static inline int shader_temporal(int modo) { return modo >= SHADER_DMG_ORIGINAL && modo < SHADER_TOTAL; }
 
 extern int video_shader; /* ShaderModo escolhido nas Configuracoes de video */
 

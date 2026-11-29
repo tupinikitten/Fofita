@@ -111,6 +111,8 @@ static void testar_config(const char *dir) {
     VERIFICAR(p.shader == SHADER_PASSTHROUGH, "config antiga de passthrough");
     video_config_ler_linha(&p, "video_shader=2\n");
     VERIFICAR(p.shader == SHADER_SLANG_TESTE, "slang");
+    video_config_ler_linha(&p, "video_shader=5\n");
+    VERIFICAR(p.shader == SHADER_DMG_POCKET && shader_temporal(p.shader), "preset DMG persistido");
     video_config_ler_linha(&p, "video_shader=7\n");
     VERIFICAR(p.shader == SHADER_NENHUM, "shader desconhecido desativa");
     p.shader = 2;

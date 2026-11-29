@@ -175,7 +175,7 @@ static int iniciar_passthrough(void) {
     return 1;
 }
 
-static int iniciar_slang(void) {
+static int iniciar_slang(int modo) {
     /* A biblioteca vem antes: se estiver ausente, nem criamos contexto. */
     char *lib = caminho_lib_teste ? SDL_strdup(caminho_lib_teste)
                                   : caminho_do_app(ARQUIVO_LIBRASHADER);
@@ -198,8 +198,10 @@ static int iniciar_slang(void) {
                  versao ? versao : "?", gpu ? gpu : "?");
     registrar(texto);
 
-    char *preset = caminho_preset_teste ? SDL_strdup(caminho_preset_teste)
-                                        : caminho_do_app(PRESET_TESTE);
+    const char *rel = modo == SHADER_DMG_ORIGINAL ? "shaders/brickboy/dmg.slangp" :
+                      modo == SHADER_DMG_VERDE ? "shaders/brickboy/verde.slangp" :
+                      modo == SHADER_DMG_POCKET ? "shaders/brickboy/pocket.slangp" : PRESET_TESTE;
+    char *preset = caminho_preset_teste ? SDL_strdup(caminho_preset_teste) : caminho_do_app(rel);
     Uint64 inicio = SDL_GetPerformanceCounter();
     ok = preset && slang_cadeia_criar(preset, erro, sizeof(erro));
     SDL_free(preset);
@@ -235,7 +237,7 @@ void shader_fechar(void){
 static int preparar(int modo) {
     if (modo_ativo == modo) return SDL_GL_MakeCurrent(win, ctx) == 0;
     if (modo_ativo) shader_fechar();
-    int ok = modo == SHADER_SLANG_TESTE ? iniciar_slang() : iniciar_passthrough();
+    int ok = shader_usa_slang(modo) ? iniciar_slang(modo) : iniciar_passthrough();
     if (!ok) return 0;
     modo_ativo = modo;
     modo_falhou = 0;
@@ -335,13 +337,13 @@ fail:
 
 const void *shader_slang_processar(const void *data,int w,int h,int pitch,
                                    Uint32 format,int saida_w,int saida_h){
-    if(video_shader!=SHADER_SLANG_TESTE || modo_falhou==SHADER_SLANG_TESTE) return NULL;
+    if(!shader_usa_slang(video_shader) || modo_falhou==video_shader) return NULL;
     if(!dimensoes_validas(data,w,h,pitch) || saida_w<=0 || saida_h<=0 ||
        saida_w>LIMITE_DIMENSAO || saida_h>LIMITE_DIMENSAO) return NULL;
     SDL_Window *oldwin=SDL_GL_GetCurrentWindow();
     SDL_GLContext old=SDL_GL_GetCurrentContext();
     ultimo_erro[0]='\0';
-    if(!preparar(SHADER_SLANG_TESTE)) goto fail;
+    if(!preparar(video_shader)) goto fail;
     Uint64 inicio=SDL_GetPerformanceCounter();
     size_t entrada=(size_t)w*h*4, saida=(size_t)saida_w*saida_h*4;
     if(!reservar(entrada,saida)) goto fail;
@@ -393,6 +395,6 @@ const void *shader_slang_processar(const void *data,int w,int h,int pitch,
     }
     return result;
 fail:
-    falhar(SHADER_SLANG_TESTE,oldwin,old);
+    falhar(video_shader,oldwin,old);
     return NULL;
 }

@@ -436,6 +436,17 @@ int main(int argc, char **argv) {
     testar_pipeline(argv[4]);
     testar_cobertura_wide(VIDEO_PROP_CONVENCIONAL);
     testar_cobertura_wide(VIDEO_PROP_ADAPTATIVO);
+    shader_slang_definir_caminhos(lib_path,NULL);
+    for (int modo=SHADER_DMG_ORIGINAL;modo<=SHADER_DMG_POCKET;++modo) {
+        descartar_textura_jogo(); shader_limpar_falha(); video_shader=modo;
+        enviar_ao_video(160,144);
+        SDL_SetWindowSize(janela,640,576); esperar_janela(640,576);
+        for(int i=0;i<4;i++) {
+            SDL_RenderClear(renderer); game_video_desenhar("gb"); SDL_RenderPresent(renderer);
+        }
+        VERIFICAR(!shader_falhou(),"Brickboy preset %d: %s",modo,shader_ultimo_erro());
+    }
+    descartar_textura_jogo();
     shader_slang_definir_caminhos(NULL, NULL);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(janela);

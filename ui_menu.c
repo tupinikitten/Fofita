@@ -2223,9 +2223,9 @@ void ui_menu_desenhar(void) {
                     switch(i) {
                     case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_CONVENCIONAL ? "Widescreen" : "Original do console"); break;
                     case 1: snprintf(nome,sizeof(nome),"Balanceamento: %s",escalas[video_escala]); break;
-                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",video_shader==SHADER_SLANG_TESTE?"Controlada pelo shader":video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
+                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",shader_usa_slang(video_shader)?"Controlada pelo shader":video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
                     case 3: {
-                        const char *shaders[SHADER_TOTAL]={"Nenhum","Passthrough (teste)","Slang (teste)"};
+                        const char *shaders[SHADER_TOTAL]={"Nenhum","Passthrough (teste)","Slang (teste)","DMG Original","DMG Verde classico","DMG Pocket"};
                         snprintf(nome,sizeof(nome),"Shader: %s%s",shaders[video_shader],
                                  shader_falhou()?" - falhou":"");
                         break;

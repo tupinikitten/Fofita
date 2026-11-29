@@ -54,7 +54,7 @@ static void guardar_quadro(const void *data, int w, int h, size_t pitch) {
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || pitch < linha) return;
     /* O preset atual e estatico (sem tempo/historico). Reusar somente quando
        todos os pixels e o formato coincidem; nao aplicar a presets temporais. */
-    if (quadro_w == w && quadro_h == h && quadro_formato == (Uint32)formato_de_cor) {
+    if (!shader_temporal(video_shader) && quadro_w == w && quadro_h == h && quadro_formato == (Uint32)formato_de_cor) {
         int iguais = 1;
         for (int y=0; y<h; ++y)
             if (memcmp(quadro+y*linha,(const unsigned char *)data+y*pitch,linha)!=0) { iguais=0; break; }
@@ -119,7 +119,7 @@ void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, s
                 SDL_Log("Nao foi possivel ativar escala nearest: %s", SDL_GetError());
 #endif
         }
-        if (video_shader == SHADER_SLANG_TESTE && !shader_falhou())
+        if (shader_usa_slang(video_shader) && !shader_falhou())
             guardar_quadro(data, (int)width, (int)height, pitch);
 
         int shader_pitch = 0;
@@ -132,11 +132,11 @@ void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, s
 /* Atualiza a saida Slang quando ha frame novo ou o destino muda de tamanho.
    Retorna a textura a desenhar, ou NULL para usar a imagem original. */
 static SDL_Texture *aplicar_slang(int destino_w, int destino_h) {
-    if (video_shader != SHADER_SLANG_TESTE || shader_falhou() || quadro_w <= 0)
+    if (!shader_usa_slang(video_shader) || shader_falhou() || quadro_w <= 0)
         return NULL;
     int w = destino_w > 4096 ? 4096 : destino_w;
     int h = destino_h > 4096 ? 4096 : destino_h;
-    if (!quadro_novo && slang_valida && w == slang_w && h == slang_h)
+    if (!shader_temporal(video_shader) && !quadro_novo && slang_valida && w == slang_w && h == slang_h)
         return textura_slang;
 
     const void *pixels = shader_slang_processar(
