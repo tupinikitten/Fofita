@@ -222,6 +222,9 @@ static void testar_falhas(const char *dir, const char *stub_abi, const char *stu
     char ausente[1024], corrompida[1024];
     snprintf(ausente, sizeof(ausente), "%s/nao_existe_librashader", dir);
     falha_slang(ausente, "indisponivel");
+#ifdef _WIN32
+    falha_slang("librashader.dll", "caminho local absoluto");
+#endif
     snprintf(corrompida, sizeof(corrompida), "%s/corrompida.dll", dir);
     FILE *f = fopen(corrompida, "wb");
     if (f) { fputs("isto nao e uma biblioteca", f); fclose(f); }

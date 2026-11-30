@@ -1,6 +1,9 @@
 #include "slang_backend.h"
 #include <SDL2/SDL.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #define LIBRA_RUNTIME_OPENGL
 #include "third_party/librashader/librashader.h"
 
@@ -35,9 +38,61 @@ static int conferir(libra_error_t e, const char *etapa, char *erro, size_t n) {
     return 0;
 }
 
+/* No Windows, a DLL e suas dependencias devem vir de diretorios
+   explicitamente confiaveis, sem fallback para CWD/PATH. */
+static void *abrir_biblioteca(const char *caminho, char *erro, size_t n) {
+#ifdef _WIN32
+    int absoluto = strlen(caminho)>=3 &&
+        ((caminho[0]>='A' && caminho[0]<='Z') || (caminho[0]>='a' && caminho[0]<='z')) &&
+        caminho[1]==':' && (caminho[2]=='/' || caminho[2]=='\\');
+    if(!absoluto) {
+        SDL_snprintf(erro,n,"biblioteca indisponivel: caminho local absoluto requerido");
+        return NULL;
+    }
+    int len=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,caminho,-1,NULL,0);
+    if(len<=0 || len>32768) {
+        SDL_snprintf(erro,n,"biblioteca indisponivel: caminho invalido");
+        return NULL;
+    }
+    wchar_t *wide=SDL_malloc((size_t)len*sizeof(*wide));
+    if(!wide) {
+        SDL_snprintf(erro,n,"biblioteca indisponivel: sem memoria");
+        return NULL;
+    }
+    HMODULE lib=NULL;
+    if(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,caminho,-1,wide,len)==len) {
+        for(int i=0;i<len;++i) if(wide[i]==L'/') wide[i]=L'\\';
+        lib=LoadLibraryExW(wide,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+              LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+    DWORD codigo=lib?0:GetLastError();
+    SDL_free(wide);
+    if(!lib) SDL_snprintf(erro,n,"biblioteca indisponivel: Windows %lu",(unsigned long)codigo);
+    return (void *)lib;
+#else
+    void *lib=SDL_LoadObject(caminho);
+    if(!lib) SDL_snprintf(erro,n,"biblioteca indisponivel: %s",SDL_GetError());
+    return lib;
+#endif
+}
+static void *buscar_simbolo(void *lib,const char *nome) {
+#ifdef _WIN32
+    return (void *)GetProcAddress((HMODULE)lib,nome);
+#else
+    return SDL_LoadFunction(lib,nome);
+#endif
+}
+static void fechar_biblioteca(void *lib) {
+#ifdef _WIN32
+    FreeLibrary((HMODULE)lib);
+#else
+    SDL_UnloadObject(lib);
+#endif
+}
+
 #define SIMBOLO(campo, tipo, nome) \
     do { \
-        api.campo = (tipo)SDL_LoadFunction(api.lib, nome); \
+        api.campo = (tipo)buscar_simbolo(api.lib, nome); \
         if (!api.campo) { \
             SDL_snprintf(erro, n, "simbolo ausente na biblioteca: %s", nome); \
             goto falha; \
@@ -52,11 +107,8 @@ int slang_biblioteca_carregar(const char *caminho, char *erro, size_t n) {
         SDL_snprintf(erro, n, "caminho da biblioteca vazio");
         return 0;
     }
-    api.lib = SDL_LoadObject(caminho);
-    if (!api.lib) {
-        SDL_snprintf(erro, n, "biblioteca indisponivel: %s", SDL_GetError());
-        return 0;
-    }
+    api.lib = abrir_biblioteca(caminho,erro,n);
+    if (!api.lib) return 0;
     SIMBOLO(abi_version, PFN_libra_instance_abi_version, "libra_instance_abi_version");
     SIMBOLO(api_version, PFN_libra_instance_api_version, "libra_instance_api_version");
     /* Verificar compatibilidade antes de resolver ou chamar o restante. */
@@ -75,8 +127,8 @@ int slang_biblioteca_carregar(const char *caminho, char *erro, size_t n) {
     SIMBOLO(chain_frame, PFN_libra_gl_filter_chain_frame, "libra_gl_filter_chain_frame");
     SIMBOLO(chain_free, PFN_libra_gl_filter_chain_free, "libra_gl_filter_chain_free");
     /* API opcional: presets antigos nao dependem de ajustes. */
-    api.chain_set_param=(PFN_libra_gl_filter_chain_set_param)SDL_LoadFunction(api.lib,"libra_gl_filter_chain_set_param");
-    api.chain_get_param=(PFN_libra_gl_filter_chain_get_param)SDL_LoadFunction(api.lib,"libra_gl_filter_chain_get_param");
+    api.chain_set_param=(PFN_libra_gl_filter_chain_set_param)buscar_simbolo(api.lib,"libra_gl_filter_chain_set_param");
+    api.chain_get_param=(PFN_libra_gl_filter_chain_get_param)buscar_simbolo(api.lib,"libra_gl_filter_chain_get_param");
     return 1;
 falha:
     slang_biblioteca_descarregar();
@@ -84,7 +136,7 @@ falha:
 }
 
 void slang_biblioteca_descarregar(void) {
-    if (api.lib) SDL_UnloadObject(api.lib);
+    if (api.lib) fechar_biblioteca(api.lib);
     memset(&api, 0, sizeof(api));
     cadeia = NULL;
 }

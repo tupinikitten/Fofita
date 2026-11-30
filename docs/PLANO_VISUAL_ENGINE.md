@@ -414,3 +414,6 @@ CI SEG-01 aprovado; implementar SEG-04/05 com teto de ROM e validação de API/e
 
 ### Auditoria: etapa 5
 CI etapa 4 aprovado. FCEUmm oficial fixado e compilado no workflow, pacote deixa de copiar cores legados; fonte e licença incluídas. CI pendente. Revisão SEG-08/06/07 ainda pendente.
+
+### Auditoria: etapa 6
+CI FCEUmm aprovado. SEG-08 loader Windows restrito, teste negativo e documentação; CI pendente. SEG-06/07 seguem abertos.
