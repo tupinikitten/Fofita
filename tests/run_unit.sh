@@ -19,3 +19,6 @@ $CC $FLAGS $SDL_CFLAGS tests/test_unit.c video_math.c video_config.c \
     shader_manager.c slang_backend.c -o "$OUT/test_unit" $SDL_LIBS $GL_LIBS -lm
 cd "$OUT"
 ./test_unit . "$PWD/stub_abi.$EXT" "$PWD/stub_incompleto.$EXT"
+(cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_cores.c cartridge_color.c \
+    console_registry.c -o "$OUT/test_cores" $SDL_LIBS -lm)
+./test_cores

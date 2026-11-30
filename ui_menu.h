@@ -31,6 +31,11 @@ void ui_menu_aviso(const char *mensagem);
 /* Arrastar PNG/JPG para a janela abre a previa de wallpaper. */
 void ui_menu_wallpaper_solto(const char *caminho);
 MenuAcao ui_menu_clique(int mx, int my);
+/* Arrastar com o botao esquerdo (roda de cores) e soltar. */
+void ui_menu_arrastar(int mx, int my);
+void ui_menu_soltar(void);
+/* Retangulo arredondado suave; borda=0 preenche. */
+void ui_menu_retangulo(SDL_Rect r, int raio, SDL_Color cor, int borda);
 void ui_menu_rolagem(int direcao);
 void ui_menu_controle_conectado(int sim);
 

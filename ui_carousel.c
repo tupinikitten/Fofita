@@ -4,6 +4,7 @@
 #include "video_audio.h"
 #include "console_registry.h"
 #include "image_processor.h"
+#include "cartridge_visual.h"
 #include <SDL2/SDL_image.h>
 #include <dirent.h>
 #include <string.h>
@@ -26,6 +27,8 @@ typedef struct {
 typedef struct {
     const ConsoleConfig *config;
     SDL_Texture *textura_molde;
+    CartuchoVisual visual;      /* preparado so quando ha uma cor escolhida */
+    int visual_aberto;
 } ConsoleRuntime;
 
 static Jogo *jogos = NULL;
@@ -163,6 +166,7 @@ static void escanear_pasta_console(const ConsoleConfig *console, const char *pas
 
 void init_carousel(void) {
     ui_cards_carregar_ajustes();
+    cores_carregar(CORES_ARQUIVO);
     const ConsoleConfig *configs = console_registry_get_all(&total_consoles);
 
     runtime_consoles = (ConsoleRuntime *)calloc(total_consoles, sizeof(ConsoleRuntime));
@@ -312,10 +316,12 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
     /* Mesma selecao e mesma lista de jogos: somente troca o renderizador. */
     const ConsoleConfig *sis = jogos[index].sistema;
     SDL_Texture *molde = NULL;
+    ConsoleRuntime *runtime = NULL;
 
     for (size_t i = 0; i < total_consoles; ++i) {
         if (runtime_consoles[i].config == sis) {
-            molde = runtime_consoles[i].textura_molde;
+            runtime = &runtime_consoles[i];
+            molde = runtime->textura_molde;
             break;
         }
     }
@@ -362,9 +368,26 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
             pos_molde.h = render_h;
         }
 
-        SDL_SetTextureColorMod(molde, (Uint8)intensidade, (Uint8)intensidade, (Uint8)intensidade);
-        SDL_RenderCopy(renderer, molde, NULL, &pos_molde);
-        SDL_SetTextureColorMod(molde, 255, 255, 255);
+        const CorCartucho *cor = cores_do_console(sis->id);
+        int colorido = 0;
+        if (cor->material != MAT_ORIGINAL && runtime) {
+            if (!runtime->visual_aberto)
+                runtime->visual_aberto =
+                    cartucho_visual_abrir(&runtime->visual, sis) ? 1 : -1;
+            if (runtime->visual_aberto > 0) {
+                cartucho_visual_aplicar(&runtime->visual, renderer, cor);
+                if (runtime->visual.base) {
+                    cartucho_visual_desenhar(&runtime->visual, renderer,
+                        &pos_molde, intensidade, cores_brilho_atual());
+                    colorido = 1;
+                }
+            }
+        }
+        if (!colorido) {
+            SDL_SetTextureColorMod(molde, (Uint8)intensidade, (Uint8)intensidade, (Uint8)intensidade);
+            SDL_RenderCopy(renderer, molde, NULL, &pos_molde);
+            SDL_SetTextureColorMod(molde, 255, 255, 255);
+        }
     }
 
     if (jogos[index].arte_capa &&
@@ -571,6 +594,8 @@ void fechar_carousel(void) {
     for (size_t i = 0; i < total_consoles; ++i) {
         if (runtime_consoles && runtime_consoles[i].textura_molde)
             SDL_DestroyTexture(runtime_consoles[i].textura_molde);
+        if (runtime_consoles && runtime_consoles[i].visual_aberto > 0)
+            cartucho_visual_fechar(&runtime_consoles[i].visual);
     }
 
     for (size_t i = 0; i < total_jogos; ++i) {
