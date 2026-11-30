@@ -1,3 +1,4 @@
+#include "imagem_segura.h"
 #include "ui_menu.h"
 #include "config_atomica.h"
 #include "ui_text.h"
@@ -432,7 +433,7 @@ static void mostrar_todos_consoles(void) {
 /* ---------- inicializacao ---------- */
 
 static SDL_Texture *carregar_textura(const char *caminho, int *w, int *h) {
-    SDL_Texture *tex = IMG_LoadTexture(renderer, caminho);
+    SDL_Texture *tex = imagem_textura(renderer, caminho);
 
     if (!tex) {
         printf("Aviso: imagem %s nao encontrada.\n", caminho);
@@ -485,7 +486,7 @@ static SDL_Texture *icone_textura_preparada(const char *caminho,
                                            int *saida_w,int *saida_h) {
     if(saida_w) *saida_w=0;
     if(saida_h) *saida_h=0;
-    SDL_Surface *orig=IMG_Load(caminho);
+    SDL_Surface *orig=imagem_carregar(caminho);
     if(!orig) return NULL;
     SDL_Surface *src=SDL_ConvertSurfaceFormat(orig,SDL_PIXELFORMAT_RGBA32,0);
     SDL_FreeSurface(orig);
@@ -857,7 +858,7 @@ static void listar_wallpapers(void) {
 }
 static void avaliar_contraste_wallpaper(void) {
     mapa_brilho_valido = 0;
-    SDL_Surface *s=IMG_Load(wallpaper_path);
+    SDL_Surface *s=imagem_carregar(wallpaper_path);
     if(!s) { auto_preset=PRESET_DARK; return; }
     SDL_Surface *rgba=SDL_ConvertSurfaceFormat(s,SDL_PIXELFORMAT_RGBA32,0);
     SDL_FreeSurface(s);
@@ -956,7 +957,7 @@ static void atualizar_wallpaper(const char *caminho,int persistir) {
         return;
     }
     /* Validacao antes de salvar; nao precisa manter a superficie na RAM. */
-    SDL_Surface *teste=IMG_Load(caminho);
+    SDL_Surface *teste=imagem_carregar(caminho);
     if(!teste) { ui_menu_aviso("Nao foi possivel abrir o wallpaper"); return; }
     SDL_FreeSurface(teste);
     const ConsoleConfig *c=console_selecionado();
@@ -1089,7 +1090,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
             if(total_wallpapers) {
                 preview_indice=(preview_indice+(tecla==SDLK_RIGHT?1:-1)+total_wallpapers)%total_wallpapers;
                 if(preview_textura) SDL_DestroyTexture(preview_textura);
-                preview_textura=IMG_LoadTexture(renderer,wallpapers[preview_indice]);
+                preview_textura=imagem_textura(renderer,wallpapers[preview_indice]);
             }
         } else if(tecla_confirmar(tecla)) {
             if(preview_custom_path[0]) atualizar_wallpaper(preview_custom_path,1);
@@ -1257,7 +1258,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 preview_custom_path[0]='\0';
                 if(preview_textura) SDL_DestroyTexture(preview_textura);
                 preview_textura=total_wallpapers
-                    ? IMG_LoadTexture(renderer,wallpapers[preview_indice]) : NULL;
+                    ? imagem_textura(renderer,wallpapers[preview_indice]) : NULL;
                 if(total_wallpapers) tela_previa_wallpaper=1;
                 else ui_menu_aviso("Adicione PNG, JPG ou GIF em ui/wallpapers/");
                 break;
@@ -1730,7 +1731,7 @@ void ui_menu_wallpaper_solto(const char *caminho) {
     if(!caminho || !*caminho || !extensao_imagem(caminho)) {
         ui_menu_aviso("Solte um PNG, JPG ou GIF"); return;
     }
-    SDL_Texture *tex=IMG_LoadTexture(renderer,caminho);
+    SDL_Texture *tex=imagem_textura(renderer,caminho);
     if(!tex) {ui_menu_aviso("Imagem invalida");return;}
     if(preview_textura) SDL_DestroyTexture(preview_textura);
     preview_textura=tex;

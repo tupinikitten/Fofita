@@ -1,3 +1,4 @@
+#include "imagem_segura.h"
 #include "ui_wallpaper.h"
 #include <SDL2/SDL_image.h>
 #include <stdlib.h>
@@ -110,7 +111,7 @@ int ui_wallpaper_carregar(SDL_Renderer *renderer,const char *caminho,
     if(!carregado) {
         /* GIF de um unico quadro, GIF grande e SDL2_image antigo:
            permanece funcional como imagem estatica. */
-        novo.estatica=IMG_LoadTexture(renderer,caminho);
+        novo.estatica=imagem_textura(renderer,caminho);
         if(!novo.estatica) return 0;
 #if SDL_VERSION_ATLEAST(2,0,12)
         SDL_SetTextureScaleMode(novo.estatica,SDL_ScaleModeLinear);

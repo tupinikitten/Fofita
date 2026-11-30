@@ -420,3 +420,6 @@ CI FCEUmm aprovado. SEG-08 loader Windows restrito, teste negativo e documentaç
 
 ### Auditoria: etapa 7
 SEG-07 escrita temporária exclusiva e substituição de preferências, teste de falha e sucesso; CI pendente.
+
+### Auditoria: etapa 8
+SEG-06 limites iniciais para imagens estáticas; limites pré-decode de dimensões e GIF animado ainda pendentes. CI e testes negativos dedicados pendentes.

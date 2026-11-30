@@ -1,3 +1,4 @@
+#include "imagem_segura.h"
 #include "image_processor.h"
 #include <SDL2/SDL_image.h>
 #include <stdio.h>
@@ -146,13 +147,13 @@ SDL_Texture *image_processor_load_cover(
     if (console->pasta_capas) {
         snprintf(caminho, sizeof(caminho), "%s/%s.png",
                  console->pasta_capas, nome_sem_extensao);
-        carregada = IMG_Load(caminho);
+        carregada = imagem_carregar(caminho);
     }
 
     if (!carregada) {
         snprintf(caminho, sizeof(caminho), "assets/%s.png",
                  nome_sem_extensao);
-        carregada = IMG_Load(caminho);
+        carregada = imagem_carregar(caminho);
     }
 
     if (!carregada) {

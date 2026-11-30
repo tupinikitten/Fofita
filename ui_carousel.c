@@ -1,3 +1,4 @@
+#include "imagem_segura.h"
 #include "ui_carousel.h"
 #include "ui_game_view.h"
 #include "ui_cards.h"
@@ -108,12 +109,12 @@ static int adicionar_jogo(const char *nome, const char *caminho, const ConsoleCo
     int comprimento=snprintf(caminho_card,sizeof(caminho_card),
                              "labels/%s/cards/%s.png",console->id,base);
     if(comprimento>0 && (size_t)comprimento<sizeof(caminho_card))
-        jogo->arte_card=IMG_LoadTexture(renderer,caminho_card);
+        jogo->arte_card=imagem_textura(renderer,caminho_card);
     if(!jogo->arte_card) {
         comprimento=snprintf(caminho_card,sizeof(caminho_card),
                              "labels/cards/%s/%s.png",console->id,base);
         if(comprimento>0 && (size_t)comprimento<sizeof(caminho_card))
-            jogo->arte_card=IMG_LoadTexture(renderer,caminho_card);
+            jogo->arte_card=imagem_textura(renderer,caminho_card);
     }
 
     total_jogos++;
@@ -203,7 +204,7 @@ void init_carousel(void) {
 
         if (configs[i].caminho_molde) {
             runtime_consoles[i].textura_molde =
-                IMG_LoadTexture(renderer, configs[i].caminho_molde);
+                imagem_textura(renderer, configs[i].caminho_molde);
 
             if (!runtime_consoles[i].textura_molde) {
                 printf("Aviso: molde %s nao encontrado.\n", configs[i].caminho_molde);
@@ -287,12 +288,12 @@ void carousel_recarregar_cards(void) {
         int n=snprintf(path,sizeof(path),"labels/%s/cards/%s.png",
                        j->sistema->id,base);
         if(n>0 && (size_t)n<sizeof(path))
-            nova=IMG_LoadTexture(renderer,path);
+            nova=imagem_textura(renderer,path);
         if(!nova) {
             n=snprintf(path,sizeof(path),"labels/cards/%s/%s.png",
                        j->sistema->id,base);
             if(n>0 && (size_t)n<sizeof(path))
-                nova=IMG_LoadTexture(renderer,path);
+                nova=imagem_textura(renderer,path);
         }
         if(j->arte_card) SDL_DestroyTexture(j->arte_card);
         j->arte_card=nova;

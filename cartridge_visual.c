@@ -1,3 +1,4 @@
+#include "imagem_segura.h"
 #include "cartridge_visual.h"
 #include <SDL2/SDL_image.h>
 #include <math.h>
@@ -5,7 +6,7 @@
 #include <string.h>
 
 static SDL_Surface *carregar_rgba(const char *caminho) {
-    SDL_Surface *s = IMG_Load(caminho);
+    SDL_Surface *s = imagem_carregar(caminho);
     if (!s) return NULL;
     SDL_Surface *c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_RGBA32, 0);
     SDL_FreeSurface(s);
