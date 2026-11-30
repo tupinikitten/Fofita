@@ -402,3 +402,6 @@ Base 376c662, CI 46475134491 aprovado. Feedback manual: barra fina e rodapé ult
 
 ## Auditoria de segurança — 30/11/2026
 Terceiro alerta Defender: suspender avanço funcional, preservar snapshot 95c39a5 e artefato original. Revisão estática inicial e pendências em docs/AUDITORIA_SEGURANCA.md. Sem correções funcionais nesta etapa; sem conclusão sobre malware/falso positivo.
+
+### Auditoria: etapa 2
+Procedência investigada via logs da build 46480656303; primeira correção parcial SEG-03 no workflow (actions fixadas, recompilação de DLLs, inventário pré-Mesa, bloqueio de core de teste no pacote). Revisão e CI pendentes; sem mudanças funcionais no app. Ver docs/AUDITORIA_SEGURANCA.md. Rotina preventiva ampliada.

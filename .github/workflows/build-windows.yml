@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Instalar SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev
       - name: Testes sem GPU com AddressSanitizer e UBSan
@@ -27,15 +27,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Obter fonte fixada do librashader
         run: |
           git clone --depth 1 --branch librashader-v0.12.0 \
             https://github.com/SnowflakePowered/librashader "$RUNNER_TEMP/librashader"
+          test "$(git -C "$RUNNER_TEMP/librashader" rev-parse HEAD)" = 87e8a97b50516d997defeaa168173dcd185d4022
       - name: Gerar avisos de licenca
         run: |
           python3 tools/gerar_avisos_librashader.py "$RUNNER_TEMP/librashader" avisos
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: avisos-librashader
           path: avisos/
@@ -48,18 +49,11 @@ jobs:
       LIBRASHADER_RUST: 1.93.0
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Cache da DLL compilada
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: lr-dist
-          key: librashader-gl-87e8a97-rust1.93.0-${{ hashFiles('tools/compilar_librashader.sh') }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Compilar librashader (somente OpenGL)
-        if: steps.cache.outputs.cache-hit != 'true'
         shell: bash
         run: bash tools/compilar_librashader.sh "$RUNNER_TEMP/librashader" lr-dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: librashader-dll
           path: lr-dist/librashader.dll
@@ -76,19 +70,12 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - name: Cache do nucleo de teste
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: gb-core
-          key: gambatte-b14881d-v1
-      - uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
         with:
           msystem: MINGW64
           update: true
           install: mingw-w64-x86_64-gcc make git
       - name: Compilar gambatte-libretro
-        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git init -q gambatte
@@ -98,7 +85,7 @@ jobs:
           make -C gambatte -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4
           mkdir -p gb-core
           cp gambatte/gambatte_libretro.dll gb-core/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nucleo-gb-somente-teste
           path: gb-core/gambatte_libretro.dll
@@ -113,10 +100,10 @@ jobs:
         shell: msys2 {0}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Preparar compilador e SDL2 (MinGW64)
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
         with:
           msystem: MINGW64
           update: true
@@ -130,19 +117,19 @@ jobs:
             zip
 
       - name: Obter avisos de licenca
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: avisos-librashader
           path: avisos
 
       - name: Obter librashader compilada
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: librashader-dll
           path: lr-dist
 
       - name: Obter nucleo de GB/GBC para os testes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: nucleo-gb-somente-teste
           path: gb-core
@@ -161,6 +148,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/Fofita
+          pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           cp Fofita.exe dist/Fofita/
 
           # librashader: commit fixado, compilada neste workflow, com avisos.
@@ -263,8 +251,7 @@ jobs:
             }
           done
           test -s dist/Fofita/Fofita.exe
-          test ! -e dist/Fofita/cores/gambatte_libretro.dll || \
-            echo "::notice::gambatte presente em cores/ (versionado no repositorio)"
+          test ! -e dist/Fofita/cores/gambatte_libretro.dll || { echo "::error::Gambatte de teste nao deve integrar o pacote"; exit 1; }
           # O build nao e considerado pronto se sdl2-compat estiver sem seu backend.
           if grep -aFq 'SDL3.dll' dist/Fofita/SDL2.dll || \
              grep -aFq 'Failed loading SDL3 library' dist/Fofita/SDL2.dll; then
@@ -378,12 +365,11 @@ jobs:
       - name: Registrar integridade e procedencia do pacote
         run: |
           set -euo pipefail
-          pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Fofita-Windows
           path: dist/
