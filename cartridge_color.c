@@ -250,7 +250,7 @@ int cores_salvar(const char *caminho) {
 
 static float limitar(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static float misturar(float a, float b, float t) { return a + (b - a) * t; }
-static Uint8 byte(float v) {
+static Uint8 cor_byte(float v) {
     return (Uint8)(v <= 0 ? 0 : v >= 255 ? 255 : v + 0.5f);
 }
 static Uint8 *pixel(SDL_Surface *s, int x, int y) {
@@ -352,8 +352,8 @@ static void salpicar(SDL_Surface *s, SDL_Surface *molde, int x, int y,
     if (x < 0 || y < 0 || x >= s->w || y >= s->h) return;
     if (pixel(molde, x, y)[3] < 220) return;
     Uint8 *p = pixel(s, x, y);
-    for (int k = 0; k < 3; ++k) p[k] = byte(misturar(p[k], rgb[k], forca));
-    p[3] = byte(p[3] + (255 - p[3]) * forca);
+    for (int k = 0; k < 3; ++k) p[k] = cor_byte(misturar(p[k], rgb[k], forca));
+    p[3] = cor_byte(p[3] + (255 - p[3]) * forca);
 }
 
 static void aplicar_flocos(SDL_Surface *s, SDL_Surface *molde,
@@ -396,7 +396,7 @@ static SDL_Surface *montar_interior(SDL_Surface *verso, SDL_Surface *placa,
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const Uint8 *p = pixel(verso, x, y);
-                if (p[3] >= 220) { ++hist[byte(luma(p))]; ++total; }
+                if (p[3] >= 220) { ++hist[cor_byte(luma(p))]; ++total; }
             }
         ref = mediana(hist, total, ref);
     }
@@ -419,8 +419,8 @@ static SDL_Surface *montar_interior(SDL_Surface *verso, SDL_Surface *placa,
                         rgb[k] = (p[k] * pa + rgb[k] * a * (1 - pa)) / novo;
                 a = novo;
             }
-            for (int k = 0; k < 3; ++k) o[k] = byte(rgb[k]);
-            o[3] = byte(a * 255);
+            for (int k = 0; k < 3; ++k) o[k] = cor_byte(rgb[k]);
+            o[3] = cor_byte(a * 255);
         }
     return s;
 }
@@ -464,7 +464,7 @@ SDL_Surface *cores_compor(SDL_Surface *molde, SDL_Surface *verso,
             const Uint8 *p = pixel(molde, x, y);
             if (p[3] < 220) continue;
             int zona = no_painel(console, w, h, x, y);
-            ++hist[zona][byte(luma(p))];
+            ++hist[zona][cor_byte(luma(p))];
             ++total[zona];
         }
     const int ref_corpo = mediana(hist[0], total[0], 160);
@@ -582,8 +582,8 @@ SDL_Surface *cores_compor(SDL_Surface *molde, SDL_Surface *verso,
                 }
                 alfa = novo;
             }
-            for (int k = 0; k < 3; ++k) o[k] = byte(rgb[k]);
-            o[3] = byte(alfa * m[3]);
+            for (int k = 0; k < 3; ++k) o[k] = cor_byte(rgb[k]);
+            o[3] = cor_byte(alfa * m[3]);
         }
 
     free(borda); free(tmp); free(canais);
@@ -625,7 +625,7 @@ SDL_Surface *cores_compor_halo(SDL_Surface *molde) {
             float fim = limitar(dist / 12.0f);
             Uint8 *p = pixel(s, x, y);
             p[0] = COR_BRILHO_R; p[1] = COR_BRILHO_G; p[2] = COR_BRILHO_B;
-            p[3] = byte(limitar(perto[i] * 0.60f + longe[i] * 0.55f) * fim * 255);
+            p[3] = cor_byte(limitar(perto[i] * 0.60f + longe[i] * 0.55f) * fim * 255);
         }
     free(perto); free(longe); free(tmp);
     return s;
@@ -696,9 +696,9 @@ void cores_hsv_para_rgb(float h, float s, float v,
     else if (hp < 5) { rr = x; bb = c; }
     else { rr = c; bb = x; }
     float base = v - c;
-    *r = byte((rr + base) * 255);
-    *g = byte((gg + base) * 255);
-    *b = byte((bb + base) * 255);
+    *r = cor_byte((rr + base) * 255);
+    *g = cor_byte((gg + base) * 255);
+    *b = cor_byte((bb + base) * 255);
 }
 
 void cores_rgb_para_hsv(Uint8 r, Uint8 g, Uint8 b,

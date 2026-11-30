@@ -426,3 +426,6 @@ SEG-06 limites iniciais para imagens estáticas; limites pré-decode de dimensõ
 
 ### Auditoria: etapa 9
 Inventário CycloneDX inicial de binários e origem MSYS2, com bloqueio de binário sem origem; CI pendente. Revisão CVE ainda pendente.
+
+### Auditoria: estabilização 9a
+Três falhas de CI Windows com mesma causa: colisão de identificadores após inclusão de windows.h. Renomear símbolos locais, preservar testes e aguardar validação do CI. Etapa 6 aprovada.

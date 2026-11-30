@@ -8,18 +8,18 @@
 #include "../cartridge_color.h"
 #include "test_util.h"
 
-#define W 73
-#define H 83
+#define TEST_LARGURA 73
+#define TEST_ALTURA 83
 
 static Uint8 *px(SDL_Surface *s, int x, int y) {
     return (Uint8 *)s->pixels + y * s->pitch + x * 4;
 }
 static SDL_Surface *plano(int r, int g, int b, int a, int margem) {
-    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32,
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, TEST_LARGURA, TEST_ALTURA, 32,
                                                     SDL_PIXELFORMAT_RGBA32);
-    SDL_memset(s->pixels, 0, (size_t)s->pitch * H);
-    for (int y = margem; y < H - margem; ++y)
-        for (int x = margem; x < W - margem; ++x) {
+    SDL_memset(s->pixels, 0, (size_t)s->pitch * TEST_ALTURA);
+    for (int y = margem; y < TEST_ALTURA - margem; ++y)
+        for (int x = margem; x < TEST_LARGURA - margem; ++x) {
             Uint8 *p = px(s, x, y);
             p[0] = (Uint8)r; p[1] = (Uint8)g; p[2] = (Uint8)b; p[3] = (Uint8)a;
         }
@@ -149,7 +149,7 @@ static void testar_paleta_e_arquivo(void) {
 static void testar_camadas(void) {
     ConsoleConfig c;
     memset(&c, 0, sizeof(c));
-    c.molde_w = W; c.molde_h = H;
+    c.molde_w = TEST_LARGURA; c.molde_h = TEST_ALTURA;
     c.off_x = 20; c.off_y = 30; c.label_w = 30; c.label_h = 30;
     SDL_Surface *molde = plano(180, 180, 180, 255, 3);
     SDL_Surface *verso = plano(190, 190, 190, 255, 3);
@@ -157,7 +157,7 @@ static void testar_camadas(void) {
 
     SDL_Surface *s = cores_compor(molde, verso, placa, &c,
                                   cores_obter(0), 0);
-    VERIFICAR(s && !memcmp(s->pixels, molde->pixels, (size_t)molde->pitch * H),
+    VERIFICAR(s && !memcmp(s->pixels, molde->pixels, (size_t)molde->pitch * TEST_ALTURA),
               "original igual ao molde");
     SDL_FreeSurface(s);
 
@@ -210,7 +210,7 @@ static void testar_camadas(void) {
     VERIFICAR(s && px(s, 8, 41)[1] > 180 && px(s, 8, 41)[0] < 90, "verde aceso");
     SDL_FreeSurface(s);
     s = cores_compor_halo(molde);
-    VERIFICAR(s && s->w == (W + 2 * HALO_MARGEM) / 2 && px(s, 0, 0)[3] == 0,
+    VERIFICAR(s && s->w == (TEST_LARGURA + 2 * HALO_MARGEM) / 2 && px(s, 0, 0)[3] == 0,
               "halo sem borda retangular");
     SDL_FreeSurface(s);
     for (int fase = 0; fase < 2; ++fase) {

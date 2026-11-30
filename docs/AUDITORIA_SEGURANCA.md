@@ -50,3 +50,6 @@ Helper imagem_segura.h usado por menu, capas, carrossel, wallpaper estático e c
 
 ## Etapa 9 — inventário de componentes
 SBOM CycloneDX 1.6 inicial, marcado incompleto: identifica EXE/DLLs efetivamente empacotados por SHA-256, pacote proprietário MSYS2 (pacman -Qqo), versão instalada e origem dos cores/runtime; falha se binário não mapeado. Brickboy registrado por commit. Não é grafo completo de dependências (Rust transitivo, assets, licenças e CVEs não cobertos integralmente). Sem PURLs/CPEs presumidos. CI e validação de schema pendentes. Consulta de CVEs deve considerar versões upstream e correções de empacotador; nenhum resultado de scan ainda. Etapas 6-8 em andamento na consulta inicial.
+
+## Etapa 9a — estabilização do CI
+As builds 46527963979, 46528097757 e 46528425261 falharam no mesmo teste Windows: inclusão de windows.h pelo helper de gravação trouxe colisões com macros W/H de test_cores.c e typedef byte com função estática de cartridge_color.c. Renomeados identificadores locais para TEST_LARGURA/TEST_ALTURA e cor_byte, sem alterar lógica ou remover testes. CI da etapa 6 46527821472 aprovado. Novo CI pendente; imagens e SBOM ainda não alcançados nos jobs Windows anteriores. Sem alterações para contornar detecção antimalware.
