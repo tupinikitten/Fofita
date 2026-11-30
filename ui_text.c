@@ -31,6 +31,13 @@ int ui_texto_init(SDL_Renderer *renderer) {
 }
 void ui_texto_fechar(void) { if(atlas) SDL_DestroyTexture(atlas); atlas=NULL; r=NULL; }
 int ui_texto_altura(int escala) { return (int)(29*fator(escala)+0.5f); }
+/* Posicao da tinta dentro da celula do atlas: maiusculas vao de y=9 a y=27 e
+   os glifos comecam cerca de 3 px a direita da posicao de escrita. */
+#define ATLAS_MEIO_Y 18
+#define ATLAS_DESVIO_X 3
+int ui_texto_y_no_meio(int meio_y,int escala) {
+    return meio_y-(int)(ATLAS_MEIO_Y*fator(escala)+0.5f);
+}
 int ui_texto_largura(const char *texto,int escala) {
     if(!texto) return 0;
     const unsigned char *p=(const unsigned char*)texto; int c; float n=0;
@@ -55,7 +62,8 @@ void ui_texto_desenhar(const char *texto,int x,int y,int escala,SDL_Color cor,SD
     texto_draw(texto,x,y,escala,cor);
 }
 void ui_texto_desenhar_centro(const char *texto,int centro_x,int y,int escala,SDL_Color cor,SDL_Color sombra) {
-    ui_texto_desenhar(texto,centro_x-ui_texto_largura(texto,escala)/2,y,escala,cor,sombra);
+    ui_texto_desenhar(texto,centro_x-ui_texto_largura(texto,escala)/2-
+                      (int)(ATLAS_DESVIO_X*fator(escala)+0.5f),y,escala,cor,sombra);
 }
 void ui_texto_ajustar(const char *texto,int max_largura,int escala,char *saida,size_t capacidade) {
     if(!saida||!capacidade) return;

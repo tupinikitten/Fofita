@@ -426,6 +426,9 @@ UiEstiloJanela ui_menu_estilo_janela(void) {
               : claro ? (SDL_Color){38,68,116,225}
                       : (SDL_Color){207,220,255,230};
     e.alerta=claro?(SDL_Color){142,78,0,255}:(SDL_Color){255,224,150,255};
+    e.botao_cheio=p==PRESET_COLORFUL;
+    e.botao=e.botao_cheio ? (SDL_Color){0xC8,0x46,0x82,255} : e.campo;
+    e.botao_tinta=e.botao_cheio ? (SDL_Color){255,255,255,255} : e.tinta;
     return e;
 }
 static SDL_Color icone_cor(int indice) {
@@ -2094,7 +2097,8 @@ void ui_menu_desenhar(void) {
                            larg, ui_texto_altura(2) + 12 };
         preencher(faixa, tema->painel);
         contorno(faixa, 1, tema->aviso);
-        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2, faixa.y + 6, 2,
+        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2,
+                                 ui_texto_y_no_meio(faixa.y + faixa.h / 2, 2), 2,
                                  tema->aviso, (SDL_Color){ 0, 0, 0, 0 });
     }
 
@@ -2305,7 +2309,8 @@ void ui_menu_desenhar(void) {
             char nome_ajustado[180];
             ui_texto_ajustar(nome,linha.w-22,1,
                              nome_ajustado,sizeof(nome_ajustado));
-            ui_texto_desenhar(nome_ajustado,linha.x+11,linha.y+10,1,
+            ui_texto_desenhar(nome_ajustado,linha.x+11,
+                              ui_texto_y_no_meio(linha.y+linha.h/2,1),1,
                               tinta,(SDL_Color){0,0,0,0});
         }
     }

@@ -496,14 +496,20 @@ static void centro(const char *s, int x, int y, int escala, SDL_Color c) {
     ui_texto_desenhar_centro(s, x, y, escala, c, SEM_SOMBRA);
 }
 static void centro_em(const char *s, SDL_Rect r, SDL_Color c) {
-    centro(s, r.x + r.w / 2, r.y + r.h / 2 - ui_texto_altura(1) / 2, 1, c);
+    centro(s, r.x + r.w / 2, ui_texto_y_no_meio(r.y + r.h / 2, 1), 1, c);
 }
 static SDL_Color fraca(SDL_Color c, Uint8 alfa) { c.a = alfa; return c; }
 /* Mesmo padrao das outras janelas: o foco e um contorno, sem preencher. */
 static void botao(SDL_Rect r, const char *rotulo, int selecionado) {
-    caixa(r, 14, estilo.campo);
-    if (selecionado) borda(r, 14, estilo.destaque, 2);
-    centro_em(rotulo, r, estilo.tinta);
+    caixa(r, 14, estilo.botao);
+    if (selecionado) {
+        /* Botao preenchido com a cor do destaque: o foco vai por fora. */
+        if (estilo.botao_cheio)
+            borda((SDL_Rect){r.x - 5, r.y - 5, r.w + 10, r.h + 10}, 19,
+                  estilo.destaque, 2);
+        else borda(r, 14, estilo.destaque, 2);
+    }
+    centro_em(rotulo, r, estilo.botao_tinta);
 }
 static void ponto(SDL_Renderer *r, int cx, int cy, int raio, SDL_Color c) {
     (void)r;
@@ -514,7 +520,7 @@ static void ponto(SDL_Renderer *r, int cx, int cy, int raio, SDL_Color c) {
 static void amostra(SDL_Renderer *r, SDL_Rect a, const CorCartucho *c) {
     if (c->material == MAT_ORIGINAL) {
         caixa(a, 12, (SDL_Color){150, 150, 156, 255});
-        centro("PNG", a.x + a.w / 2, a.y + a.h / 2 - ui_texto_altura(1) / 2, 1,
+        centro("PNG", a.x + a.w / 2, ui_texto_y_no_meio(a.y + a.h / 2, 1), 1,
                (SDL_Color){30, 32, 40, 255});
         return;
     }
@@ -664,7 +670,7 @@ static void barra_horizontal(SDL_Renderer *r, int item) {
         "Matiz", "Saturação", "Brilho", "Vermelho", "Verde", "Azul"
     };
     if (ed_linha == item) borda(l, 12, estilo.destaque, 2);
-    int ty = l.y + l.h / 2 - ui_texto_altura(1) / 2;
+    int ty = ui_texto_y_no_meio(l.y + l.h / 2, 1);
     texto(rotulos[item - L_MATIZ], l.x + 14, ty, 1, estilo.tinta);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     for (int x = 0; x < TRILHO_W; x += 2) {
@@ -734,9 +740,15 @@ static void carrossel(int item, const char *rotulo, const char *valor) {
     SDL_Rect a = area_item(item);
     caixa(a, 14, estilo.campo);
     if (ed_linha == item) borda(a, 14, estilo.destaque, 2);
-    const int ty = a.y + a.h / 2 - ui_texto_altura(1) / 2;
-    texto("<", a.x + 18, ty, 1, estilo.tinta);
-    texto(">", a.x + a.w - 18 - ui_texto_largura(">", 1), ty, 1, estilo.tinta);
+    const int ty = ui_texto_y_no_meio(a.y + a.h / 2, 1);
+    /* Setas em selos; no estilo colorful ficam rosa, como os botoes. */
+    for (int lado = 0; lado < 2; ++lado) {
+        const int d = a.h - 8;
+        SDL_Rect selo = {lado ? a.x + a.w - 6 - d : a.x + 6, a.y + 4, d, d};
+        if (estilo.botao_cheio) caixa(selo, d / 2, estilo.botao);
+        centro_em(lado ? ">" : "<", selo,
+                  estilo.botao_cheio ? estilo.botao_tinta : estilo.tinta);
+    }
     char t[96];
     snprintf(t, sizeof(t), "%s: %s", rotulo, valor);
     centro(t, a.x + a.w / 2, ty, 1, estilo.tinta);
@@ -755,7 +767,7 @@ static void desenhar_editor(SDL_Renderer *r) {
     borda(mostra, 16, fraca(estilo.tinta, 80), 1);
     if (barras) {
         texto(hex, mostra.x + mostra.w + 20,
-              mostra.y + mostra.h / 2 - ui_texto_altura(1) / 2, 1, estilo.tinta);
+              ui_texto_y_no_meio(mostra.y + mostra.h / 2, 1), 1, estilo.tinta);
         for (int i = L_MATIZ; i <= L_AZUL; ++i) barra_horizontal(r, i);
     } else {
         centro(hex, mostra.x + mostra.w / 2, mostra.y + mostra.h + 18, 2,
@@ -783,7 +795,7 @@ static void desenhar_grade(SDL_Renderer *r) {
         SDL_Rect c = celula(i);
         if (i == cores_total()) {
             caixa(c, 12, estilo.campo);
-            centro("+", c.x + c.w / 2, c.y + c.h / 2 - ui_texto_altura(2) / 2, 2,
+            centro("+", c.x + c.w / 2, ui_texto_y_no_meio(c.y + c.h / 2, 2), 2,
                    estilo.tinta);
         } else amostra(r, c, cores_obter(i));
         if (i == aplicada) { /* marca a cor deste cartucho */

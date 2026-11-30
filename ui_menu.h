@@ -42,6 +42,8 @@ typedef struct {
     SDL_Color campo;     /* botoes e areas internas */
     SDL_Color destaque;  /* contorno do item em foco */
     SDL_Color alerta;    /* mensagens */
+    SDL_Color botao, botao_tinta;
+    int botao_cheio;     /* botoes preenchidos com o destaque (colorful) */
 } UiEstiloJanela;
 UiEstiloJanela ui_menu_estilo_janela(void);
 /* Retangulo arredondado suave; borda=0 preenche. */

@@ -372,3 +372,10 @@ CI anterior 46328666547 (639760f) aprovado. Ajustes pedidos pela usuária, que s
 Como vizinhos podem ter cores diferentes, o carrossel mantém até 8 conjuntos de texturas por console e cor (substitui o menos usado); uma combinação fora do cache é composta na CPU e pode causar pequena pausa. Limite de 4096 jogos com cor.
 
 Revisão incremental: sem alteração em shader_manager, slang_backend, GL, áudio, núcleos, dependências ou workflow; sem rede ou novas permissões. Memória das escolhas cresce sob demanda e é liberada ao recarregar. Testes: test_cores atualizado (isolamento entre jogos, persistência, editor, limite, entradas inválidas, proteção das cores prontas); no Linux local com ASan/UBSan sem falhas, test_cores também com detecção de vazamentos. Percurso local com teclado e cliques simulados nos três estilos sem falhas (harness não versionado, renderer sem janela). Não testado: Windows físico, mouse e controle reais, desempenho ao rolar uma biblioteca com muitas cores em máquina fraca. CI pendente. Passar no CI não prova segurança; parecer Defender pendente e distribuição pública bloqueada. Main intacta.
+
+### Botões do estilo colorful e centralização de textos (30/11/2026)
+
+- Estilo colorful: botões da janela "Cor do cartucho" preenchidos em rosa (C84682) com texto branco; setas dos seletores em selos rosa; o foco é um contorno por fora do botão. Claro e escuro não mudaram de cor.
+- Causa do texto descentrado: no atlas Lato os glifos começam cerca de 3 px à direita e as maiúsculas têm o meio em y=18 da célula; o código centrava pela altura nominal. Corrigido em `ui_texto_y_no_meio` e `ui_texto_desenhar_centro`, usado nos botões, seletores, linhas das janelas e avisos. A correção horizontal vale para todo texto centralizado.
+- Revisão: somente desenho; sem mudança de persistência, padrões, arquivos ou permissões.
+- Limitações: conferido por capturas no Linux (renderizador por software); Windows físico não testado. Relógio e ícone de bateria não foram ajustados. Ausência de alerta não prova segurança; distribuição pública segue bloqueada.
