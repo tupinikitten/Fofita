@@ -230,10 +230,15 @@ static const char *wallpaper_do_console(const ConsoleConfig *c) {
     return wallpaper_universal;
 }
 
-/* Armazenamento local do menu. A aplicacao GPU fica para V2.5b.2. */
+/* O menu persiste os ajustes; o motor aplica apenas no contexto GL. */
 static DmgAjustes dmg_ajustes[DMG_VARIANTES];
+static void sincronizar_dmg(void) {
+    for(int i=0;i<DMG_VARIANTES;++i)
+        shader_dmg_definir(SHADER_DMG_ORIGINAL+i,dmg_ajustes[i]);
+}
 static void carregar_config(void) {
     video_dmg_padroes(dmg_ajustes);
+    sincronizar_dmg();
     FILE *f = fopen(ARQUIVO_CONFIG, "r");
     if (!f) return;
 
@@ -293,6 +298,7 @@ static void carregar_config(void) {
                 video_escala=v.escala; video_filtro=v.filtro;
                 video_proporcao=v.proporcao; video_shader=v.shader;
                 memcpy(dmg_ajustes,v.dmg,sizeof(v.dmg));
+                sincronizar_dmg();
             }
         } else if (strncmp(linha,"game_view=",10)==0) {
             ui_game_view_set(strcmp(linha+10,"card")==0
@@ -1303,7 +1309,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 case 1: video_escala=(video_escala+1)%3; break;
                 case 2: video_filtro=(video_filtro+1)%VIDEO_FILTRO_TOTAL; break;
                 case 3: video_shader=(video_shader+1)%SHADER_TOTAL; shader_limpar_falha(); break;
-                case 4: video_proporcao=video_escala=video_filtro=video_shader=0; video_dmg_padroes(dmg_ajustes); shader_limpar_falha(); break;
+                case 4: video_proporcao=video_escala=video_filtro=video_shader=0; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); shader_limpar_falha(); break;
                 case 5: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
                 }
                 salvar_config();

@@ -1,6 +1,7 @@
 #ifndef SHADER_MANAGER_H
 #define SHADER_MANAGER_H
 #include <SDL2/SDL.h>
+#include "video_config.h"
 
 typedef enum {
     SHADER_NENHUM = 0,
@@ -15,6 +16,9 @@ typedef enum {
 static inline int shader_usa_slang(int modo) { return modo >= SHADER_SLANG_TESTE && modo < SHADER_TOTAL; }
 static inline int shader_temporal(int modo) { return modo >= SHADER_DMG_ORIGINAL && modo < SHADER_TOTAL; }
 
+/* Configuracao validada, aplicada no contexto GL na proxima renderizacao. */
+int shader_dmg_definir(int modo, DmgAjustes ajustes);
+DmgAjustes shader_dmg_obter(int modo);
 extern int video_shader; /* ShaderModo escolhido nas Configuracoes de video */
 
 /* Passthrough offscreen, na resolucao do jogo. Retorna NULL se desativado ou

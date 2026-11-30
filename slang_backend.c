@@ -18,6 +18,8 @@ static struct {
     PFN_libra_gl_filter_chain_create chain_create;
     PFN_libra_gl_filter_chain_frame chain_frame;
     PFN_libra_gl_filter_chain_free chain_free;
+    PFN_libra_gl_filter_chain_set_param chain_set_param;
+    PFN_libra_gl_filter_chain_get_param chain_get_param;
 } api;
 static libra_gl_filter_chain_t cadeia;
 
@@ -72,6 +74,9 @@ int slang_biblioteca_carregar(const char *caminho, char *erro, size_t n) {
     SIMBOLO(chain_create, PFN_libra_gl_filter_chain_create, "libra_gl_filter_chain_create");
     SIMBOLO(chain_frame, PFN_libra_gl_filter_chain_frame, "libra_gl_filter_chain_frame");
     SIMBOLO(chain_free, PFN_libra_gl_filter_chain_free, "libra_gl_filter_chain_free");
+    /* API opcional: presets antigos nao dependem de ajustes. */
+    api.chain_set_param=(PFN_libra_gl_filter_chain_set_param)SDL_LoadFunction(api.lib,"libra_gl_filter_chain_set_param");
+    api.chain_get_param=(PFN_libra_gl_filter_chain_get_param)SDL_LoadFunction(api.lib,"libra_gl_filter_chain_get_param");
     return 1;
 falha:
     slang_biblioteca_descarregar();
@@ -137,6 +142,25 @@ int slang_cadeia_quadro(uint32_t entrada, int ew, int eh,
                     "renderizacao do shader", erro, n);
 }
 
+int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n) {
+    const int valores[]={ghost,grade,sombra};
+    const char *const nomes[]={"bb_ghost_strength","bb_strength","bb_drop_opacity"};
+    if(!cadeia || !api.chain_set_param || !api.chain_get_param) {
+        SDL_snprintf(erro,n,"API de parametros DMG indisponivel"); return 0;
+    }
+    for(int i=0;i<3;++i) if(valores[i]<0 || valores[i]>100) {
+        SDL_snprintf(erro,n,"parametro DMG fora do intervalo"); return 0;
+    }
+    for(int i=0;i<3;++i) {
+        float v=valores[i]/100.0f, lido=0.0f;
+        if(!conferir(api.chain_set_param(&cadeia,nomes[i],v),nomes[i],erro,n) ||
+           !conferir(api.chain_get_param(&cadeia,nomes[i],&lido),nomes[i],erro,n)) return 0;
+        if(!(lido>=v-0.00001f && lido<=v+0.00001f)) {
+            SDL_snprintf(erro,n,"valor nao confirmado: %s",nomes[i]); return 0;
+        }
+    }
+    return 1;
+}
 void slang_cadeia_destruir(void) {
     if (cadeia && api.lib) {
         libra_error_t e = api.chain_free(&cadeia);

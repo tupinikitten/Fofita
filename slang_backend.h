@@ -16,5 +16,7 @@ int slang_cadeia_quadro(uint32_t textura_entrada, int ew, int eh,
                         uint32_t textura_saida, int sw, int sh,
                         size_t contador, int limpar_historico,
                         char *erro, size_t n);
+/* Somente parametros DMG conhecidos, percentuais 0..100. */
+int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n);
 void slang_cadeia_destruir(void);
 #endif

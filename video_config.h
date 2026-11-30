@@ -10,7 +10,10 @@ typedef enum { VIDEO_PROP_ORIGINAL = 0, VIDEO_PROP_QUADRADOS = 1,
 enum { DMG_VARIANTES = 3 };
 typedef struct { int ghost, grade, sombra; } DmgAjustes;
 void video_dmg_padroes(DmgAjustes ajustes[DMG_VARIANTES]);
-int video_dmg_validos(DmgAjustes ajustes);
+static inline int video_dmg_validos(DmgAjustes a) {
+    return a.ghost>=0 && a.ghost<=100 && a.grade>=0 && a.grade<=100 &&
+           a.sombra>=0 && a.sombra<=100;
+}
 /* Preferencias de video do jogo persistidas em fofita_menu.cfg. */
 typedef struct {
     int escala;    /* 0 automatico, 1 inteira, 2 ajuste livre */

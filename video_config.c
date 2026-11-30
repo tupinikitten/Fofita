@@ -8,10 +8,6 @@ void video_dmg_padroes(DmgAjustes ajustes[DMG_VARIANTES]) {
     if (!ajustes) return;
     for (int i=0;i<DMG_VARIANTES;++i) ajustes[i]=(DmgAjustes){20,62,34};
 }
-int video_dmg_validos(DmgAjustes a) {
-    return a.ghost>=0 && a.ghost<=100 && a.grade>=0 && a.grade<=100 &&
-           a.sombra>=0 && a.sombra<=100;
-}
 void video_config_padroes(VideoPrefs *p) {
     if (!p) return;
     p->escala = p->filtro = p->proporcao = 0;
