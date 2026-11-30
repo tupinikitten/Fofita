@@ -1572,18 +1572,30 @@ typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta,
 static EfeitoLayout efeito_layout(int vw,int vh) {
     EfeitoLayout g={0};
     int w=vw-48; if(w>640) w=640;
-    int h=efeito_lcd()?510:230; if(h>vh-32) h=vh-32;
+    int h=efeito_lcd()?570:250; if(h>vh-32) h=vh-32;
     if(w<240 || h<160) return g;
     g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};
-    int n=efeito_total(), passo=(h-72)/n;
-    for(int i=0;i<n;++i) g.linha[i]=(SDL_Rect){g.painel.x+20,g.painel.y+54+i*passo,w-40,passo-5};
+    /* Reservar cabecalho e rodape antes de distribuir as linhas.
+       A variante recebe altura extra sem alterar a ordem de foco. */
+    int n=efeito_total(), extra=efeito_lcd()?24:0;
+    int disponivel=h-100;
+    if(disponivel<n*24+extra) extra=0;
+    int passo=(disponivel-extra)/n;
+    int y=g.painel.y+54;
+    for(int i=0;i<n;++i) {
+        int altura=passo+(efeito_lcd()&&i==1?extra:0);
+        g.linha[i]=(SDL_Rect){g.painel.x+20,y,w-40,altura-6};
+        y+=altura;
+    }
     SDL_Rect l=g.linha[1]; int aw=l.h<40?l.h:40;
-    g.esquerda=(SDL_Rect){l.x,l.y,aw,l.h};
-    g.direita=(SDL_Rect){l.x+l.w-aw,l.y,aw,l.h};
-    g.paleta=(SDL_Rect){l.x+aw+12,l.y+l.h-9,l.w-2*aw-24,7};
-    for(int i=0;i<3;++i) {
+    if(aw<0) aw=0;
+    g.esquerda=(SDL_Rect){l.x,l.y+(l.h-aw)/2,aw,aw};
+    g.direita=(SDL_Rect){l.x+l.w-aw,l.y+(l.h-aw)/2,aw,aw};
+    int ph=l.h-32; if(ph>24) ph=24; if(ph<0) ph=0;
+    g.paleta=(SDL_Rect){l.x+aw+12,l.y+l.h-ph-8,l.w-2*aw-24,ph};
+    if(efeito_lcd()) for(int i=0;i<3;++i) {
         l=g.linha[i+2];
-        g.slider[i]=(SDL_Rect){l.x+l.w/2,l.y+l.h/2-4,l.w/2-54,8};
+        g.slider[i]=(SDL_Rect){l.x+l.w/2,l.y+l.h/2-4,l.w/2-64,8};
     }
     for(int i=0;i<2;++i) g.popup[i]=(SDL_Rect){g.linha[0].x+g.linha[0].w/2,g.linha[0].y+g.linha[0].h+i*36,g.linha[0].w/2,36};
     return g;
@@ -1607,9 +1619,12 @@ static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
             if(efeito_dentro(g.direita,x,y)) return ui_menu_tecla(SDLK_RIGHT,0);
         } else if(efeito_lcd() && i>=2 && i<=4) {
             SDL_Rect b=g.slider[i-2]; b.y=g.linha[i].y; b.h=g.linha[i].h;
-            if(b.w>0 && efeito_dentro(b,x,y)) {
+            if(b.w>0 && x>=b.x-6 && x<=b.x+b.w+6 && y>=b.y && y<b.y+b.h) {
                 int *campo=efeito_campo(i);
-                if(campo) *campo=(int)(((long long)(x-b.x)*100+b.w/2)/b.w);
+                if(campo) {
+                    int dx=x-b.x; if(dx<0) dx=0; if(dx>b.w) dx=b.w;
+                    *campo=(int)(((long long)dx*100+b.w/2)/b.w);
+                }
             }
         } else return ui_menu_tecla(SDLK_RETURN,0);
         return MENU_ACAO_NENHUMA;
@@ -2270,7 +2285,9 @@ void ui_menu_desenhar(void) {
         SDL_Color sem={0,0,0,0};
         preencher((SDL_Rect){0,0,vw,vh},e.veu);
         arredondado(g.painel,25,e.fundo,0); arredondado(g.painel,25,e.borda,1);
-        ui_texto_desenhar("EDITOR DE EFEITOS",g.painel.x+20,g.painel.y+16,2,e.tinta,sem);
+        char titulo[64];
+        ui_texto_ajustar("EDITOR DE EFEITOS",g.painel.w-60,2,titulo,sizeof(titulo));
+        ui_texto_desenhar(titulo,g.painel.x+27,ui_texto_y_no_meio(g.painel.y+28,2),2,e.tinta,sem);
         for(int i=0;i<efeito_total();++i) {
             SDL_Rect l=g.linha[i];
             arredondado(l,10,e.campo,0);
@@ -2286,11 +2303,25 @@ void ui_menu_desenhar(void) {
                 };
                 int k=efeito_modo-SHADER_DMG_ORIGINAL;
                 char nome[64]; snprintf(nome,sizeof(nome),"DMG %s  (%d/3)",efeito_variantes[k],k+1);
-                ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2-5,1),1,e.tinta,sem);
-                for(int j=0;j<4;++j) preencher((SDL_Rect){g.paleta.x+j*g.paleta.w/4,g.paleta.y,g.paleta.w/4,g.paleta.h},pal[k][j]);
+                char ajustado[64];
+                ui_texto_ajustar(nome,g.paleta.w,1,ajustado,sizeof(ajustado));
+                int cy=g.paleta.h>0?l.y+(g.paleta.y-l.y)/2:l.y+l.h/2;
+                ui_texto_desenhar_centro(ajustado,l.x+l.w/2,ui_texto_y_no_meio(cy,1),1,e.tinta,sem);
+                if(g.paleta.w>=16 && g.paleta.h>0) {
+                    /* Base arredondada e blocos internos: somente extremidades curvas. */
+                    arredondado(g.paleta,6,pal[k][0],0);
+                    int x3=g.paleta.x+3*g.paleta.w/4;
+                    SDL_Rect ultimo={x3-6,g.paleta.y,g.paleta.x+g.paleta.w-x3+6,g.paleta.h};
+                    arredondado(ultimo,6,pal[k][3],0);
+                    for(int j=1;j<=2;++j) {
+                        int ini=g.paleta.x+j*g.paleta.w/4;
+                        int fim=g.paleta.x+(j+1)*g.paleta.w/4;
+                        preencher((SDL_Rect){ini,g.paleta.y,fim-ini,g.paleta.h},pal[k][j]);
+                    }
+                }
                 arredondado(g.esquerda,8,e.botao,0); arredondado(g.direita,8,e.botao,0);
-                ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.botao_tinta,sem);
-                ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.botao_tinta,sem);
+                ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,1),1,e.botao_tinta,sem);
+                ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,ui_texto_y_no_meio(g.direita.y+g.direita.h/2,1),1,e.botao_tinta,sem);
             } else if(efeito_lcd() && i>=2 && i<=4) {
                 const char *nomes[]={"Ghosting","Grade LCD","Sombras"};
                 int *campo=efeito_campo(i); int valor=campo?*campo:0;
@@ -2303,7 +2334,7 @@ void ui_menu_desenhar(void) {
                     arredondado((SDL_Rect){x-6,b.y-3,12,14},6,e.destaque,0);
                 }
                 char pct[16]; snprintf(pct,sizeof(pct),"%d%%",valor);
-                ui_texto_desenhar_centro(pct,l.x+l.w-24,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                ui_texto_desenhar_centro(pct,l.x+l.w-28,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
             } else {
                 int aplicar=i==(efeito_lcd()?6:1);
                 const char *nome=aplicar?"Aplicar":efeito_lcd()&&i==5?"Restaurar variante":"Cancelar";
@@ -2320,8 +2351,11 @@ void ui_menu_desenhar(void) {
                 if(i==efeito_escolha) contorno_selecao(l,6,e.destaque);
             }
         }
-        ui_texto_desenhar_centro("Setas: navegar / ajustar   Enter: confirmar   Esc: cancelar",
-            g.painel.x+g.painel.w/2,g.painel.y+g.painel.h-16,1,e.suave,sem);
+        char rodape[128];
+        ui_texto_ajustar("Setas: navegar / ajustar   Enter: confirmar   Esc: cancelar",
+                         g.painel.w-48,1,rodape,sizeof(rodape));
+        ui_texto_desenhar_centro(rodape,g.painel.x+g.painel.w/2,
+            ui_texto_y_no_meio(g.painel.y+g.painel.h-23,1),1,e.suave,sem);
     } else if(menu_modal_atual()!=MODAL_NENHUM) {
         const MenuModal modal=menu_modal_atual();
         const int n=menu_modal_quantidade(modal);

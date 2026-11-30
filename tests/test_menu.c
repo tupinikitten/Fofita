@@ -59,6 +59,9 @@ int main(void) {
     tecla(SDLK_DOWN); tecla(SDLK_ESCAPE); /* cancelar escolha */
     tecla(SDLK_RETURN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* LCD */
     tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* Verde */
+    desenhar();
+    tecla(SDLK_RIGHT); desenhar(); /* Pocket */
+    tecla(SDLK_LEFT); desenhar(); /* Verde */
     tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* ghost 7 -> 12 */
     desenhar();
     VERIFICAR(video_shader==SHADER_NENHUM && shader_dmg_obter(SHADER_DMG_VERDE).ghost==7,
