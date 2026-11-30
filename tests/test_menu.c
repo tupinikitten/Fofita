@@ -47,15 +47,17 @@ int main(void) {
     init_carousel();
     if (!ui_menu_init()) return 2;
     VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
+    VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
 
     /* Lateral (Configuracoes) -> Video do jogo -> linha do Shader. */
     tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
     tecla(SDLK_DOWN); tecla(SDLK_RETURN);
-    for (int i = 0; i < 3; ++i) tecla(SDLK_DOWN);
+    tecla(SDLK_DOWN);
     desenhar();
     tecla(SDLK_RETURN); /* editor */
     tecla(SDLK_RETURN); /* dropdown */
-    tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* LCD */
+    tecla(SDLK_DOWN); tecla(SDLK_ESCAPE); /* cancelar escolha */
+    tecla(SDLK_RETURN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* LCD */
     tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* Verde */
     tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* ghost 7 -> 12 */
     desenhar();
@@ -83,7 +85,7 @@ int main(void) {
     /* Restaurar padroes desliga o shader. */
     tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
     tecla(SDLK_DOWN); tecla(SDLK_RETURN);
-    for (int i = 0; i < 4; ++i) tecla(SDLK_DOWN);
+    for (int i = 0; i < 2; ++i) tecla(SDLK_DOWN);
     tecla(SDLK_RETURN);
     desenhar();
     VERIFICAR(video_shader == SHADER_NENHUM, "restaurar padroes: %d", video_shader);

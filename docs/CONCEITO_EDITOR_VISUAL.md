@@ -25,3 +25,6 @@ V2.7: frames/overlays.
 V2.8: combos.
 V2.9: acabamento do editor completo.
 Preservar áudio, fallback, desempenho, revisão incremental e testes. Adaptativo suspenso. Antiga detecção Defender ainda pendente de parecer oficial.
+
+## Refinamento aprovado — 30/11/2026
+Remover filtragem e balanceamento da interface, preservar implementações internas; escala automática e Sharp Bilinear como política inicial sem shader, Slang controla a própria amostragem. Manter proporção Original/Widescreen, editor e restaurar/voltar. Termos técnicos conhecidos permanecem (Ghosting, Shader, Scanlines, Overlay). Diagnósticos fora do seletor normal, IDs e testes internos preservados. Dropdown com escolha pendente e Esc sem mudar família; setas explícitas, sliders com clique direto e foco, Enter confirma ações, Esc cancela; aplicar/cancelar mantém rascunho isolado. Prévia futura: cena original procedimental animada em loop, sem ROM nem assets de terceiros, renderizada pelo shader real, com histórico isolado do jogo. Não usar amostra de paleta como se fosse prévia real. CRT/GBC somente após editor validado.

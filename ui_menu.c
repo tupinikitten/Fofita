@@ -140,21 +140,28 @@ static int tela_configuracoes = 0;
 static int opcao_configuracoes = 0;
 static int total_opcoes_config = 3;
 /* Editor transacional: mudar a copia nao altera o jogo nem o arquivo. */
-static int efeito_modo, efeito_foco, efeito_dropdown;
+static int efeito_modo, efeito_foco, efeito_dropdown, efeito_escolha;
 static DmgAjustes efeito_dmg[DMG_VARIANTES];
 static int efeito_lcd(void) { return efeito_modo>=SHADER_DMG_ORIGINAL && efeito_modo<=SHADER_DMG_POCKET; }
 static int efeito_total(void) { return efeito_lcd()?8:3; }
-static int efeito_familia(void) { return efeito_lcd()?1:efeito_modo==SHADER_NENHUM?0:2; }
-static const char *efeito_familias[]={"Nenhum","LCD","Diagnostico"};
-static const char *efeito_variantes[]={"Original","Verde classico","Pocket"};
+static int efeito_familia(void) { return efeito_lcd()?1:0; }
+static const char *const efeito_familias[]={"Nenhum","LCD"};
+static const char *const efeito_variantes[]={"Original","Verde classico","Pocket"};
 static int efeito_ultimo_dmg=SHADER_DMG_ORIGINAL;
-static void efeito_familia_mudar(int delta) {
-    int familia=(efeito_familia()+delta+3)%3;
-    efeito_modo=familia==0?SHADER_NENHUM:familia==1?efeito_ultimo_dmg:SHADER_PASSTHROUGH;
-    efeito_foco=0;
+static void efeito_selecionar_familia(int familia) {
+    efeito_modo=familia==1?efeito_ultimo_dmg:SHADER_NENHUM;
+    efeito_foco=0; efeito_dropdown=0;
 }
 static int efeito_passo(int v,int delta) {
     v+=delta*5; return v<0?0:v>100?100:v;
+}
+static int *efeito_campo(int foco_atual) {
+    if(!efeito_lcd() || foco_atual<2 || foco_atual>4) return NULL;
+    DmgAjustes *a=&efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL];
+    return foco_atual==2?&a->ghost:foco_atual==3?&a->grade:&a->sombra;
+}
+static void efeito_voltar(void) {
+    efeito_dropdown=0; tela_configuracoes=2; opcao_configuracoes=1; total_opcoes_config=4;
 }
 
 static Foco foco = FOCO_CARROSSEL;
@@ -256,6 +263,7 @@ static void sincronizar_dmg(void) {
 static void carregar_config(void) {
     video_dmg_padroes(dmg_ajustes);
     sincronizar_dmg();
+    video_escala=0; video_filtro=VIDEO_FILTRO_SHARP;
     FILE *f = fopen(ARQUIVO_CONFIG, "r");
     if (!f) return;
 
@@ -324,6 +332,8 @@ static void carregar_config(void) {
     }
 
     fclose(f);
+    /* Escala e filtro deixam de ser escolhas do usuario. */
+    video_escala=0; video_filtro=VIDEO_FILTRO_SHARP;
 }
 
 static void salvar_config(void) {
@@ -1317,42 +1327,38 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
     if(tela_configuracoes==3) {
         if(tecla==SDLK_ESCAPE) {
             if(efeito_dropdown) efeito_dropdown=0;
-            else { tela_configuracoes=2; opcao_configuracoes=3; total_opcoes_config=6; }
+            else efeito_voltar();
             return MENU_ACAO_NENHUMA;
         }
         if(efeito_dropdown) {
-            if(tecla==SDLK_UP || tecla==SDLK_LEFT) efeito_familia_mudar(-1);
-            else if(tecla==SDLK_DOWN || tecla==SDLK_RIGHT) efeito_familia_mudar(1);
-            else if(tecla_confirmar(tecla)) efeito_dropdown=0;
+            if(tecla==SDLK_UP || tecla==SDLK_LEFT) efeito_escolha=0;
+            else if(tecla==SDLK_DOWN || tecla==SDLK_RIGHT) efeito_escolha=1;
+            else if(tecla_confirmar(tecla)) efeito_selecionar_familia(efeito_escolha);
             return MENU_ACAO_NENHUMA;
         }
         if(tecla==SDLK_UP || tecla==SDLK_DOWN) {
-            efeito_foco=(efeito_foco+(tecla==SDLK_UP?-1:1)+efeito_total())%efeito_total();
+            int novo=efeito_foco+(tecla==SDLK_UP?-1:1);
+            if(novo>=0 && novo<efeito_total()) efeito_foco=novo;
             ui_som_tocar(UI_SOM_NAVEGACAO);
         } else if(tecla==SDLK_LEFT || tecla==SDLK_RIGHT || tecla_confirmar(tecla)) {
             int delta=tecla==SDLK_LEFT?-1:1, confirmar=tecla_confirmar(tecla);
             int lcd=efeito_lcd();
             if(efeito_foco==0) {
-                if(confirmar) efeito_dropdown=1; else efeito_familia_mudar(delta);
-            } else if(lcd && efeito_foco==1) {
+                if(confirmar) { efeito_escolha=efeito_familia(); efeito_dropdown=1; }
+            } else if(lcd && efeito_foco==1 && !confirmar) {
                 efeito_modo=SHADER_DMG_ORIGINAL+(efeito_modo-SHADER_DMG_ORIGINAL+delta+DMG_VARIANTES)%DMG_VARIANTES;
                 efeito_ultimo_dmg=efeito_modo;
-            } else if(lcd && efeito_foco>=2 && efeito_foco<=4) {
-                DmgAjustes *a=&efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL];
-                int *campo=efeito_foco==2?&a->ghost:efeito_foco==3?&a->grade:&a->sombra;
-                *campo=efeito_passo(*campo,delta);
+            } else if(lcd && efeito_foco>=2 && efeito_foco<=4 && !confirmar) {
+                int *campo=efeito_campo(efeito_foco);
+                if(campo) *campo=efeito_passo(*campo,delta);
             } else if(lcd && efeito_foco==5 && confirmar) {
                 efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL]=(DmgAjustes){20,62,34};
             } else if(efeito_foco==(lcd?6:1) && confirmar) {
                 video_shader=efeito_modo;
                 memcpy(dmg_ajustes,efeito_dmg,sizeof(dmg_ajustes));
                 sincronizar_dmg(); shader_limpar_falha(); salvar_config();
-                tela_configuracoes=2; opcao_configuracoes=3; total_opcoes_config=6;
-            } else if(efeito_foco==(lcd?7:2) && confirmar) {
-                tela_configuracoes=2; opcao_configuracoes=3; total_opcoes_config=6;
-            } else if(!lcd && efeito_foco==1 && efeito_familia()==2 && !confirmar) {
-                efeito_modo=efeito_modo==SHADER_PASSTHROUGH?SHADER_SLANG_TESTE:SHADER_PASSTHROUGH;
-            }
+                efeito_voltar();
+            } else if(efeito_foco==(lcd?7:2) && confirmar) efeito_voltar();
         }
         return MENU_ACAO_NENHUMA;
     }
@@ -1365,22 +1371,20 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
             if(tela_configuracoes==2) {
                 switch(opcao_configuracoes) {
                 case 0: video_proporcao=video_proporcao==VIDEO_PROP_CONVENCIONAL?VIDEO_PROP_ORIGINAL:VIDEO_PROP_CONVENCIONAL; break;
-                case 1: video_escala=(video_escala+1)%3; break;
-                case 2: video_filtro=(video_filtro+1)%VIDEO_FILTRO_TOTAL; break;
-                case 3:
-                    efeito_modo=video_shader;
+                case 1:
+                    efeito_modo=shader_temporal(video_shader)?video_shader:SHADER_NENHUM;
                     efeito_ultimo_dmg=efeito_lcd()?efeito_modo:SHADER_DMG_ORIGINAL;
                     memcpy(efeito_dmg,dmg_ajustes,sizeof(efeito_dmg));
                     efeito_foco=efeito_dropdown=0; tela_configuracoes=3;
                     return MENU_ACAO_NENHUMA;
-                case 4: video_proporcao=video_escala=video_filtro=video_shader=0; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); shader_limpar_falha(); break;
-                case 5: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
+                case 2: video_proporcao=video_escala=video_shader=0; video_filtro=VIDEO_FILTRO_SHARP; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); shader_limpar_falha(); break;
+                case 3: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
                 }
                 salvar_config();
                 ui_som_tocar(UI_SOM_TROCA);
             } else switch(opcao_configuracoes) {
             case 0: mostrar_todos_consoles(); break;
-            case 1: tela_configuracoes=2; opcao_configuracoes=0; total_opcoes_config=6; break;
+            case 1: tela_configuracoes=2; opcao_configuracoes=0; total_opcoes_config=4; break;
             case 2: tela_configuracoes=0; break;
             }
         }
@@ -1541,7 +1545,7 @@ static int menu_modal_quantidade(MenuModal m) {
     case MODAL_JOGOS: return TOTAL_OPCOES_VISUALIZACAO;
     case MODAL_WALLPAPERS: return TOTAL_OPCOES_WALLPAPERS;
     case MODAL_CUSTOMIZACAO: return TOTAL_OPCOES_APARENCIA;
-    case MODAL_CONFIG: return tela_configuracoes==3?(efeito_dropdown?3:efeito_total()):total_opcoes_config;
+    case MODAL_CONFIG: return tela_configuracoes==3?efeito_total():total_opcoes_config;
     default: return 0;
     }
 }
@@ -1563,6 +1567,55 @@ static SDL_Rect menu_modal_geometria(MenuModal m,int vw,int vh,int *passo) {
     if(passo) *passo=passo_linha;
     return (SDL_Rect){(vw-largura)/2,(vh-altura)/2,largura,altura};
 }
+/* Geometria compartilhada do editor: dropdown sobreposto, setas e sliders reais. */
+typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta, slider[3]; } EfeitoLayout;
+static EfeitoLayout efeito_layout(int vw,int vh) {
+    EfeitoLayout g={0};
+    int w=vw-48; if(w>640) w=640;
+    int h=efeito_lcd()?510:230; if(h>vh-32) h=vh-32;
+    if(w<240 || h<160) return g;
+    g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};
+    int n=efeito_total(), passo=(h-72)/n;
+    for(int i=0;i<n;++i) g.linha[i]=(SDL_Rect){g.painel.x+20,g.painel.y+54+i*passo,w-40,passo-5};
+    SDL_Rect l=g.linha[1]; int aw=l.h<40?l.h:40;
+    g.esquerda=(SDL_Rect){l.x,l.y,aw,l.h};
+    g.direita=(SDL_Rect){l.x+l.w-aw,l.y,aw,l.h};
+    g.paleta=(SDL_Rect){l.x+aw+12,l.y+l.h-9,l.w-2*aw-24,7};
+    for(int i=0;i<3;++i) {
+        l=g.linha[i+2];
+        g.slider[i]=(SDL_Rect){l.x+l.w/2,l.y+l.h/2-4,l.w/2-54,8};
+    }
+    for(int i=0;i<2;++i) g.popup[i]=(SDL_Rect){g.linha[0].x+g.linha[0].w/2,g.linha[0].y+g.linha[0].h+i*36,g.linha[0].w/2,36};
+    return g;
+}
+static int efeito_dentro(SDL_Rect r,int x,int y) {
+    SDL_Point p={x,y}; return SDL_PointInRect(&p,&r);
+}
+static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
+    EfeitoLayout g=efeito_layout(vw,vh);
+    if(!g.painel.w) return MENU_ACAO_NENHUMA;
+    if(efeito_dropdown) {
+        for(int i=0;i<2;++i) if(efeito_dentro(g.popup[i],x,y)) {
+            efeito_selecionar_familia(i); return MENU_ACAO_NENHUMA;
+        }
+        efeito_dropdown=0; return MENU_ACAO_NENHUMA;
+    }
+    for(int i=0;i<efeito_total();++i) if(efeito_dentro(g.linha[i],x,y)) {
+        efeito_foco=i;
+        if(efeito_lcd() && i==1) {
+            if(efeito_dentro(g.esquerda,x,y)) return ui_menu_tecla(SDLK_LEFT,0);
+            if(efeito_dentro(g.direita,x,y)) return ui_menu_tecla(SDLK_RIGHT,0);
+        } else if(efeito_lcd() && i>=2 && i<=4) {
+            SDL_Rect b=g.slider[i-2]; b.y=g.linha[i].y; b.h=g.linha[i].h;
+            if(b.w>0 && efeito_dentro(b,x,y)) {
+                int *campo=efeito_campo(i);
+                if(campo) *campo=(int)(((long long)(x-b.x)*100+b.w/2)/b.w);
+            }
+        } else return ui_menu_tecla(SDLK_RETURN,0);
+        return MENU_ACAO_NENHUMA;
+    }
+    return MENU_ACAO_NENHUMA;
+}
 /* Clique em qualquer cartucho lateral move o mesmo indice do titulo. */
 MenuAcao ui_menu_clique(int mx,int my) {
     int vw=0,vh=0;
@@ -1570,6 +1623,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
     if(vw<=0 || vh<=0) return MENU_ACAO_NENHUMA;
     if(cores_ui_ativa()) { cores_ui_clique(mx,my); return MENU_ACAO_NENHUMA; }
     if(ui_cards_editando() || tela_previa_wallpaper) return MENU_ACAO_NENHUMA;
+    if(tela_configuracoes==3) return efeito_clique(mx,my,vw,vh);
     MenuModal modal=menu_modal_atual();
     if(modal!=MODAL_NENHUM) {
         int passo=0;
@@ -1586,19 +1640,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
             case MODAL_JOGOS: opcao_visualizacao=item; break;
             case MODAL_WALLPAPERS: opcao_wallpapers=item; break;
             case MODAL_CUSTOMIZACAO: opcao_aparencia=item; break;
-            case MODAL_CONFIG:
-                if(tela_configuracoes==3) {
-                    if(efeito_dropdown) {
-                        if(item<3) { efeito_familia_mudar(item-efeito_familia()); efeito_dropdown=0; }
-                        return MENU_ACAO_NENHUMA;
-                    }
-                    efeito_foco=item;
-                    if(efeito_lcd() && item>=1 && item<=4)
-                        return ui_menu_tecla(mx<painel.x+painel.w/2?SDLK_LEFT:SDLK_RIGHT,0);
-                    if(!efeito_lcd() && item==1 && efeito_familia()==2 && mx<painel.x+painel.w/2)
-                        return ui_menu_tecla(SDLK_LEFT,0);
-                } else opcao_configuracoes=item;
-                break;
+            case MODAL_CONFIG: opcao_configuracoes=item; break;
             default: break;
             }
             return ui_menu_tecla(SDLK_RETURN,0);
@@ -2221,6 +2263,65 @@ void ui_menu_desenhar(void) {
         ui_texto_desenhar_centro("ENTER Aplicar   ESC Cancelar",vw/2,caixa.y+284,1,(SDL_Color){220,225,235,255},(SDL_Color){0,0,0,0});
     } else if(cores_ui_ativa()) {
         cores_ui_desenhar(renderer, vw, vh);
+    } else if(tela_configuracoes==3) {
+        EfeitoLayout g=efeito_layout(vw,vh);
+        if(!g.painel.w) return;
+        UiEstiloJanela e=ui_menu_estilo_janela();
+        SDL_Color sem={0,0,0,0};
+        preencher((SDL_Rect){0,0,vw,vh},e.veu);
+        arredondado(g.painel,25,e.fundo,0); arredondado(g.painel,25,e.borda,1);
+        ui_texto_desenhar("EDITOR DE EFEITOS",g.painel.x+20,g.painel.y+16,2,e.tinta,sem);
+        for(int i=0;i<efeito_total();++i) {
+            SDL_Rect l=g.linha[i];
+            arredondado(l,10,e.campo,0);
+            if(i==0) {
+                ui_texto_desenhar("Tipo de efeito",l.x+10,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                char nome[48]; snprintf(nome,sizeof(nome),"%s  v",efeito_familias[efeito_familia()]);
+                ui_texto_desenhar_centro(nome,l.x+3*l.w/4,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+            } else if(efeito_lcd() && i==1) {
+                static const SDL_Color pal[3][4]={
+                    {{213,205,73,255},{162,171,56,255},{88,107,37,255},{38,60,22,255}},
+                    {{196,229,139,255},{140,184,93,255},{72,120,68,255},{24,60,37,255}},
+                    {{220,229,227,255},{163,178,180,255},{99,115,120,255},{32,41,47,255}}
+                };
+                int k=efeito_modo-SHADER_DMG_ORIGINAL;
+                char nome[64]; snprintf(nome,sizeof(nome),"DMG %s  (%d/3)",efeito_variantes[k],k+1);
+                ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2-5,1),1,e.tinta,sem);
+                for(int j=0;j<4;++j) preencher((SDL_Rect){g.paleta.x+j*g.paleta.w/4,g.paleta.y,g.paleta.w/4,g.paleta.h},pal[k][j]);
+                arredondado(g.esquerda,8,e.botao,0); arredondado(g.direita,8,e.botao,0);
+                ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.botao_tinta,sem);
+                ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.botao_tinta,sem);
+            } else if(efeito_lcd() && i>=2 && i<=4) {
+                const char *nomes[]={"Ghosting","Grade LCD","Sombras"};
+                int *campo=efeito_campo(i); int valor=campo?*campo:0;
+                SDL_Rect b=g.slider[i-2];
+                ui_texto_desenhar(nomes[i-2],l.x+10,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                if(b.w>0) {
+                    arredondado(b,4,e.borda,0);
+                    int x=b.x+b.w*valor/100;
+                    if(x>b.x) arredondado((SDL_Rect){b.x,b.y,x-b.x,b.h},4,e.destaque,0);
+                    arredondado((SDL_Rect){x-6,b.y-3,12,14},6,e.destaque,0);
+                }
+                char pct[16]; snprintf(pct,sizeof(pct),"%d%%",valor);
+                ui_texto_desenhar_centro(pct,l.x+l.w-24,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+            } else {
+                int aplicar=i==(efeito_lcd()?6:1);
+                const char *nome=aplicar?"Aplicar":efeito_lcd()&&i==5?"Restaurar variante":"Cancelar";
+                if(aplicar) arredondado(l,10,e.botao,0);
+                ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,aplicar?e.botao_tinta:e.tinta,sem);
+            }
+            if(!efeito_dropdown && i==efeito_foco) contorno_selecao(l,10,e.destaque);
+        }
+        if(efeito_dropdown) {
+            for(int i=0;i<2;++i) {
+                SDL_Rect l=g.popup[i];
+                arredondado(l,6,e.fundo,0); arredondado(l,6,e.borda,1);
+                ui_texto_desenhar_centro(efeito_familias[i],l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                if(i==efeito_escolha) contorno_selecao(l,6,e.destaque);
+            }
+        }
+        ui_texto_desenhar_centro("Setas: navegar / ajustar   Enter: confirmar   Esc: cancelar",
+            g.painel.x+g.painel.w/2,g.painel.y+g.painel.h-16,1,e.suave,sem);
     } else if(menu_modal_atual()!=MODAL_NENHUM) {
         const MenuModal modal=menu_modal_atual();
         const int n=menu_modal_quantidade(modal);
@@ -2363,39 +2464,11 @@ void ui_menu_desenhar(void) {
                 break;
             case MODAL_CONFIG:
                 selecionado=opcao_configuracoes==i;
-                if(tela_configuracoes==3) {
-                    selecionado=efeito_dropdown?i==efeito_familia():i==efeito_foco;
-                    if(efeito_dropdown) snprintf(nome,sizeof(nome),"%s",efeito_familias[i]);
-                    else if(i==0) snprintf(nome,sizeof(nome),"Tipo de efeito: %s  v",efeito_familias[efeito_familia()]);
-                    else if(efeito_lcd()) {
-                        int k=efeito_modo-SHADER_DMG_ORIGINAL;
-                        DmgAjustes a=efeito_dmg[k];
-                        switch(i) {
-                        case 1: snprintf(nome,sizeof(nome),"<  DMG %s  >  (%d/3)",efeito_variantes[k],k+1); break;
-                        case 2: snprintf(nome,sizeof(nome),"Ghosting: < %d%% >",a.ghost); break;
-                        case 3: snprintf(nome,sizeof(nome),"Grade LCD: < %d%% >",a.grade); break;
-                        case 4: snprintf(nome,sizeof(nome),"Sombras: < %d%% >",a.sombra); break;
-                        case 5: snprintf(nome,sizeof(nome),"Restaurar variante"); break;
-                        case 6: snprintf(nome,sizeof(nome),"Aplicar"); break;
-                        default: snprintf(nome,sizeof(nome),"Cancelar"); break;
-                        }
-                    } else if(i==1) snprintf(nome,sizeof(nome),"%s",efeito_familia()==2?
-                        (efeito_modo==SHADER_PASSTHROUGH?"Aplicar: Passthrough (< >)":"Aplicar: Slang (< >)"):"Aplicar");
-                    else snprintf(nome,sizeof(nome),"Cancelar");
-                } else if(tela_configuracoes==2) {
-
-                    const char *escalas[]={"Automatico","Inteira (Pixel Perfect)","Ajuste livre"};
+                if(tela_configuracoes==2) {
                     switch(i) {
-                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_CONVENCIONAL ? "Widescreen" : "Original do console"); break;
-                    case 1: snprintf(nome,sizeof(nome),"Balanceamento: %s",escalas[video_escala]); break;
-                    case 2: snprintf(nome,sizeof(nome),"Filtragem: %s",shader_usa_slang(video_shader)?"Controlada pelo shader":video_filtro==VIDEO_FILTRO_SHARP?"Sharp Bilinear":video_filtro==VIDEO_FILTRO_SUAVE?"Suave":"Nitida"); break;
-                    case 3: {
-                        const char *shaders[SHADER_TOTAL]={"Nenhum","Passthrough (teste)","Slang (teste)","DMG Original","DMG Verde classico","DMG Pocket"};
-                        snprintf(nome,sizeof(nome),"Editor de efeitos: %s%s",shaders[video_shader],
-                                 shader_falhou()?" - falhou":"");
-                        break;
-                    }
-                    case 4: snprintf(nome,sizeof(nome),"Restaurar padroes"); break;
+                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_CONVENCIONAL?"Widescreen":"Original do console"); break;
+                    case 1: snprintf(nome,sizeof(nome),"Editor de efeitos: %s%s",shader_temporal(video_shader)?"LCD":"Nenhum",shader_falhou()?" - falhou":""); break;
+                    case 2: snprintf(nome,sizeof(nome),"Restaurar padroes"); break;
                     default: snprintf(nome,sizeof(nome),"Voltar"); break;
                     }
                 } else snprintf(nome,sizeof(nome),"%s",i==0?"Restaurar consoles ocultos":i==1?"Configurações de vídeo":"Voltar");
@@ -2410,15 +2483,6 @@ void ui_menu_desenhar(void) {
             char nome_ajustado[180];
             ui_texto_ajustar(nome,linha.w-22,1,
                              nome_ajustado,sizeof(nome_ajustado));
-            if(modal==MODAL_CONFIG && tela_configuracoes==3 && !efeito_dropdown && efeito_lcd() && i==1) {
-                static const SDL_Color pal[3][4]={
-                    {{213,205,73,255},{162,171,56,255},{88,107,37,255},{38,60,22,255}},
-                    {{196,229,139,255},{140,184,93,255},{72,120,68,255},{24,60,37,255}},
-                    {{220,229,227,255},{163,178,180,255},{99,115,120,255},{32,41,47,255}}
-                };
-                int k=efeito_modo-SHADER_DMG_ORIGINAL;
-                for(int j=0;j<4;++j) preencher((SDL_Rect){linha.x+linha.w-86+j*18,linha.y+linha.h/2-9,16,18},pal[k][j]);
-            }
             ui_texto_desenhar(nome_ajustado,linha.x+11,
                               ui_texto_y_no_meio(linha.y+linha.h/2,1),1,
                               tinta,(SDL_Color){0,0,0,0});
