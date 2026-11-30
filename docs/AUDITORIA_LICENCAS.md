@@ -24,3 +24,6 @@ Código e assets próprios: acesso gratuito, estudo, modificações, forks e red
 
 ## Status
 Planejada, paralela ao motor visual, obrigatória antes da distribuição pública. Inventário preliminar não equivale a auditoria de binários ou parecer jurídico. Nenhuma licença nova, alteração de core, configuração Ko-fi ou autorização de distribuição concedida. Investigação Defender independente e pendente.
+
+## Atualização de procedência FCEUmm
+Fonte oficial fixada em fb919fb6fa881aaa6279b765d480220579e5c606; workflow inclui Copying, arquivo da fonte correspondente, comando de build e hashes. CI e revisão de obrigações completas pendentes. Não resolve compatibilidade da GPL com a licença não comercial pretendida para Fofita; distribuição pública permanece bloqueada. DLL antiga preservada para investigação, mas não copiada no novo pacote.

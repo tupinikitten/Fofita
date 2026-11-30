@@ -411,3 +411,6 @@ Endurecimento do loader libretro (SEG-01), testes negativos e documentação; CI
 
 ### Auditoria: etapa 4
 CI SEG-01 aprovado; implementar SEG-04/05 com teto de ROM e validação de API/estado, testes negativos; CI novo pendente. Ver auditoria.
+
+### Auditoria: etapa 5
+CI etapa 4 aprovado. FCEUmm oficial fixado e compilado no workflow, pacote deixa de copiar cores legados; fonte e licença incluídas. CI pendente. Revisão SEG-08/06/07 ainda pendente.

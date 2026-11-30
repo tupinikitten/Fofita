@@ -114,6 +114,7 @@ jobs:
             mingw-w64-x86_64-SDL2_image
             mingw-w64-x86_64-sdl3
             git
+            make
             zip
 
       - name: Obter avisos de licenca
@@ -143,6 +144,25 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -o Fofita.exe ./*.c \
             $(pkg-config --cflags --libs sdl2 SDL2_image) -lopengl32 -lm
           test -s Fofita.exe
+
+      - name: Compilar FCEUmm de fonte fixada
+        env:
+          FCEUMM_COMMIT: fb919fb6fa881aaa6279b765d480220579e5c606
+        run: |
+          set -euo pipefail
+          src="$(cygpath -u "$RUNNER_TEMP")/fceumm"
+          git init "$src"
+          git -C "$src" fetch --depth 1 https://github.com/libretro/libretro-fceumm.git "$FCEUMM_COMMIT"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$FCEUMM_COMMIT"
+          mkdir -p nes-core
+          git -C "$src" archive --format=zip --prefix=fceumm/ HEAD > nes-core/fceumm-source.zip
+          make -C "$src" -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4
+          test -s "$src/fceumm_libretro.dll"
+          cp "$src/fceumm_libretro.dll" nes-core/
+          cp "$src/Copying" nes-core/COPYING
+          printf 'source=https://github.com/libretro/libretro-fceumm\ncommit=%s\ncommand=make -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4\n' "$FCEUMM_COMMIT" > nes-core/BUILD.txt
+          (cd nes-core && sha256sum fceumm_libretro.dll fceumm-source.zip > SHA256SUMS.txt)
 
       - name: Montar pacote Windows com bibliotecas
         run: |
@@ -175,9 +195,14 @@ jobs:
             test -s "dist/Fofita/$file" || { echo "::error::Ausente no pacote: $file"; exit 1; }
           done
 
-          for folder in ui assets labels templates cores; do
+          for folder in ui assets labels templates; do
             if [ -d "$folder" ]; then cp -a "$folder" dist/Fofita/; fi
           done
+
+          # Apenas o core NES compilado neste workflow; nunca copiar DLLs legadas.
+          mkdir -p dist/Fofita/cores dist/Fofita/licenses/fceumm
+          cp nes-core/fceumm_libretro.dll dist/Fofita/cores/
+          cp nes-core/{COPYING,BUILD.txt,fceumm-source.zip,SHA256SUMS.txt} dist/Fofita/licenses/fceumm/
 
           # Pastas vazias nao sao preservadas pelo Git. Criar pasta de ROMs
           # para testes locais, sem distribuir jogos de terceiros.
