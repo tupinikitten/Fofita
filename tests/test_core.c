@@ -155,6 +155,11 @@ static int divergentes(const unsigned char *px, int w, int h, const unsigned cha
 int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "uso: %s nes|gb|gbc nucleo dir_tmp\n", argv[0]); return 2; }
     const char *console = argv[1], *nucleo = argv[2];
+    VERIFICAR(!init_core(NULL), "core NULL rejeitado");
+    VERIFICAR(!init_core("cores/../fceumm_libretro.dll"), "travessia rejeitada");
+    VERIFICAR(!init_core("fceumm_libretro.dll"), "nome sem pasta rejeitado");
+    VERIFICAR(!init_core("cores/ausente_fofita.dll"), "core ausente rejeitado");
+    VERIFICAR(!init_core("C:/Windows/System32/kernel32.dll"), "caminho externo rejeitado");
     int nes = !strcmp(console, "nes"), gbc = !strcmp(console, "gbc");
     if (!nes && !gbc && strcmp(console, "gb")) return 2;
     SDL_SetMainReady();

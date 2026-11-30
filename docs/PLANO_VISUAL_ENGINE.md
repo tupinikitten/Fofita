@@ -405,3 +405,6 @@ Terceiro alerta Defender: suspender avanço funcional, preservar snapshot 95c39a
 
 ### Auditoria: etapa 2
 Procedência investigada via logs da build 46480656303; primeira correção parcial SEG-03 no workflow (actions fixadas, recompilação de DLLs, inventário pré-Mesa, bloqueio de core de teste no pacote). Revisão e CI pendentes; sem mudanças funcionais no app. Ver docs/AUDITORIA_SEGURANCA.md. Rotina preventiva ampliada.
+
+### Auditoria: etapa 3
+Endurecimento do loader libretro (SEG-01), testes negativos e documentação; CI pendente. Fonte do FCEUmm ainda não confirmada, sem substituição.

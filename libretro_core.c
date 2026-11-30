@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
+#include <string.h>
+#include <wchar.h>
 
 void (*core_set_environment)(retro_environment_t);
 void (*core_set_video)(retro_video_refresh_t);
@@ -58,8 +60,39 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     return false; 
 }
 
+/* Somente nomes de core na pasta cores ao lado do executavel.
+   Nao usar CWD/PATH como fallback. Caminho Unicode para perfis do Windows. */
+static HMODULE carregar_core(const char *path) {
+    if (!path || strncmp(path,"cores/",6)!=0) return NULL;
+    const char *nome=path+6;
+    size_t n=strlen(nome);
+    if(n<5 || n>128 || strcmp(nome+n-4,".dll")!=0) return NULL;
+    for(size_t i=0;i<n-4;++i) {
+        unsigned char c=(unsigned char)nome[i];
+        if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
+             (c>='0'&&c<='9')||c=='_'||c=='-')) return NULL;
+    }
+    wchar_t *full=calloc(32768,sizeof(*full));
+    if(!full) return NULL;
+    DWORD len=GetModuleFileNameW(NULL,full,32768);
+    HMODULE dll=NULL;
+    if(len && len<32768) {
+        wchar_t *sep=wcsrchr(full,L'\\');
+        if(sep && (size_t)(sep-full)+7+n<32768) {
+            wchar_t *dst=sep+1;
+            const wchar_t prefix[]=L"cores\\";
+            for(size_t i=0;i<6;++i) *dst++=prefix[i];
+            for(size_t i=0;i<=n;++i) *dst++=(wchar_t)(unsigned char)nome[i];
+            dll=LoadLibraryExW(full,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+    }
+    free(full);
+    return dll;
+}
 bool init_core(const char* core_path) {
-    core_dll = LoadLibraryA(core_path);
+    if(core_dll) return false;
+    core_dll = carregar_core(core_path);
     if (!core_dll) {
         printf("Erro ao carregar a DLL do nucleo.\n");
         return false;
