@@ -399,3 +399,6 @@ Base 3348ee8, CI 46455781069 aprovado; usuária validou ajustes DMG e relatou na
 ## V2.5c.2a — acabamento visual do editor
 
 Base 376c662, CI 46475134491 aprovado. Feedback manual: barra fina e rodapé ultrapassando painel. Aumentada altura da variante e paleta até 24 px lógicos, extremos arredondados, título da variante separado, setas centralizadas, coluna de porcentagens com folga, área de rodapé reservada e texto ajustado/centralizado pela métrica do atlas. Hit-test dos sliders inclui extremos 0/100 e limita coordenada. Navegação, presets, persistência e motor preservados. Teste de menu passa pelas três variantes; CI novo e inspeção visual Light/Dark/Colorful e tamanhos físicos pendentes. Sem prévia animada ainda. Revisão incremental: geometria compartilhada, índices limitados, nenhum novo recurso externo ou permissão; main intacta. Auditorias pendentes.
+
+## Auditoria de segurança — 30/11/2026
+Terceiro alerta Defender: suspender avanço funcional, preservar snapshot 95c39a5 e artefato original. Revisão estática inicial e pendências em docs/AUDITORIA_SEGURANCA.md. Sem correções funcionais nesta etapa; sem conclusão sobre malware/falso positivo.
