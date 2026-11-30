@@ -417,3 +417,6 @@ CI etapa 4 aprovado. FCEUmm oficial fixado e compilado no workflow, pacote deixa
 
 ### Auditoria: etapa 6
 CI FCEUmm aprovado. SEG-08 loader Windows restrito, teste negativo e documentação; CI pendente. SEG-06/07 seguem abertos.
+
+### Auditoria: etapa 7
+SEG-07 escrita temporária exclusiva e substituição de preferências, teste de falha e sucesso; CI pendente.

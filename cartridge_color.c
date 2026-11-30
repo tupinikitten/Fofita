@@ -1,4 +1,5 @@
 #include "cartridge_color.h"
+#include "config_atomica.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -228,7 +229,8 @@ void cores_carregar(const char *caminho) {
 }
 
 int cores_salvar(const char *caminho) {
-    FILE *f = fopen(caminho, "w");
+    char *temp=NULL;
+    FILE *f=config_abrir(caminho,&temp);
     if (!f) return 0;
     /* Cores primeiro: as escolhas dos jogos dependem delas na leitura. */
     for (int i = 0; i < total_personalizadas; ++i) {
@@ -241,9 +243,7 @@ int cores_salvar(const char *caminho) {
     for (int i = 0; i < total_escolhas; ++i)
         fprintf(f, "jogo=%016llx|%s\n",
                 (unsigned long long)escolhas[i].chave, escolhas[i].cor);
-    int ok = !ferror(f);
-    if (fclose(f) != 0) ok = 0;
-    return ok;
+    return config_finalizar(f,temp,caminho,1);
 }
 
 /* ---------- utilitarios de pixel ---------- */

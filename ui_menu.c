@@ -1,4 +1,5 @@
 #include "ui_menu.h"
+#include "config_atomica.h"
 #include "ui_text.h"
 #include "ui_theme.h"
 #include "ui_carousel.h"
@@ -337,8 +338,9 @@ static void carregar_config(void) {
 }
 
 static void salvar_config(void) {
-    FILE *f = fopen(ARQUIVO_CONFIG, "w");
-    if (!f) return;
+    char *temp=NULL;
+    FILE *f=config_abrir(ARQUIVO_CONFIG,&temp);
+    if (!f) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Falha ao abrir configuracao temporaria"); return; }
 
     for (int i = 0; i < total_ocultos; ++i)
         fprintf(f, "oculto=%s\n", ocultos[i]);
@@ -364,7 +366,8 @@ static void salvar_config(void) {
             consoles_cabecalho_visivel);
     fprintf(f,"console_icon_pack=%s\n",pacote_consoles);
 
-    fclose(f);
+    if(!config_finalizar(f,temp,ARQUIVO_CONFIG,1))
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Falha ao salvar configuracao; arquivo anterior preservado");
 }
 
 /* ---------- selecao de console ---------- */

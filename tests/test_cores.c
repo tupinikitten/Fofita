@@ -33,6 +33,30 @@ static void escrever(const char *caminho, const char *texto) {
     if (f) { fputs(texto, f); fclose(f); }
 }
 
+#include "../config_atomica.h"
+static void testar_gravacao_atomica(void) {
+    const char *path="teste_atomico.cfg";
+    FILE *f=fopen(path,"wb");
+    if(!f) { VERIFICAR(0,"criar arquivo"); return; }
+    fputs("original",f); fclose(f);
+    char *temp=NULL;
+    f=config_abrir(path,&temp);
+    if(!f) { VERIFICAR(0,"abrir temporario"); remove(path); return; }
+    fputs("novo",f);
+    VERIFICAR(!config_finalizar(f,temp,path,0),"abortar gravacao");
+    char buf[32]={0};
+    f=fopen(path,"rb");
+    if(f) { fread(buf,1,sizeof(buf)-1,f); fclose(f); }
+    VERIFICAR(!strcmp(buf,"original"),"preservar anterior ao falhar");
+    f=config_abrir(path,&temp);
+    if(f) { fputs("novo",f); VERIFICAR(config_finalizar(f,temp,path,1),"substituir"); }
+    else VERIFICAR(0,"abrir temporario novamente");
+    memset(buf,0,sizeof(buf));
+    f=fopen(path,"rb");
+    if(f) { fread(buf,1,sizeof(buf)-1,f); fclose(f); }
+    VERIFICAR(!strcmp(buf,"novo"),"novo conteudo");
+    remove(path);
+}
 static void testar_paleta_e_arquivo(void) {
     const char *arq = "teste_cores.cfg";
     cores_reiniciar();
@@ -228,6 +252,7 @@ static void testar_brilho_e_hsv(void) {
 
 int main(void) {
     SDL_SetMainReady();
+    testar_gravacao_atomica();
     testar_paleta_e_arquivo();
     testar_camadas();
     testar_brilho_e_hsv();
