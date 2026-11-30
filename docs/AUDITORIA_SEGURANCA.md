@@ -53,3 +53,6 @@ SBOM CycloneDX 1.6 inicial, marcado incompleto: identifica EXE/DLLs efetivamente
 
 ## Etapa 9a — estabilização do CI
 As builds 46527963979, 46528097757 e 46528425261 falharam no mesmo teste Windows: inclusão de windows.h pelo helper de gravação trouxe colisões com macros W/H de test_cores.c e typedef byte com função estática de cartridge_color.c. Renomeados identificadores locais para TEST_LARGURA/TEST_ALTURA e cor_byte, sem alterar lógica ou remover testes. CI da etapa 6 46527821472 aprovado. Novo CI pendente; imagens e SBOM ainda não alcançados nos jobs Windows anteriores. Sem alterações para contornar detecção antimalware.
+
+## Etapa 10a — pré-validação de imagens
+CI 46535446195 aprovado. Inspeção estrutural PNG IHDR, JPEG SOF e GIF antes de decodificar; formatos não reconhecidos recusados (assets versionados PNG/JPG, wallpaper PNG/JPG/GIF). GIF conta quadros e verifica dimensões, retângulos, blocos e orçamento antes da decodificação, inclusive fallback estático; animação usa mesmo RWops. Limites conservadores podem recusar GIFs grandes antes aceitos como estáticos. Testes sintéticos de cabeçalhos e truncamento em Linux/Windows adicionados, não são validação integral de codecs. CI pendente. CVE ainda pendente.

@@ -22,3 +22,6 @@ cd "$OUT"
 (cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_cores.c cartridge_color.c \
     console_registry.c -o "$OUT/test_cores" $SDL_LIBS -lm)
 ./test_cores
+
+(cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_imagens.c -o "$OUT/test_imagens" $SDL_LIBS)
+./test_imagens

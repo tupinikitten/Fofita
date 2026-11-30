@@ -50,11 +50,8 @@ static int tentar_animacao(SDL_Renderer *renderer,const char *caminho,
                           WallpaperAtivo *novo) {
     SDL_RWops *arq=SDL_RWFromFile(caminho,"rb");
     if(!arq) return 0;
-    Sint64 tamanho=SDL_RWsize(arq);
-    SDL_RWclose(arq);
-    if(tamanho<0 || tamanho>GIF_LIMITE_ARQUIVO) return 0;
-
-    IMG_Animation *gif=IMG_LoadAnimation(caminho);
+    if(!imagem_prevalidar(arq,1)) { SDL_RWclose(arq); return 0; }
+    IMG_Animation *gif=IMG_LoadAnimation_RW(arq,1);
     if(!gif) return 0;
     int valido=gif->count>1 && gif->count<=GIF_LIMITE_QUADROS &&
                gif->w>0 && gif->w<=GIF_LIMITE_LARGURA &&

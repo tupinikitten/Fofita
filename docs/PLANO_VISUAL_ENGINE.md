@@ -429,3 +429,6 @@ Inventário CycloneDX inicial de binários e origem MSYS2, com bloqueio de biná
 
 ### Auditoria: estabilização 9a
 Três falhas de CI Windows com mesma causa: colisão de identificadores após inclusão de windows.h. Renomear símbolos locais, preservar testes e aguardar validação do CI. Etapa 6 aprovada.
+
+### Auditoria: etapa 10a
+CI estabilização aprovado; pré-validação de PNG/JPEG/GIF e testes negativos, CI pendente. Consulta CVE ainda aberta.
