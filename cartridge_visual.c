@@ -12,7 +12,7 @@ static SDL_Surface *carregar_rgba(const char *caminho) {
     return c;
 }
 
-static void liberar_texturas(CartuchoVisual *v) {
+void cartucho_visual_liberar(CartuchoVisual *v) {
     SDL_Texture **t[] = {&v->base, &v->aceso, &v->halo,
                          &v->cintilacao[0], &v->cintilacao[1]};
     for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); ++i) {
@@ -20,6 +20,7 @@ static void liberar_texturas(CartuchoVisual *v) {
         *t[i] = NULL;
     }
     v->pronto = 0;
+    v->camadas = NULL;
 }
 
 /* Camada opcional na mesma pasta do molde, obrigatoriamente do mesmo tamanho. */
@@ -40,23 +41,22 @@ static SDL_Surface *carregar_camada(const ConsoleConfig *c, const char *nome,
     return s;
 }
 
-int cartucho_visual_abrir(CartuchoVisual *v, const ConsoleConfig *console) {
-    memset(v, 0, sizeof(*v));
+int cartucho_camadas_abrir(CartuchoCamadas *c, const ConsoleConfig *console) {
+    memset(c, 0, sizeof(*c));
     if (!console || !console->caminho_molde) return 0;
-    v->console = console;
-    v->molde = carregar_rgba(console->caminho_molde);
-    if (!v->molde) return 0;
-    v->verso = carregar_camada(console, "cartridge_back.png", v->molde);
-    v->placa = carregar_camada(console, "cartridge_chipset.png", v->molde);
+    c->console = console;
+    c->molde = carregar_rgba(console->caminho_molde);
+    if (!c->molde) return 0;
+    c->verso = carregar_camada(console, "cartridge_back.png", c->molde);
+    c->placa = carregar_camada(console, "cartridge_chipset.png", c->molde);
     return 1;
 }
 
-void cartucho_visual_fechar(CartuchoVisual *v) {
-    liberar_texturas(v);
-    if (v->molde) SDL_FreeSurface(v->molde);
-    if (v->verso) SDL_FreeSurface(v->verso);
-    if (v->placa) SDL_FreeSurface(v->placa);
-    memset(v, 0, sizeof(*v));
+void cartucho_camadas_fechar(CartuchoCamadas *c) {
+    if (c->molde) SDL_FreeSurface(c->molde);
+    if (c->verso) SDL_FreeSurface(c->verso);
+    if (c->placa) SDL_FreeSurface(c->placa);
+    memset(c, 0, sizeof(*c));
 }
 
 /* Consome a superficie. */
@@ -79,22 +79,28 @@ static int mesma_cor(const CorCartucho *a, const CorCartucho *b) {
            a->b == b->b && a->material == b->material;
 }
 
-void cartucho_visual_aplicar(CartuchoVisual *v, SDL_Renderer *r,
-                             const CorCartucho *cor) {
-    if (!v->molde || !r || !cor || (v->pronto && mesma_cor(&v->cor, cor))) return;
-    liberar_texturas(v);
+int cartucho_visual_serve(const CartuchoVisual *v, const CartuchoCamadas *c,
+                          const CorCartucho *cor) {
+    return v->pronto && v->camadas == c && mesma_cor(&v->cor, cor);
+}
+
+void cartucho_visual_aplicar(CartuchoVisual *v, const CartuchoCamadas *c,
+                             SDL_Renderer *r, const CorCartucho *cor) {
+    if (!c || !c->molde || !r || !cor || cartucho_visual_serve(v, c, cor)) return;
+    cartucho_visual_liberar(v);
+    v->camadas = c;
     v->cor = *cor;
     v->pronto = 1; /* mesmo com falha: nao repetir a cada quadro */
-    v->base = para_textura(r, cores_compor(v->molde, v->verso, v->placa,
-                                           v->console, cor, 0), SDL_BLENDMODE_BLEND);
+    v->base = para_textura(r, cores_compor(c->molde, c->verso, c->placa,
+                                           c->console, cor, 0), SDL_BLENDMODE_BLEND);
     if (cor->material == MAT_BRILHO_ESCURO) {
-        v->aceso = para_textura(r, cores_compor(v->molde, v->verso,
-                                v->placa, v->console, cor, 1), SDL_BLENDMODE_BLEND);
-        v->halo = para_textura(r, cores_compor_halo(v->molde), SDL_BLENDMODE_ADD);
+        v->aceso = para_textura(r, cores_compor(c->molde, c->verso, c->placa,
+                                c->console, cor, 1), SDL_BLENDMODE_BLEND);
+        v->halo = para_textura(r, cores_compor_halo(c->molde), SDL_BLENDMODE_ADD);
     } else if (cor->material == MAT_GLITTER) {
         for (int i = 0; i < 2; ++i)
             v->cintilacao[i] = para_textura(r,
-                cores_compor_cintilacao(v->molde, cor, i), SDL_BLENDMODE_ADD);
+                cores_compor_cintilacao(c->molde, cor, i), SDL_BLENDMODE_ADD);
     }
 }
 
@@ -109,14 +115,14 @@ static void copiar(SDL_Renderer *r, SDL_Texture *t, const SDL_Rect *rect,
 
 void cartucho_visual_desenhar(CartuchoVisual *v, SDL_Renderer *r,
                               const SDL_Rect *rect, int intensidade, float luz) {
-    if (!v->base || !v->molde) return;
+    if (!v->base || !v->camadas || !v->camadas->molde) return;
     if (luz < 0) luz = 0;
     if (luz > 1) luz = 1;
     if (v->cor.material == MAT_BRILHO_ESCURO && luz > 0) {
         /* Laterais brilham menos que o cartucho em foco, mas continuam acesos. */
         float forca = 0.35f + 0.65f * (intensidade / 255.0f);
-        float ex = (float)rect->w / v->molde->w;
-        float ey = (float)rect->h / v->molde->h;
+        float ex = (float)rect->w / v->camadas->molde->w;
+        float ey = (float)rect->h / v->camadas->molde->h;
         int mx = (int)lroundf(HALO_MARGEM * ex);
         int my = (int)lroundf(HALO_MARGEM * ey);
         SDL_Rect fora = {rect->x - mx, rect->y - my,

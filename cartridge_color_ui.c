@@ -1,5 +1,6 @@
 #include "cartridge_color_ui.h"
 #include "cartridge_visual.h"
+#include "ui_carousel.h"
 #include "ui_menu.h"
 #include "ui_text.h"
 #include "video_audio.h"
@@ -23,23 +24,25 @@
 #define GRADE_Y (PAINEL_Y + 78)
 #define BOTOES_Y (PAINEL_Y + PAINEL_H - 66)
 
-#define RODA_CX (CONTEUDO_X + 118)
-#define RODA_CY (PAINEL_Y + 208)
-#define RODA_RAIO 112
-#define VALOR_X (CONTEUDO_X + 256)
-#define VALOR_W 24
-#define LINHAS_X (CONTEUDO_X + 306)
-#define LINHAS_W 338
-#define LINHA_Y (PAINEL_Y + 86)
-#define LINHA_H 48
-#define TRILHO_X (LINHAS_X + 104)
-#define TRILHO_W 170
+#define RODA_CX (CONTEUDO_X + 160)
+#define RODA_CY (PAINEL_Y + 270)
+#define RODA_RAIO 128
+#define VALOR_X (CONTEUDO_X + 320)
+#define VALOR_W 26
+#define SELETOR_X (CONTEUDO_X + 122)
+#define SELETOR_W 400
+#define LINHA_BARRA_Y (PAINEL_Y + 170)
+#define LINHA_BARRA_H 42
+#define TRILHO_X (CONTEUDO_X + 160)
+#define TRILHO_W 380
 
-enum { L_MATIZ, L_SATURACAO, L_BRILHO, L_VERMELHO, L_VERDE, L_AZUL,
-       L_MATERIAL, L_SALVAR, L_CANCELAR, L_TOTAL };
+/* Itens do editor. Cada modo usa somente parte deles. */
+enum { L_EDITOR, L_RODA, L_MATIZ, L_SATURACAO, L_BRILHO, L_VERMELHO, L_VERDE,
+       L_AZUL, L_MATERIAL, L_SALVAR, L_CANCELAR, L_TOTAL };
 enum { ARRASTE_NADA, ARRASTE_RODA, ARRASTE_VALOR, ARRASTE_LINHA };
 
 static int ativa = 0, editando = 0;
+static int movendo_roda = 0;     /* setas movem o ponto dentro da roda */
 static const ConsoleConfig *console = NULL;
 static int cursor = 0;
 static int confirmar_apagar = -1;
@@ -49,27 +52,39 @@ static float ed_h, ed_s, ed_v;
 static Uint8 ed_r, ed_g, ed_b;
 static MaterialCartucho ed_material = MAT_PLASTICO;
 static int ed_indice = -1;       /* -1: cor nova */
-static int ed_linha = L_MATIZ;
+static int ed_linha = L_RODA;
 static int arraste = ARRASTE_NADA, arraste_linha = 0;
 
+static CartuchoCamadas camadas;
 static CartuchoVisual previa;
 static int previa_aberta = 0;
 static Uint32 previa_atualizada = 0;
 static SDL_Texture *roda = NULL;
 static int roda_lado = 0;
 
-static const SDL_Color TINTA = {242, 245, 255, 255};
-static const SDL_Color SUAVE = {174, 186, 220, 255};
+static UiEstiloJanela estilo;    /* atualizado a cada quadro */
 static const SDL_Color SEM_SOMBRA = {0, 0, 0, 0};
 
-static void trocar_previa(void) {
-    if (previa_aberta) cartucho_visual_fechar(&previa);
-    previa_aberta = console && cartucho_visual_abrir(&previa, console);
+static const char *rom_atual(void) { return obter_caminho_jogo_atual(); }
+
+static void fechar_previa(void) {
+    cartucho_visual_liberar(&previa);
+    if (previa_aberta) cartucho_camadas_fechar(&camadas);
+    previa_aberta = 0;
+}
+
+/* Recarrega as camadas somente quando o console muda. */
+static void atualizar_console(void) {
+    const ConsoleConfig *novo = carousel_console_atual();
+    if (novo == console) return;
+    fechar_previa();
+    console = novo;
+    previa_aberta = console && cartucho_camadas_abrir(&camadas, console);
     previa_atualizada = 0;
 }
 
 static int indice_aplicado(void) {
-    int i = cores_indice(cores_do_console(console ? console->id : NULL)->id);
+    int i = cores_indice(cores_do_jogo(rom_atual())->id);
     return i < 0 ? 0 : i;
 }
 
@@ -78,30 +93,32 @@ static int tem_mais(void) {
 }
 static int total_celulas(void) { return cores_total() + tem_mais(); }
 static int cursor_no_mais(void) { return tem_mais() && cursor == cores_total(); }
+static int cursor_do_usuario(void) {
+    return cursor >= cores_total_fixas() && cursor < cores_total();
+}
 
-void cores_ui_abrir(const ConsoleConfig *c) {
-    size_t n = 0;
-    const ConsoleConfig *todos = console_registry_get_all(&n);
-    console = c ? c : (n ? &todos[0] : NULL);
-    if (!console) return;
+int cores_ui_abrir(void) {
+    if (!rom_atual()) return 0;
     ativa = 1;
-    editando = 0;
+    editando = movendo_roda = 0;
     arraste = ARRASTE_NADA;
     confirmar_apagar = -1;
     mensagem[0] = '\0';
     cursor = indice_aplicado();
-    trocar_previa();
+    console = NULL;
+    atualizar_console();
+    return 1;
 }
 
 int cores_ui_ativa(void) { return ativa; }
 
 void cores_ui_liberar(void) {
-    if (previa_aberta) cartucho_visual_fechar(&previa);
-    previa_aberta = 0;
+    fechar_previa();
+    console = NULL;
     if (roda) SDL_DestroyTexture(roda);
     roda = NULL;
     roda_lado = 0;
-    ativa = editando = 0;
+    ativa = editando = movendo_roda = 0;
     arraste = ARRASTE_NADA;
 }
 
@@ -113,28 +130,16 @@ static void gravar(const char *sucesso) {
                  CORES_ARQUIVO);
 }
 
-/* Passa para o proximo console com molde disponivel. */
-static void mudar_console(int direcao) {
-    size_t n = 0;
-    const ConsoleConfig *todos = console_registry_get_all(&n);
-    if (!n) return;
-    size_t atual = 0;
-    for (size_t i = 0; i < n; ++i)
-        if (&todos[i] == console) atual = i;
-    for (size_t p = 1; p < n; ++p) {
-        size_t i = (atual + n + (size_t)(direcao > 0 ? (long)p : -(long)p)) % n;
-        if (!todos[i].caminho_molde) continue;
-        SDL_RWops *f = SDL_RWFromFile(todos[i].caminho_molde, "rb");
-        if (!f) continue;
-        SDL_RWclose(f);
-        console = &todos[i];
-        cursor = indice_aplicado();
-        confirmar_apagar = -1;
-        mensagem[0] = '\0';
-        trocar_previa();
-        ui_som_tocar(UI_SOM_NAVEGACAO);
-        return;
-    }
+/* Anda no mesmo carrossel que esta atras da janela. */
+static void mudar_cartucho(int direcao) {
+    if (carousel_total_visiveis() < 2) return;
+    if (direcao < 0) mover_carousel_esquerda();
+    else mover_carousel_direita();
+    atualizar_console();
+    cursor = indice_aplicado();
+    confirmar_apagar = -1;
+    mensagem[0] = '\0';
+    ui_som_tocar(UI_SOM_NAVEGACAO);
 }
 
 /* ---------- editor ---------- */
@@ -161,7 +166,8 @@ static void abrir_editor(int indice) {
                   ? MAT_TRANSLUCIDO : MAT_PLASTICO;
     ed_h = 0; ed_s = 0; ed_v = 0;
     de_rgb();
-    ed_linha = L_MATIZ;
+    ed_linha = cores_editor() == EDITOR_BARRAS ? L_MATIZ : L_RODA;
+    movendo_roda = 0;
     editando = 1;
     confirmar_apagar = -1;
     mensagem[0] = '\0';
@@ -171,25 +177,76 @@ static void salvar_edicao(void) {
     int i = ed_indice >= 0
             ? cores_atualizar(ed_indice, ed_r, ed_g, ed_b, ed_material)
             : cores_adicionar(ed_r, ed_g, ed_b, ed_material);
-    editando = 0;
+    editando = movendo_roda = 0;
     arraste = ARRASTE_NADA;
     if (i < 0) {
         snprintf(mensagem, sizeof(mensagem), "Não foi possível guardar a cor");
         return;
     }
     cursor = i;
-    cores_definir_console(console->id, cores_obter(i)->id);
-    gravar("Cor salva e aplicada");
+    cores_definir_jogo(rom_atual(), cores_obter(i)->id);
+    gravar("Cor salva e aplicada neste cartucho");
     ui_som_tocar(UI_SOM_TROCA);
 }
 
 static void cancelar_edicao(void) {
-    editando = 0;
+    editando = movendo_roda = 0;
     arraste = ARRASTE_NADA;
+}
+
+/* Itens do editor atual, na ordem de navegacao. */
+static int itens_editor(int *saida) {
+    static const int roda_[] = {L_EDITOR, L_RODA, L_BRILHO, L_MATERIAL,
+                                L_SALVAR, L_CANCELAR};
+    static const int barras[] = {L_EDITOR, L_MATIZ, L_SATURACAO, L_BRILHO,
+        L_VERMELHO, L_VERDE, L_AZUL, L_MATERIAL, L_SALVAR, L_CANCELAR};
+    const int usa_barras = cores_editor() == EDITOR_BARRAS;
+    const int n = usa_barras ? 10 : 6;
+    for (int i = 0; i < n; ++i) saida[i] = usa_barras ? barras[i] : roda_[i];
+    return n;
+}
+
+static void navegar_editor(int direcao) {
+    int itens[L_TOTAL];
+    const int n = itens_editor(itens);
+    int atual = 0;
+    for (int i = 0; i < n; ++i)
+        if (itens[i] == ed_linha) atual = i;
+    ed_linha = itens[(atual + n + direcao) % n];
+    ui_som_tocar(UI_SOM_NAVEGACAO);
+}
+
+static void alternar_editor(void) {
+    cores_definir_editor(cores_editor() == EDITOR_RODA ? EDITOR_BARRAS
+                                                       : EDITOR_RODA);
+    arraste = ARRASTE_NADA;
+    movendo_roda = 0;
+    ed_linha = L_EDITOR;
+    mensagem[0] = '\0';
+    if (!cores_salvar(CORES_ARQUIVO))
+        snprintf(mensagem, sizeof(mensagem), "Não foi possível salvar %s",
+                 CORES_ARQUIVO);
+    ui_som_tocar(UI_SOM_TROCA);
+}
+
+/* Move o ponto da roda com teclado ou controle. */
+static void mover_na_roda(float dx, float dy) {
+    float ang = ed_h * 3.14159265f / 180.0f;
+    float x = cosf(ang) * ed_s + dx, y = sinf(ang) * ed_s + dy;
+    float d = sqrtf(x * x + y * y);
+    if (d > 0.005f) {
+        float h = atan2f(y, x) * 180.0f / 3.14159265f;
+        ed_h = h < 0 ? h + 360 : h;
+    }
+    ed_s = fminf(1, d);
+    if (ed_v < 0.08f) ed_v = 1.0f;
+    de_hsv();
 }
 
 static void ajustar(int linha, int passo) {
     switch (linha) {
+    case L_EDITOR: alternar_editor(); break;
+    case L_RODA: /* gira o matiz sem entrar no modo livre */
     case L_MATIZ:
         ed_h = fmodf(ed_h + passo * 4.0f + 360.0f, 360.0f); de_hsv(); break;
     case L_SATURACAO:
@@ -242,24 +299,18 @@ static void definir_roda(int x, int y) {
 
 static void usar_cursor(void) {
     if (cursor_no_mais()) { abrir_editor(-1); return; }
-    cores_definir_console(console->id, cores_obter(cursor)->id);
-    gravar("Cor aplicada neste console");
+    cores_definir_jogo(rom_atual(), cores_obter(cursor)->id);
+    gravar("Cor aplicada neste cartucho");
     ui_som_tocar(UI_SOM_TROCA);
 }
 
+/* Editar e apagar existem somente para cores criadas pelo usuario. */
 static void editar_cursor(void) {
-    if (cursor_no_mais()) abrir_editor(-1);
-    else if (cursor >= cores_total_fixas()) abrir_editor(cursor);
-    else snprintf(mensagem, sizeof(mensagem),
-                  "As cores prontas não mudam. Use + para criar a sua.");
+    if (cursor_do_usuario()) abrir_editor(cursor);
 }
 
 static void apagar_cursor(void) {
-    if (cursor < cores_total_fixas() || cursor >= cores_total()) {
-        snprintf(mensagem, sizeof(mensagem),
-                 "Só as cores criadas por você podem ser apagadas");
-        return;
-    }
+    if (!cursor_do_usuario()) return;
     if (confirmar_apagar != cursor) {
         confirmar_apagar = cursor;
         snprintf(mensagem, sizeof(mensagem), "Repita Apagar para confirmar");
@@ -271,28 +322,41 @@ static void apagar_cursor(void) {
     if (cursor >= total_celulas()) cursor = total_celulas() - 1;
 }
 
+static void tecla_editor(SDL_Keycode t, int confirma) {
+    if (movendo_roda) {
+        if (t == SDLK_ESCAPE || confirma) {
+            movendo_roda = 0;
+            ui_som_tocar(UI_SOM_TROCA);
+        } else if (t == SDLK_LEFT) mover_na_roda(-0.05f, 0);
+        else if (t == SDLK_RIGHT) mover_na_roda(0.05f, 0);
+        else if (t == SDLK_UP) mover_na_roda(0, -0.05f);
+        else if (t == SDLK_DOWN) mover_na_roda(0, 0.05f);
+        return;
+    }
+    if (t == SDLK_ESCAPE) cancelar_edicao();
+    else if (t == SDLK_UP) navegar_editor(-1);
+    else if (t == SDLK_DOWN) navegar_editor(1);
+    else if (t == SDLK_LEFT || t == SDLK_RIGHT) {
+        if (ed_linha == L_SALVAR || ed_linha == L_CANCELAR) {
+            ed_linha = ed_linha == L_SALVAR ? L_CANCELAR : L_SALVAR;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else ajustar(ed_linha, t == SDLK_RIGHT ? 1 : -1);
+    } else if (confirma) {
+        if (ed_linha == L_CANCELAR) cancelar_edicao();
+        else if (ed_linha == L_SALVAR) salvar_edicao();
+        else if (ed_linha == L_EDITOR || ed_linha == L_MATERIAL)
+            ajustar(ed_linha, 1);
+        else if (ed_linha == L_RODA) {
+            movendo_roda = 1;
+            ui_som_tocar(UI_SOM_TROCA);
+        } else ed_linha = L_SALVAR;
+    }
+}
+
 void cores_ui_tecla(SDL_Keycode t) {
     if (!ativa) return;
     const int confirma = t == SDLK_RETURN || t == SDLK_KP_ENTER || t == SDLK_x;
-    if (editando) {
-        if (t == SDLK_ESCAPE) cancelar_edicao();
-        else if (t == SDLK_UP || t == SDLK_DOWN) {
-            ed_linha = (ed_linha + (t == SDLK_UP ? L_TOTAL - 1 : 1)) % L_TOTAL;
-            ui_som_tocar(UI_SOM_NAVEGACAO);
-        } else if (t == SDLK_LEFT || t == SDLK_RIGHT) {
-            int passo = t == SDLK_RIGHT ? 1 : -1;
-            if (ed_linha >= L_SALVAR) {
-                ed_linha = ed_linha == L_SALVAR ? L_CANCELAR : L_SALVAR;
-                ui_som_tocar(UI_SOM_NAVEGACAO);
-            } else ajustar(ed_linha, passo);
-        } else if (confirma) {
-            if (ed_linha == L_CANCELAR) cancelar_edicao();
-            else if (ed_linha == L_MATERIAL) ajustar(L_MATERIAL, 1);
-            else if (ed_linha == L_SALVAR) salvar_edicao();
-            else ed_linha = L_SALVAR;
-        }
-        return;
-    }
+    if (editando) { tecla_editor(t, confirma); return; }
     const int n = total_celulas();
     int novo = cursor;
     if (t == SDLK_ESCAPE) { cores_ui_liberar(); return; }
@@ -301,11 +365,12 @@ void cores_ui_tecla(SDL_Keycode t) {
     else if (t == SDLK_UP && cursor >= GRADE_COLUNAS) novo = cursor - GRADE_COLUNAS;
     else if (t == SDLK_DOWN && cursor / GRADE_COLUNAS < (n - 1) / GRADE_COLUNAS)
         novo = cursor + GRADE_COLUNAS < n ? cursor + GRADE_COLUNAS : n - 1;
-    else if (t == SDLK_MINUS || t == SDLK_KP_MINUS) mudar_console(-1);
+    else if (t == SDLK_MINUS || t == SDLK_KP_MINUS) mudar_cartucho(-1);
     else if (t == SDLK_EQUALS || t == SDLK_PLUS || t == SDLK_KP_PLUS)
-        mudar_console(1);
+        mudar_cartucho(1);
     else if (confirma) usar_cursor();
     else if (t == SDLK_e) editar_cursor();
+    /* no controle, o botao X envia 'f' */
     else if (t == SDLK_f || t == SDLK_DELETE) apagar_cursor();
     if (novo != cursor) {
         cursor = novo;
@@ -324,64 +389,84 @@ static SDL_Rect celula(int i) {
                       GRADE_Y + (i / GRADE_COLUNAS) * CELULA_H,
                       CELULA_W - 14, CELULA_H - 14};
 }
-static SDL_Rect botao_grade(int i) { /* Usar, Editar, Apagar, Voltar */
-    return (SDL_Rect){CONTEUDO_X + i * 162, BOTOES_Y, 148, 40};
+static SDL_Rect botao_grade(int i) { /* 0 Editar, 1 Apagar, 2 Voltar */
+    return (SDL_Rect){CONTEUDO_X + (i == 2 ? 486 : i * 162), BOTOES_Y, 148, 40};
 }
-static SDL_Rect seta_console(int direita) {
+static SDL_Rect seta_cartucho(int direita) {
     return (SDL_Rect){PREVIA_X + (direita ? PREVIA_W - 44 : 0),
-                      PREVIA_Y + PREVIA_H + 14, 44, 40};
+                      PREVIA_Y + PREVIA_H + 16, 44, 44};
 }
-static SDL_Rect linha_editor(int i) {
-    if (i >= L_SALVAR)
-        return (SDL_Rect){LINHAS_X + (i - L_SALVAR) * 174,
-                          LINHA_Y + L_SALVAR * LINHA_H + 14, 164, 42};
-    return (SDL_Rect){LINHAS_X, LINHA_Y + i * LINHA_H, LINHAS_W, LINHA_H - 8};
+static SDL_Rect area_item(int item) {
+    switch (item) {
+    case L_EDITOR:
+        return (SDL_Rect){SELETOR_X, PAINEL_Y + 68, SELETOR_W, 40};
+    case L_RODA:
+        return (SDL_Rect){RODA_CX - RODA_RAIO - 10, RODA_CY - RODA_RAIO - 10,
+                          2 * RODA_RAIO + 20, 2 * RODA_RAIO + 20};
+    case L_MATERIAL:
+        return (SDL_Rect){SELETOR_X, PAINEL_Y + 450, SELETOR_W, 40};
+    case L_SALVAR:
+        return (SDL_Rect){SELETOR_X, PAINEL_Y + 512, 190, 42};
+    case L_CANCELAR:
+        return (SDL_Rect){SELETOR_X + 210, PAINEL_Y + 512, 190, 42};
+    default: break;
+    }
+    if (cores_editor() == EDITOR_RODA) /* barra vertical de brilho */
+        return (SDL_Rect){VALOR_X - 10, RODA_CY - RODA_RAIO - 10,
+                          VALOR_W + 20, 2 * RODA_RAIO + 20};
+    return (SDL_Rect){CONTEUDO_X + 22,
+                      LINHA_BARRA_Y + (item - L_MATIZ) * LINHA_BARRA_H,
+                      600, LINHA_BARRA_H - 6};
 }
 
-void cores_ui_clique(int x, int y) {
-    if (!ativa) return;
-    if (editando) {
-        float dx = (float)(x - RODA_CX), dy = (float)(y - RODA_CY);
-        if (dx * dx + dy * dy <= (RODA_RAIO + 8) * (RODA_RAIO + 8)) {
+static void clique_editor(int x, int y) {
+    int itens[L_TOTAL];
+    const int n = itens_editor(itens);
+    movendo_roda = 0;
+    for (int i = 0; i < n; ++i) {
+        const int item = itens[i];
+        if (!dentro(x, y, area_item(item))) continue;
+        if (item == L_RODA) {
+            float dx = (float)(x - RODA_CX), dy = (float)(y - RODA_CY);
+            if (dx * dx + dy * dy > (RODA_RAIO + 8) * (RODA_RAIO + 8)) return;
+            ed_linha = item;
             arraste = ARRASTE_RODA;
             definir_roda(x, y);
             return;
         }
-        SDL_Rect valor = {VALOR_X - 8, RODA_CY - RODA_RAIO - 6,
-                          VALOR_W + 16, 2 * RODA_RAIO + 12};
-        if (dentro(x, y, valor)) {
+        ed_linha = item;
+        if (item == L_SALVAR) salvar_edicao();
+        else if (item == L_CANCELAR) cancelar_edicao();
+        else if (item == L_EDITOR) alternar_editor();
+        else if (item == L_MATERIAL)
+            ajustar(item, x < SELETOR_X + SELETOR_W / 2 ? -1 : 1);
+        else if (cores_editor() == EDITOR_RODA) {
             arraste = ARRASTE_VALOR;
             cores_ui_arrastar(x, y);
-            return;
-        }
-        for (int i = 0; i < L_TOTAL; ++i) {
-            if (!dentro(x, y, linha_editor(i))) continue;
-            ed_linha = i;
-            if (i == L_SALVAR) salvar_edicao();
-            else if (i == L_CANCELAR) cancelar_edicao();
-            else if (i == L_MATERIAL) ajustar(L_MATERIAL, 1);
-            else if (x >= TRILHO_X - 8 && x <= TRILHO_X + TRILHO_W + 8) {
-                arraste = ARRASTE_LINHA;
-                arraste_linha = i;
-                cores_ui_arrastar(x, y);
-            }
-            return;
+        } else if (x >= TRILHO_X - 10 && x <= TRILHO_X + TRILHO_W + 10) {
+            arraste = ARRASTE_LINHA;
+            arraste_linha = item;
+            cores_ui_arrastar(x, y);
         }
         return;
     }
+}
+
+void cores_ui_clique(int x, int y) {
+    if (!ativa) return;
+    if (editando) { clique_editor(x, y); return; }
     for (int i = 0; i < total_celulas(); ++i) {
         if (!dentro(x, y, celula(i))) continue;
         cursor = i;
         confirmar_apagar = -1;
-        usar_cursor();
+        usar_cursor();      /* clicar ja aplica */
         return;
     }
-    if (dentro(x, y, seta_console(0))) mudar_console(-1);
-    else if (dentro(x, y, seta_console(1))) mudar_console(1);
-    else if (dentro(x, y, botao_grade(0))) usar_cursor();
-    else if (dentro(x, y, botao_grade(1))) editar_cursor();
-    else if (dentro(x, y, botao_grade(2))) apagar_cursor();
-    else if (dentro(x, y, botao_grade(3))) cores_ui_liberar();
+    if (dentro(x, y, seta_cartucho(0))) mudar_cartucho(-1);
+    else if (dentro(x, y, seta_cartucho(1))) mudar_cartucho(1);
+    else if (cursor_do_usuario() && dentro(x, y, botao_grade(0))) editar_cursor();
+    else if (cursor_do_usuario() && dentro(x, y, botao_grade(1))) apagar_cursor();
+    else if (dentro(x, y, botao_grade(2))) cores_ui_liberar();
 }
 
 void cores_ui_arrastar(int x, int y) {
@@ -410,12 +495,15 @@ static void texto(const char *s, int x, int y, int escala, SDL_Color c) {
 static void centro(const char *s, int x, int y, int escala, SDL_Color c) {
     ui_texto_desenhar_centro(s, x, y, escala, c, SEM_SOMBRA);
 }
+static void centro_em(const char *s, SDL_Rect r, SDL_Color c) {
+    centro(s, r.x + r.w / 2, r.y + r.h / 2 - ui_texto_altura(1) / 2, 1, c);
+}
+static SDL_Color fraca(SDL_Color c, Uint8 alfa) { c.a = alfa; return c; }
+/* Mesmo padrao das outras janelas: o foco e um contorno, sem preencher. */
 static void botao(SDL_Rect r, const char *rotulo, int selecionado) {
-    caixa(r, 14, (SDL_Color){50, 66, 112, 255});
-    borda(r, 14, selecionado ? (SDL_Color){255, 255, 255, 255}
-                             : (SDL_Color){150, 170, 220, 90},
-          selecionado ? 2 : 1);
-    centro(rotulo, r.x + r.w / 2, r.y + r.h / 2 - ui_texto_altura(1) / 2, 1, TINTA);
+    caixa(r, 14, estilo.campo);
+    if (selecionado) borda(r, 14, estilo.destaque, 2);
+    centro_em(rotulo, r, estilo.tinta);
 }
 static void ponto(SDL_Renderer *r, int cx, int cy, int raio, SDL_Color c) {
     (void)r;
@@ -468,35 +556,59 @@ static void amostra(SDL_Renderer *r, SDL_Rect a, const CorCartucho *c) {
             SDL_RenderFillRect(r, &(SDL_Rect){px, py, 2, 2});
         }
     }
-    borda(a, 12, (SDL_Color){255, 255, 255, 60}, 1);
+    borda(a, 12, fraca(estilo.tinta, 55), 1);
+}
+
+/* A arte do jogo, no mesmo lugar em que aparece no carrossel. */
+static void desenhar_etiqueta(SDL_Renderer *r, SDL_Rect cart) {
+    SDL_Texture *capa = carousel_capa_atual();
+    if (!capa || !console || console->label_w <= 0 || !camadas.molde) return;
+    float ex = (float)cart.w / camadas.molde->w;
+    float ey = (float)cart.h / camadas.molde->h;
+    int x0 = cart.x + (int)lroundf(console->off_x * ex);
+    int y0 = cart.y + (int)lroundf(console->off_y * ey);
+    SDL_Rect arte = {x0, y0,
+        cart.x + (int)lroundf((console->off_x + console->label_w) * ex) - x0,
+        cart.y + (int)lroundf((console->off_y + console->label_h) * ey) - y0};
+    SDL_RenderCopy(r, capa, NULL, &arte);
 }
 
 static void desenhar_previa(SDL_Renderer *r, const CorCartucho *cor) {
     SDL_Rect fundo = {PREVIA_X, PREVIA_Y, PREVIA_W, PREVIA_H};
-    caixa(fundo, 22, (SDL_Color){10, 14, 32, 255});
+    const int brilha = cor->material == MAT_BRILHO_ESCURO;
+    /* O brilho precisa de um fundo escuro para ser visto em qualquer estilo. */
+    caixa(fundo, 22, brilha ? (SDL_Color){10, 14, 32, 255} : estilo.campo);
     if (!previa_aberta) {
-        centro("Molde não encontrado", fundo.x + fundo.w / 2,
-               fundo.y + fundo.h / 2, 1, SUAVE);
+        centro("Este console não tem molde", fundo.x + fundo.w / 2,
+               fundo.y + fundo.h / 2, 1, brilha ? estilo.borda : estilo.suave);
         return;
     }
     /* Recompor custa alguns quadros: limitar enquanto o mouse arrasta. */
     Uint32 agora = SDL_GetTicks();
-    if (!previa.pronto || arraste == ARRASTE_NADA ||
-        agora - previa_atualizada >= 90) {
-        int antes = previa.pronto && previa.cor.r == cor->r &&
-                    previa.cor.g == cor->g && previa.cor.b == cor->b &&
-                    previa.cor.material == cor->material;
-        cartucho_visual_aplicar(&previa, r, cor);
-        if (!antes) previa_atualizada = SDL_GetTicks();
+    if (!cartucho_visual_serve(&previa, &camadas, cor) &&
+        (!previa.pronto || arraste == ARRASTE_NADA ||
+         agora - previa_atualizada >= 90)) {
+        cartucho_visual_aplicar(&previa, &camadas, r, cor);
+        previa_atualizada = SDL_GetTicks();
     }
     SDL_Rect cart = {fundo.x + 10, fundo.y + (fundo.h - 389) / 2, 340, 389};
     float luz = 0;
-    if (cor->material == MAT_BRILHO_ESCURO) /* alterna apagado e aceso */
+    if (brilha) /* alterna apagado e aceso */
         luz = fminf(1, fmaxf(0, 0.5f + 1.4f * sinf(agora / 900.0f)));
     cartucho_visual_desenhar(&previa, r, &cart, 255, luz);
-    if (cor->material == MAT_BRILHO_ESCURO)
+    desenhar_etiqueta(r, cart);
+    if (brilha)
         centro("Acende em wallpapers escuros", fundo.x + fundo.w / 2,
-               fundo.y + fundo.h - 30, 1, SUAVE);
+               fundo.y + fundo.h - 30, 1, (SDL_Color){190, 204, 236, 255});
+}
+
+static void desenhar_nome_cartucho(void) {
+    char nome[256] = "", ajustado[256];
+    carousel_nome_jogo_atual(nome, sizeof(nome));
+    ui_texto_ajustar(nome, PREVIA_W - 108, 1, ajustado, sizeof(ajustado));
+    const int cx = PREVIA_X + PREVIA_W / 2, y = PREVIA_Y + PREVIA_H + 16;
+    centro(ajustado, cx, y + 2, 1, estilo.tinta);
+    if (console) centro(console->nome, cx, y + 24, 1, estilo.suave);
 }
 
 static void criar_roda(SDL_Renderer *r) {
@@ -546,7 +658,40 @@ static SDL_Color cor_trilho(int linha, float f) {
     return c;
 }
 
-static void desenhar_editor(SDL_Renderer *r) {
+static void barra_horizontal(SDL_Renderer *r, int item) {
+    SDL_Rect l = area_item(item);
+    static const char *const rotulos[] = {
+        "Matiz", "Saturação", "Brilho", "Vermelho", "Verde", "Azul"
+    };
+    if (ed_linha == item) borda(l, 12, estilo.destaque, 2);
+    int ty = l.y + l.h / 2 - ui_texto_altura(1) / 2;
+    texto(rotulos[item - L_MATIZ], l.x + 14, ty, 1, estilo.tinta);
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
+    for (int x = 0; x < TRILHO_W; x += 2) {
+        SDL_Color c = cor_trilho(item, x / (float)(TRILHO_W - 2));
+        SDL_SetRenderDrawColor(r, c.r, c.g, c.b, 255);
+        SDL_RenderFillRect(r, &(SDL_Rect){TRILHO_X + x, l.y + l.h / 2 - 5, 2, 10});
+    }
+    int valor;
+    float f;
+    if (item == L_MATIZ) { valor = (int)lroundf(ed_h) % 360; f = ed_h / 359.0f; }
+    else if (item == L_SATURACAO) { f = ed_s; valor = (int)lroundf(f * 100); }
+    else if (item == L_BRILHO) { f = ed_v; valor = (int)lroundf(f * 100); }
+    else {
+        valor = item == L_VERMELHO ? ed_r : item == L_VERDE ? ed_g : ed_b;
+        f = valor / 255.0f;
+    }
+    int kx = TRILHO_X + (int)lroundf(fminf(1, f) * TRILHO_W);
+    ponto(r, kx, l.y + l.h / 2, 11, (SDL_Color){30, 40, 66, 255});
+    ponto(r, kx, l.y + l.h / 2, 9, (SDL_Color){255, 255, 255, 255});
+    ponto(r, kx, l.y + l.h / 2, 5, cor_trilho(item, fminf(1, f)));
+    char numero[16];
+    snprintf(numero, sizeof(numero), "%d", valor);
+    texto(numero, l.x + l.w - 12 - ui_texto_largura(numero, 1), ty, 1,
+          estilo.suave);
+}
+
+static void desenhar_roda(SDL_Renderer *r) {
     criar_roda(r);
     if (roda) {
         Uint8 v = (Uint8)lroundf(ed_v * 255);
@@ -556,15 +701,18 @@ static void desenhar_editor(SDL_Renderer *r) {
     }
     borda((SDL_Rect){RODA_CX - RODA_RAIO - 1, RODA_CY - RODA_RAIO - 1,
           2 * RODA_RAIO + 2, 2 * RODA_RAIO + 2}, RODA_RAIO + 1,
-          (SDL_Color){255, 255, 255, 80}, 1);
+          fraca(estilo.tinta, 70), 1);
+    if (ed_linha == L_RODA)
+        borda((SDL_Rect){RODA_CX - RODA_RAIO - 8, RODA_CY - RODA_RAIO - 8,
+              2 * RODA_RAIO + 16, 2 * RODA_RAIO + 16}, RODA_RAIO + 8,
+              estilo.destaque, movendo_roda ? 4 : 2);
     float ang = ed_h * 3.14159265f / 180.0f;
     int mx = RODA_CX + (int)lroundf(cosf(ang) * ed_s * RODA_RAIO);
     int my = RODA_CY + (int)lroundf(sinf(ang) * ed_s * RODA_RAIO);
-    ponto(r, mx, my, 10, (SDL_Color){0, 0, 0, 255});
-    ponto(r, mx, my, 8, (SDL_Color){255, 255, 255, 255});
-    ponto(r, mx, my, 5, (SDL_Color){ed_r, ed_g, ed_b, 255});
+    ponto(r, mx, my, 11, (SDL_Color){0, 0, 0, 255});
+    ponto(r, mx, my, 9, (SDL_Color){255, 255, 255, 255});
+    ponto(r, mx, my, 6, (SDL_Color){ed_r, ed_g, ed_b, 255});
 
-    /* barra vertical de brilho */
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     for (int i = 0; i < 2 * RODA_RAIO; ++i) {
         SDL_Color c = cor_trilho(L_BRILHO, 1.0f - i / (2.0f * RODA_RAIO - 1));
@@ -573,59 +721,60 @@ static void desenhar_editor(SDL_Renderer *r) {
         SDL_RenderFillRect(r, &(SDL_Rect){VALOR_X, RODA_CY - RODA_RAIO + i, VALOR_W,
                                           i < 2 * RODA_RAIO - 1 ? 2 : 1});
     }
+    if (ed_linha == L_BRILHO) borda(area_item(L_BRILHO), 12, estilo.destaque, 2);
     int vy = RODA_CY - RODA_RAIO + (int)lroundf((1 - ed_v) * 2 * RODA_RAIO);
+    borda((SDL_Rect){VALOR_X - 6, vy - 6, VALOR_W + 12, 12}, 6,
+          (SDL_Color){20, 28, 50, 255}, 4);
     borda((SDL_Rect){VALOR_X - 5, vy - 5, VALOR_W + 10, 10}, 5,
           (SDL_Color){255, 255, 255, 255}, 2);
+}
 
-    SDL_Rect mostra = {CONTEUDO_X + 6, RODA_CY + RODA_RAIO + 28, 274, 64};
-    caixa(mostra, 16, (SDL_Color){ed_r, ed_g, ed_b, 255});
-    borda(mostra, 16, (SDL_Color){255, 255, 255, 90}, 1);
+/* Seletor "< opcao >" usado para o editor e para o material. */
+static void carrossel(int item, const char *rotulo, const char *valor) {
+    SDL_Rect a = area_item(item);
+    caixa(a, 14, estilo.campo);
+    if (ed_linha == item) borda(a, 14, estilo.destaque, 2);
+    const int ty = a.y + a.h / 2 - ui_texto_altura(1) / 2;
+    texto("<", a.x + 18, ty, 1, estilo.tinta);
+    texto(">", a.x + a.w - 18 - ui_texto_largura(">", 1), ty, 1, estilo.tinta);
+    char t[96];
+    snprintf(t, sizeof(t), "%s: %s", rotulo, valor);
+    centro(t, a.x + a.w / 2, ty, 1, estilo.tinta);
+}
+
+static void desenhar_editor(SDL_Renderer *r) {
+    const int barras = cores_editor() == EDITOR_BARRAS;
+    carrossel(L_EDITOR, "Editor", barras ? "Barras" : "Roda de cores");
+
     char hex[24];
     snprintf(hex, sizeof(hex), "#%02X%02X%02X", ed_r, ed_g, ed_b);
-    centro(hex, mostra.x + mostra.w / 2, mostra.y + mostra.h + 12, 2, TINTA);
-
-    static const char *const rotulos[L_TOTAL] = {
-        "Matiz", "Saturação", "Brilho", "Vermelho", "Verde", "Azul",
-        "Material", "Salvar", "Cancelar"
-    };
-    for (int i = 0; i < L_TOTAL; ++i) {
-        SDL_Rect l = linha_editor(i);
-        if (i >= L_SALVAR) { botao(l, rotulos[i], ed_linha == i); continue; }
-        if (ed_linha == i) {
-            caixa(l, 12, (SDL_Color){48, 63, 108, 255});
-            borda(l, 12, (SDL_Color){220, 230, 255, 220}, 1);
-        }
-        int ty = l.y + l.h / 2 - ui_texto_altura(1) / 2;
-        texto(rotulos[i], l.x + 10, ty, 1, TINTA);
-        if (i == L_MATERIAL) {
-            char m[64];
-            snprintf(m, sizeof(m), "<  %s  >", cores_nome_material(ed_material));
-            centro(m, TRILHO_X + TRILHO_W / 2, ty, 1, TINTA);
-            continue;
-        }
-        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
-        for (int x = 0; x < TRILHO_W; x += 2) {
-            SDL_Color c = cor_trilho(i, x / (float)(TRILHO_W - 2));
-            SDL_SetRenderDrawColor(r, c.r, c.g, c.b, 255);
-            SDL_RenderFillRect(r, &(SDL_Rect){TRILHO_X + x, l.y + l.h / 2 - 5, 2, 10});
-        }
-        int valor; float f;
-        if (i == L_MATIZ) { valor = (int)lroundf(ed_h) % 360; f = ed_h / 359.0f; }
-        else if (i == L_SATURACAO) { f = ed_s; valor = (int)lroundf(f * 100); }
-        else if (i == L_BRILHO) { f = ed_v; valor = (int)lroundf(f * 100); }
-        else {
-            valor = i == L_VERMELHO ? ed_r : i == L_VERDE ? ed_g : ed_b;
-            f = valor / 255.0f;
-        }
-        int kx = TRILHO_X + (int)lroundf(fminf(1, f) * TRILHO_W);
-        ponto(r, kx, l.y + l.h / 2, 9, (SDL_Color){255, 255, 255, 255});
-        ponto(r, kx, l.y + l.h / 2, 5, cor_trilho(i, fminf(1, f)));
-        char numero[16];
-        snprintf(numero, sizeof(numero), "%d", valor);
-        texto(numero, l.x + l.w - 8 - ui_texto_largura(numero, 1), ty, 1, SUAVE);
+    SDL_Rect mostra = barras
+        ? (SDL_Rect){SELETOR_X, PAINEL_Y + 122, 270, 36}
+        : (SDL_Rect){CONTEUDO_X + 392, RODA_CY - 80, 236, 120};
+    caixa(mostra, 16, (SDL_Color){ed_r, ed_g, ed_b, 255});
+    borda(mostra, 16, fraca(estilo.tinta, 80), 1);
+    if (barras) {
+        texto(hex, mostra.x + mostra.w + 20,
+              mostra.y + mostra.h / 2 - ui_texto_altura(1) / 2, 1, estilo.tinta);
+        for (int i = L_MATIZ; i <= L_AZUL; ++i) barra_horizontal(r, i);
+    } else {
+        centro(hex, mostra.x + mostra.w / 2, mostra.y + mostra.h + 18, 2,
+               estilo.tinta);
+        desenhar_roda(r);
     }
-    texto("Arraste na roda ou use as setas. Enter: confirmar   Esc: cancelar",
-          CONTEUDO_X, PAINEL_Y + PAINEL_H - 40, 1, SUAVE);
+
+    carrossel(L_MATERIAL, "Material", cores_nome_material(ed_material));
+    botao(area_item(L_SALVAR), "Salvar", ed_linha == L_SALVAR);
+    botao(area_item(L_CANCELAR), "Cancelar", ed_linha == L_CANCELAR);
+
+    const char *dica = movendo_roda
+        ? "Setas: mover na roda   Enter: concluir"
+        : !barras && ed_linha == L_RODA
+            ? "Arraste na roda, ou Enter para mover com as setas"
+            : "Setas: escolher e ajustar   Esc: cancelar";
+    if (mensagem[0]) dica = mensagem;
+    centro(dica, SELETOR_X + SELETOR_W / 2, PAINEL_Y + PAINEL_H - 40, 1,
+           mensagem[0] ? estilo.alerta : estilo.suave);
 }
 
 static void desenhar_grade(SDL_Renderer *r) {
@@ -633,20 +782,21 @@ static void desenhar_grade(SDL_Renderer *r) {
     for (int i = 0; i < total_celulas(); ++i) {
         SDL_Rect c = celula(i);
         if (i == cores_total()) {
-            caixa(c, 12, (SDL_Color){44, 58, 100, 255});
-            centro("+", c.x + c.w / 2, c.y + c.h / 2 - ui_texto_altura(2) / 2, 2, TINTA);
+            caixa(c, 12, estilo.campo);
+            centro("+", c.x + c.w / 2, c.y + c.h / 2 - ui_texto_altura(2) / 2, 2,
+                   estilo.tinta);
         } else amostra(r, c, cores_obter(i));
-        if (i == aplicada) { /* marca a cor em uso */
-            ponto(r, c.x + c.w - 4, c.y + 4, 9, (SDL_Color){22, 32, 66, 255});
-            ponto(r, c.x + c.w - 4, c.y + 4, 6, (SDL_Color){255, 255, 255, 255});
+        if (i == aplicada) { /* marca a cor deste cartucho */
+            ponto(r, c.x + c.w - 4, c.y + 4, 9, estilo.tinta);
+            ponto(r, c.x + c.w - 4, c.y + 4, 5, estilo.fundo);
         }
         if (i == cursor)
             borda((SDL_Rect){c.x - 5, c.y - 5, c.w + 10, c.h + 10}, 16,
-                  (SDL_Color){255, 255, 255, 255}, 3);
+                  estilo.destaque, 3);
     }
     char nome[96];
     if (cursor_no_mais())
-        snprintf(nome, sizeof(nome), "Criar uma cor com a roda RGB");
+        snprintf(nome, sizeof(nome), "Criar uma cor");
     else {
         const CorCartucho *c = cores_obter(cursor);
         if (c->material == MAT_ORIGINAL || c->material == MAT_BRILHO_ESCURO)
@@ -655,32 +805,40 @@ static void desenhar_grade(SDL_Renderer *r) {
                       cores_nome_material(c->material));
     }
     const int y = BOTOES_Y - 104;
-    texto(nome, CONTEUDO_X, y, 2, TINTA);
-    if (mensagem[0]) texto(mensagem, CONTEUDO_X, y + 34, 1,
-                           (SDL_Color){255, 224, 150, 255});
-    texto("Enter: usar   E: editar   F: apagar   - e =: trocar console",
-          CONTEUDO_X, y + 64, 1, SUAVE);
-    botao(botao_grade(0), cursor_no_mais() ? "Criar" : "Usar", 0);
-    botao(botao_grade(1), "Editar", 0);
-    botao(botao_grade(2), "Apagar", 0);
-    botao(botao_grade(3), "Voltar", 0);
+    texto(nome, CONTEUDO_X, y, 2, estilo.tinta);
+    if (mensagem[0]) texto(mensagem, CONTEUDO_X, y + 34, 1, estilo.alerta);
+    texto(cursor_do_usuario()
+              ? "Clique ou Enter: aplicar   E: editar   F: apagar"
+              : "Clique ou Enter: aplicar   - e =: trocar de cartucho",
+          CONTEUDO_X, y + 64, 1, estilo.suave);
+    if (cursor_do_usuario()) {
+        botao(botao_grade(0), "Editar", 0);
+        botao(botao_grade(1), "Apagar", 0);
+    }
+    botao(botao_grade(2), "Voltar", 0);
 }
 
 void cores_ui_desenhar(SDL_Renderer *r, int vw, int vh) {
-    if (!ativa || !console) return;
+    if (!ativa) return;
+    atualizar_console();
+    if (!console) { cores_ui_liberar(); return; }
+    estilo = ui_menu_estilo_janela();
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(r, 5, 8, 18, 200);
+    SDL_SetRenderDrawColor(r, estilo.veu.r, estilo.veu.g, estilo.veu.b,
+                           estilo.veu.a);
     SDL_RenderFillRect(r, &(SDL_Rect){0, 0, vw, vh});
     SDL_Rect painel = {PAINEL_X, PAINEL_Y, PAINEL_W, PAINEL_H};
-    caixa(painel, 28, (SDL_Color){22, 32, 66, 255});
-    borda(painel, 28, (SDL_Color){194, 209, 245, 115}, 1);
+    caixa((SDL_Rect){painel.x + 3, painel.y + 5, painel.w, painel.h}, 25,
+          (SDL_Color){10, 24, 46, 35});
+    caixa(painel, 25, estilo.fundo);
+    borda(painel, 25, estilo.borda, 1);
     texto(editando ? (ed_indice >= 0 ? "EDITAR COR" : "CRIAR COR")
-                   : "CORES DOS CARTUCHOS",
-          PAINEL_X + 24, PAINEL_Y + 22, 2, TINTA);
+                   : "COR DO CARTUCHO",
+          PAINEL_X + 24, PAINEL_Y + 22, 2, estilo.tinta);
 
     CorCartucho temporaria;
-    const CorCartucho *mostrar = cores_obter(cursor_no_mais() ? indice_aplicado()
-                                                              : cursor);
+    const CorCartucho *mostrar = cursor_no_mais() ? cores_do_jogo(rom_atual())
+                                                  : cores_obter(cursor);
     if (editando) {
         SDL_zero(temporaria);
         SDL_strlcpy(temporaria.id, "previa", sizeof(temporaria.id));
@@ -688,11 +846,12 @@ void cores_ui_desenhar(SDL_Renderer *r, int vw, int vh) {
         mostrar = &temporaria;
     }
     desenhar_previa(r, mostrar);
-    centro(console->nome, PREVIA_X + PREVIA_W / 2,
-           PREVIA_Y + PREVIA_H + 24, 1, TINTA);
+    desenhar_nome_cartucho();
     if (!editando) {
-        botao(seta_console(0), "<", 0);
-        botao(seta_console(1), ">", 0);
+        if (carousel_total_visiveis() > 1) {
+            botao(seta_cartucho(0), "<", 0);
+            botao(seta_cartucho(1), ">", 0);
+        }
         desenhar_grade(r);
     } else desenhar_editor(r);
 }

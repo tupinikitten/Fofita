@@ -40,9 +40,10 @@ static const CorCartucho fixas[] = {
 static CorCartucho personalizadas[CORES_MAX_PERSONALIZADAS];
 static int total_personalizadas = 0;
 
-#define MAX_ESCOLHAS 32
-static struct { char console[16]; char cor[24]; } escolhas[MAX_ESCOLHAS];
-static int total_escolhas = 0;
+typedef struct { Uint64 chave; char cor[24]; } Escolha;
+static Escolha *escolhas = NULL;
+static int total_escolhas = 0, capacidade_escolhas = 0;
+static EditorCores editor_preferido = EDITOR_RODA;
 
 /* ---------- paleta ---------- */
 
@@ -126,9 +127,9 @@ int cores_atualizar(int indice, Uint8 r, Uint8 g, Uint8 b, MaterialCartucho m) {
 int cores_remover(int indice) {
     if (indice < TOTAL_FIXAS || indice >= cores_total()) return 0;
     int p = indice - TOTAL_FIXAS;
-    for (int i = 0; i < total_escolhas; ++i)
+    for (int i = total_escolhas - 1; i >= 0; --i)
         if (!strcmp(escolhas[i].cor, personalizadas[p].id))
-            snprintf(escolhas[i].cor, sizeof(escolhas[i].cor), "original");
+            escolhas[i] = escolhas[--total_escolhas];
     memmove(&personalizadas[p], &personalizadas[p + 1],
             (size_t)(total_personalizadas - p - 1) * sizeof(CorCartucho));
     --total_personalizadas;
@@ -136,31 +137,69 @@ int cores_remover(int indice) {
     return 1;
 }
 
-/* ---------- escolha por console ---------- */
+/* ---------- escolha por cartucho ---------- */
 
-void cores_definir_console(const char *console_id, const char *cor_id) {
-    if (!console_id || !*console_id || cores_indice(cor_id) < 0 ||
-        strlen(console_id) >= sizeof(escolhas[0].console)) return;
-    int i = 0;
-    while (i < total_escolhas && strcmp(escolhas[i].console, console_id)) ++i;
-    if (i == total_escolhas) {
-        if (total_escolhas >= MAX_ESCOLHAS) return;
-        snprintf(escolhas[i].console, sizeof(escolhas[i].console), "%s", console_id);
-        ++total_escolhas;
-    }
-    snprintf(escolhas[i].cor, sizeof(escolhas[i].cor), "%s", cor_id);
+/* FNV-1a de 64 bits do caminho da ROM (mesmo criterio de ui_cards.c). */
+static Uint64 chave_rom(const char *rom) {
+    Uint64 h = 14695981039346656037ULL;
+    for (const unsigned char *p = (const unsigned char *)rom; *p; ++p)
+        h = (h ^ *p) * 1099511628211ULL;
+    return h;
 }
 
-const CorCartucho *cores_do_console(const char *console_id) {
-    for (int i = 0; console_id && i < total_escolhas; ++i)
-        if (!strcmp(escolhas[i].console, console_id))
-            return cores_obter(cores_indice(escolhas[i].cor));
-    return &fixas[0];
+static int localizar_escolha(Uint64 chave) {
+    for (int i = 0; i < total_escolhas; ++i)
+        if (escolhas[i].chave == chave) return i;
+    return -1;
+}
+
+static int guardar_escolha(Uint64 chave, const char *cor_id) {
+    int cor = cores_indice(cor_id);
+    if (cor < 0) return 0;
+    int i = localizar_escolha(chave);
+    if (cores_obter(cor)->material == MAT_ORIGINAL) {
+        if (i >= 0) escolhas[i] = escolhas[--total_escolhas];
+        return 1;
+    }
+    if (i < 0) {
+        if (total_escolhas >= CORES_MAX_JOGOS) return 0;
+        if (total_escolhas == capacidade_escolhas) {
+            int nova = capacidade_escolhas ? capacidade_escolhas * 2 : 32;
+            Escolha *e = (Escolha *)realloc(escolhas, (size_t)nova * sizeof(*e));
+            if (!e) return 0;
+            escolhas = e;
+            capacidade_escolhas = nova;
+        }
+        i = total_escolhas++;
+        escolhas[i].chave = chave;
+    }
+    snprintf(escolhas[i].cor, sizeof(escolhas[i].cor), "%s", cor_id);
+    return 1;
+}
+
+int cores_definir_jogo(const char *rom, const char *cor_id) {
+    return rom && *rom ? guardar_escolha(chave_rom(rom), cor_id) : 0;
+}
+
+const CorCartucho *cores_do_jogo(const char *rom) {
+    int i = rom && *rom ? localizar_escolha(chave_rom(rom)) : -1;
+    return i >= 0 ? cores_obter(cores_indice(escolhas[i].cor)) : &fixas[0];
+}
+
+EditorCores cores_editor(void) { return editor_preferido; }
+void cores_definir_editor(EditorCores e) {
+    editor_preferido = e == EDITOR_BARRAS ? EDITOR_BARRAS : EDITOR_RODA;
 }
 
 /* ---------- persistencia ---------- */
 
-void cores_reiniciar(void) { total_personalizadas = 0; total_escolhas = 0; }
+void cores_reiniciar(void) {
+    free(escolhas);
+    escolhas = NULL;
+    total_escolhas = capacidade_escolhas = 0;
+    total_personalizadas = 0;
+    editor_preferido = EDITOR_RODA;
+}
 
 void cores_carregar(const char *caminho) {
     cores_reiniciar();
@@ -169,8 +208,9 @@ void cores_carregar(const char *caminho) {
     char linha[128];
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\r\n")] = '\0';
-        char a[24], b[24];
+        char a[24];
         unsigned r, g, bl;
+        unsigned long long chave;
         int m;
         if (sscanf(linha, "custom=%23[^|]|%2x%2x%2x|%d", a, &r, &g, &bl, &m) == 5) {
             if (!strncmp(a, "custom-", 7) && cores_indice(a) < 0 &&
@@ -178,8 +218,10 @@ void cores_carregar(const char *caminho) {
                 material_personalizavel((MaterialCartucho)m))
                 inserir_personalizada(a, (Uint8)r, (Uint8)g, (Uint8)bl,
                                       (MaterialCartucho)m);
-        } else if (sscanf(linha, "console=%15[^|]|%23s", a, b) == 2) {
-            cores_definir_console(a, b); /* cor desconhecida e ignorada */
+        } else if (sscanf(linha, "jogo=%16llx|%23s", &chave, a) == 2) {
+            guardar_escolha((Uint64)chave, a); /* cor desconhecida e ignorada */
+        } else if (!strcmp(linha, "editor=barras")) {
+            editor_preferido = EDITOR_BARRAS;
         }
     }
     fclose(f);
@@ -188,14 +230,17 @@ void cores_carregar(const char *caminho) {
 int cores_salvar(const char *caminho) {
     FILE *f = fopen(caminho, "w");
     if (!f) return 0;
-    /* Cores primeiro: as escolhas dos consoles dependem delas na leitura. */
+    /* Cores primeiro: as escolhas dos jogos dependem delas na leitura. */
     for (int i = 0; i < total_personalizadas; ++i) {
         const CorCartucho *c = &personalizadas[i];
         fprintf(f, "custom=%s|%02X%02X%02X|%d\n",
                 c->id, c->r, c->g, c->b, (int)c->material);
     }
+    fprintf(f, "editor=%s\n",
+            editor_preferido == EDITOR_BARRAS ? "barras" : "roda");
     for (int i = 0; i < total_escolhas; ++i)
-        fprintf(f, "console=%s|%s\n", escolhas[i].console, escolhas[i].cor);
+        fprintf(f, "jogo=%016llx|%s\n",
+                (unsigned long long)escolhas[i].chave, escolhas[i].cor);
     int ok = !ferror(f);
     if (fclose(f) != 0) ok = 0;
     return ok;

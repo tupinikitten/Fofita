@@ -41,7 +41,11 @@ static void testar_paleta_e_arquivo(void) {
         VERIFICAR(cores_indice(cores_obter(i)->id) == i, "id repetido: %d", i);
     VERIFICAR(!strcmp(cores_obter(-1)->id, "original") &&
               !strcmp(cores_obter(999)->id, "original"), "indice invalido");
-    VERIFICAR(!strcmp(cores_do_console("gbc")->id, "original"), "padrao");
+    const char *rom1 = "roms/gbc/Jogo A.gbc", *rom2 = "roms/gbc/Jogo B.gbc";
+    const char *rom3 = "roms/nes/sub/Jogo C.nes";
+    VERIFICAR(!strcmp(cores_do_jogo(rom1)->id, "original") &&
+              !strcmp(cores_do_jogo(NULL)->id, "original"), "padrao");
+    VERIFICAR(cores_editor() == EDITOR_RODA, "editor padrao");
 
     VERIFICAR(cores_adicionar(1, 2, 3, MAT_ORIGINAL) < 0 &&
               cores_adicionar(1, 2, 3, MAT_BRILHO_ESCURO) < 0 &&
@@ -49,24 +53,47 @@ static void testar_paleta_e_arquivo(void) {
     int a = cores_adicionar(10, 20, 30, MAT_TRANSLUCIDO);
     int b = cores_adicionar(200, 100, 0, MAT_METALICO);
     VERIFICAR(a >= 0 && b == a + 1, "duas cores");
-    cores_definir_console("gbc", cores_obter(b)->id);
-    cores_definir_console("nes", "gold-plated");
-    cores_definir_console("gb", "nao-existe");
+    VERIFICAR(cores_definir_jogo(rom1, cores_obter(b)->id), "cor no jogo 1");
+    VERIFICAR(cores_definir_jogo(rom3, "gold-plated"), "cor no jogo 3");
+    VERIFICAR(!cores_definir_jogo(rom2, "nao-existe") &&
+              !cores_definir_jogo("", "gold-plated") &&
+              !cores_definir_jogo(NULL, "gold-plated"), "recusas");
+    VERIFICAR(!strcmp(cores_do_jogo(rom2)->id, "original"),
+              "jogo do mesmo console nao muda junto");
+    cores_definir_editor(EDITOR_BARRAS);
     VERIFICAR(cores_salvar(arq), "salvar");
     cores_reiniciar();
     cores_carregar(arq);
     VERIFICAR(cores_total() == cores_total_fixas() + 2, "recarregou 2");
-    VERIFICAR(cores_do_console("gbc")->r == 200 &&
-              cores_do_console("gbc")->material == MAT_METALICO, "escolha gbc");
-    VERIFICAR(!strcmp(cores_do_console("nes")->id, "gold-plated"), "escolha nes");
-    VERIFICAR(!strcmp(cores_do_console("gb")->id, "original"), "gb sem escolha");
+    VERIFICAR(cores_do_jogo(rom1)->r == 200 &&
+              cores_do_jogo(rom1)->material == MAT_METALICO, "escolha 1");
+    VERIFICAR(!strcmp(cores_do_jogo(rom3)->id, "gold-plated"), "escolha 3");
+    VERIFICAR(cores_editor() == EDITOR_BARRAS, "editor lembrado");
+    cores_definir_jogo(rom3, "original");
+    VERIFICAR(!strcmp(cores_do_jogo(rom3)->id, "original") &&
+              cores_do_jogo(rom1)->r == 200, "voltar ao original");
 
     /* apagar a cor em uso volta ao original e nao contamina um id reutilizado */
     VERIFICAR(!cores_remover(1), "cor pronta nao pode ser apagada");
-    VERIFICAR(cores_remover(cores_indice(cores_do_console("gbc")->id)), "apagar");
-    VERIFICAR(!strcmp(cores_do_console("gbc")->id, "original"), "voltou");
+    VERIFICAR(cores_atualizar(1, 1, 2, 3, MAT_PLASTICO) < 0, "pronta nao muda");
+    VERIFICAR(cores_remover(cores_indice(cores_do_jogo(rom1)->id)), "apagar");
+    VERIFICAR(!strcmp(cores_do_jogo(rom1)->id, "original"), "voltou");
     cores_adicionar(9, 9, 9, MAT_PLASTICO);
-    VERIFICAR(!strcmp(cores_do_console("gbc")->id, "original"), "id reutilizado");
+    VERIFICAR(!strcmp(cores_do_jogo(rom1)->id, "original"), "id reutilizado");
+
+    /* muitos jogos: cresce e respeita o limite */
+    char rom[64];
+    int guardados = 0;
+    for (int i = 0; i < CORES_MAX_JOGOS + 5; ++i) {
+        snprintf(rom, sizeof(rom), "roms/nes/%d.nes", i);
+        guardados += cores_definir_jogo(rom, "crystal");
+    }
+    VERIFICAR(guardados == CORES_MAX_JOGOS, "limite de jogos: %d", guardados);
+    VERIFICAR(cores_salvar(arq), "salvar muitos");
+    cores_carregar(arq);
+    VERIFICAR(!strcmp(cores_do_jogo("roms/nes/4000.nes")->id, "crystal"),
+              "relidos");
+    cores_reiniciar();
 
     while (cores_adicionar(1, 1, 1, MAT_PLASTICO) >= 0) {}
     VERIFICAR(cores_total() == cores_total_fixas() + CORES_MAX_PERSONALIZADAS,
@@ -80,8 +107,9 @@ static void testar_paleta_e_arquivo(void) {
     snprintf(conteudo, sizeof(conteudo),
              "custom=gold-plated|000000|1\ncustom=custom-1|ZZZZZZ|1\n"
              "custom=custom-2|102030|99\ncustom=custom-3|102030|-1\n"
-             "custom=custom-4|102030|0\nconsole=|clear-blue\n"
-             "console=nome-de-console-muito-longo|clear-blue\n%s\n"
+             "custom=custom-4|102030|0\nconsole=gbc|clear-blue\n"
+             "jogo=zzzz|clear-blue\njogo=0123456789abcdef|nao-existe\n"
+             "editor=qualquer\n%s\n"
              "custom=custom-5|102030|1\ncustom=custom-5|FFFFFF|1\n", lixo);
     escrever(arq, conteudo);
     cores_carregar(arq);

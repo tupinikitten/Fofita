@@ -34,6 +34,16 @@ MenuAcao ui_menu_clique(int mx, int my);
 /* Arrastar com o botao esquerdo (roda de cores) e soltar. */
 void ui_menu_arrastar(int mx, int my);
 void ui_menu_soltar(void);
+/* Cores das janelas conforme o estilo ativo da barra lateral. */
+typedef struct {
+    SDL_Color veu;       /* escurece o fundo atras da janela */
+    SDL_Color fundo, borda;
+    SDL_Color tinta, suave;
+    SDL_Color campo;     /* botoes e areas internas */
+    SDL_Color destaque;  /* contorno do item em foco */
+    SDL_Color alerta;    /* mensagens */
+} UiEstiloJanela;
+UiEstiloJanela ui_menu_estilo_janela(void);
 /* Retangulo arredondado suave; borda=0 preenche. */
 void ui_menu_retangulo(SDL_Rect r, int raio, SDL_Color cor, int borda);
 void ui_menu_rolagem(int direcao);

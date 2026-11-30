@@ -411,6 +411,23 @@ static SDL_Texture *carregar_textura(const char *caminho, int *w, int *h) {
 
 /* Os presets compartilham a mesma logica e os mesmos nomes-base. */
 static Preset preset_ativo(void) { return contraste_automatico ? auto_preset : manual_preset; }
+UiEstiloJanela ui_menu_estilo_janela(void) {
+    const Preset p=preset_ativo();
+    /* Icones escuros ou coloridos usam vidro claro; icones claros, azul escuro. */
+    const int claro=p!=PRESET_LIGHT;
+    UiEstiloJanela e;
+    e.veu=(SDL_Color){8,12,24,claro?70:120};
+    e.fundo=claro?(SDL_Color){236,246,255,255}:(SDL_Color){22,35,72,255};
+    e.borda=claro?(SDL_Color){255,255,255,240}:(SDL_Color){194,209,245,115};
+    e.tinta=claro?(SDL_Color){27,43,72,255}:(SDL_Color){245,247,255,255};
+    e.suave=claro?(SDL_Color){72,90,128,255}:(SDL_Color){176,189,224,255};
+    e.campo=claro?(SDL_Color){214,229,246,255}:(SDL_Color){36,52,96,255};
+    e.destaque=p==PRESET_COLORFUL ? (SDL_Color){0xC8,0x46,0x82,235}
+              : claro ? (SDL_Color){38,68,116,225}
+                      : (SDL_Color){207,220,255,230};
+    e.alerta=claro?(SDL_Color){142,78,0,255}:(SDL_Color){255,224,150,255};
+    return e;
+}
 static SDL_Color icone_cor(int indice) {
     static const SDL_Color cores[6]={{244,192,89,255},{123,176,249,255},
         {104,215,189,255},{248,128,157,255},{192,144,246,255},{248,168,116,255}};
@@ -1262,7 +1279,9 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 tela_wallpapers=1;
                 opcao_wallpapers=0;
                 break;
-            case 5: cores_ui_abrir(console_selecionado()); break;
+            case 5:
+                if(!cores_ui_abrir()) ui_menu_aviso("Nenhum cartucho selecionado");
+                break;
             case 6: tela_aparencia=0; break;
             }
             salvar_config();
@@ -2119,13 +2138,13 @@ void ui_menu_desenhar(void) {
     } else if(menu_modal_atual()!=MODAL_NENHUM) {
         const MenuModal modal=menu_modal_atual();
         const int n=menu_modal_quantidade(modal);
-        const int claro=preset_ativo()!=PRESET_LIGHT;
-        SDL_Color tinta=claro?(SDL_Color){27,43,72,255}:(SDL_Color){245,247,255,255};
-        SDL_Color fundo=claro?(SDL_Color){236,246,255,255}:(SDL_Color){22,35,72,255};
-        SDL_Color borda=claro?(SDL_Color){255,255,255,240}:(SDL_Color){194,209,245,115};
+        const UiEstiloJanela estilo=ui_menu_estilo_janela();
+        SDL_Color tinta=estilo.tinta;
+        SDL_Color fundo=estilo.fundo;
+        SDL_Color borda=estilo.borda;
         int altura_linha=0;
         SDL_Rect painel=menu_modal_geometria(modal,vw,vh,&altura_linha);
-        preencher((SDL_Rect){0,0,vw,vh},(SDL_Color){8,12,24,claro?70:120});
+        preencher((SDL_Rect){0,0,vw,vh},estilo.veu);
         arredondado((SDL_Rect){painel.x+3,painel.y+5,painel.w,painel.h},25,
                     (SDL_Color){10,24,46,35},0);
         arredondado(painel,25,fundo,0);
@@ -2252,7 +2271,7 @@ void ui_menu_desenhar(void) {
                              nomes_modos_texto[modo_texto]);
                     break;
                 case 4: snprintf(nome,sizeof(nome),"Wallpapers"); break;
-                case 5: snprintf(nome,sizeof(nome),"Cores dos cartuchos"); break;
+                case 5: snprintf(nome,sizeof(nome),"Cor do cartucho"); break;
                 default: snprintf(nome,sizeof(nome),"Voltar"); break;
                 }
                 break;
@@ -2281,11 +2300,7 @@ void ui_menu_desenhar(void) {
             SDL_Rect linha={painel.x+11,painel.y+59+i*altura_linha,
                             painel.w-22,altura_linha-6};
             if(selecionado) {
-                SDL_Color borda_ativa=preset_ativo()==PRESET_COLORFUL
-                    ? (SDL_Color){0xC8,0x46,0x82,235}
-                    : claro ? (SDL_Color){38,68,116,225}
-                            : (SDL_Color){207,220,255,230};
-                contorno_selecao(linha,14,borda_ativa);
+                contorno_selecao(linha,14,estilo.destaque);
             }
             char nome_ajustado[180];
             ui_texto_ajustar(nome,linha.w-22,1,

@@ -54,9 +54,17 @@ int cores_remover(int indice);
 void cores_montar_personalizada(CorCartucho *c, Uint8 r, Uint8 g, Uint8 b,
                                 MaterialCartucho m);
 
-/* ---------- escolha por console ---------- */
-void cores_definir_console(const char *console_id, const char *cor_id);
-const CorCartucho *cores_do_console(const char *console_id);
+/* ---------- escolha por cartucho (jogo) ---------- */
+/* O cartucho e identificado pelo caminho da ROM, como em fofita_cards.cfg.
+   "original" apaga a escolha. Retorna 0 se nao for possivel guardar. */
+#define CORES_MAX_JOGOS 4096
+int cores_definir_jogo(const char *rom, const char *cor_id);
+const CorCartucho *cores_do_jogo(const char *rom);
+
+/* ---------- editor preferido ---------- */
+typedef enum { EDITOR_RODA = 0, EDITOR_BARRAS } EditorCores;
+EditorCores cores_editor(void);
+void cores_definir_editor(EditorCores e);
 
 /* ---------- persistencia ---------- */
 void cores_reiniciar(void);                  /* esquece escolhas e cores */

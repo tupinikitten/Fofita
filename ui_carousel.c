@@ -27,9 +27,30 @@ typedef struct {
 typedef struct {
     const ConsoleConfig *config;
     SDL_Texture *textura_molde;
-    CartuchoVisual visual;      /* preparado so quando ha uma cor escolhida */
-    int visual_aberto;
+    CartuchoCamadas camadas;    /* carregadas quando algum jogo usa cor */
+    int camadas_estado;         /* 0 nao tentou, 1 abertas, -1 falhou */
 } ConsoleRuntime;
+
+/* Texturas coloridas reaproveitadas entre jogos de mesmo console e cor.
+   Sai a usada ha mais tempo; a tela mostra no maximo 3 cartuchos. */
+#define CACHE_CORES 8
+static struct { CartuchoVisual visual; Uint32 uso; } cache_cores[CACHE_CORES];
+static Uint32 relogio_cache = 0;
+
+static CartuchoVisual *visual_da_cor(const CartuchoCamadas *camadas,
+                                     const CorCartucho *cor) {
+    int destino = 0;
+    for (int i = 0; i < CACHE_CORES; ++i) {
+        if (cartucho_visual_serve(&cache_cores[i].visual, camadas, cor)) {
+            destino = i;
+            break;
+        }
+        if (cache_cores[i].uso < cache_cores[destino].uso) destino = i;
+    }
+    cache_cores[destino].uso = ++relogio_cache;
+    cartucho_visual_aplicar(&cache_cores[destino].visual, camadas, renderer, cor);
+    return &cache_cores[destino].visual;
+}
 
 static Jogo *jogos = NULL;
 static size_t total_jogos = 0;
@@ -306,6 +327,14 @@ int carousel_nome_jogo_atual(char *saida, size_t capacidade) {
     return 1;
 }
 
+const ConsoleConfig *carousel_console_atual(void) {
+    return total_visiveis > 0 ? jogos[indices[foco_atual]].sistema : NULL;
+}
+
+SDL_Texture *carousel_capa_atual(void) {
+    return total_visiveis > 0 ? jogos[indices[foco_atual]].arte_capa : NULL;
+}
+
 const char *obter_caminho_jogo_atual(void) {
     return total_visiveis > 0
         ? jogos[indices[foco_atual]].caminho_completo_rom
@@ -368,17 +397,17 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
             pos_molde.h = render_h;
         }
 
-        const CorCartucho *cor = cores_do_console(sis->id);
+        const CorCartucho *cor = cores_do_jogo(jogos[index].caminho_completo_rom);
         int colorido = 0;
         if (cor->material != MAT_ORIGINAL && runtime) {
-            if (!runtime->visual_aberto)
-                runtime->visual_aberto =
-                    cartucho_visual_abrir(&runtime->visual, sis) ? 1 : -1;
-            if (runtime->visual_aberto > 0) {
-                cartucho_visual_aplicar(&runtime->visual, renderer, cor);
-                if (runtime->visual.base) {
-                    cartucho_visual_desenhar(&runtime->visual, renderer,
-                        &pos_molde, intensidade, cores_brilho_atual());
+            if (!runtime->camadas_estado)
+                runtime->camadas_estado =
+                    cartucho_camadas_abrir(&runtime->camadas, sis) ? 1 : -1;
+            if (runtime->camadas_estado > 0) {
+                CartuchoVisual *v = visual_da_cor(&runtime->camadas, cor);
+                if (v->base) {
+                    cartucho_visual_desenhar(v, renderer, &pos_molde,
+                                             intensidade, cores_brilho_atual());
                     colorido = 1;
                 }
             }
@@ -591,11 +620,15 @@ void mover_carousel_direita(void) {
 
 void fechar_carousel(void) {
     ui_cards_liberar_ajustes();
+    for (int i = 0; i < CACHE_CORES; ++i) {
+        cartucho_visual_liberar(&cache_cores[i].visual);
+        cache_cores[i].uso = 0;
+    }
     for (size_t i = 0; i < total_consoles; ++i) {
         if (runtime_consoles && runtime_consoles[i].textura_molde)
             SDL_DestroyTexture(runtime_consoles[i].textura_molde);
-        if (runtime_consoles && runtime_consoles[i].visual_aberto > 0)
-            cartucho_visual_fechar(&runtime_consoles[i].visual);
+        if (runtime_consoles && runtime_consoles[i].camadas_estado > 0)
+            cartucho_camadas_fechar(&runtime_consoles[i].camadas);
     }
 
     for (size_t i = 0; i < total_jogos; ++i) {

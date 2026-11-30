@@ -19,6 +19,9 @@ size_t carousel_contar_cards_exclusivos(void);
 int carousel_mover_grade_vertical(int direcao);
 int carousel_clicar_grade(int x,int y,SDL_Rect area);
 const char *obter_caminho_jogo_atual(void);
+/* Console e arte da etiqueta do jogo em foco (NULL se nao houver). */
+const ConsoleConfig *carousel_console_atual(void);
+SDL_Texture *carousel_capa_atual(void);
 
 /* Mostra so os jogos de 'console' (NULL = todos) e volta o foco para o primeiro. */
 void carousel_definir_console(const ConsoleConfig *console);
