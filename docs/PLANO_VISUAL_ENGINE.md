@@ -408,3 +408,6 @@ Procedência investigada via logs da build 46480656303; primeira correção parc
 
 ### Auditoria: etapa 3
 Endurecimento do loader libretro (SEG-01), testes negativos e documentação; CI pendente. Fonte do FCEUmm ainda não confirmada, sem substituição.
+
+### Auditoria: etapa 4
+CI SEG-01 aprovado; implementar SEG-04/05 com teto de ROM e validação de API/estado, testes negativos; CI novo pendente. Ver auditoria.

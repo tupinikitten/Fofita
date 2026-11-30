@@ -97,6 +97,7 @@ static unsigned char *capturar(const char *nucleo, const char *console,
     shader_limpar_falha();
     if (!init_core(nucleo) || !load_game(rom)) {
         VERIFICAR(0, "carregar nucleo/ROM");
+        close_core();
         return NULL;
     }
     descartar_textura_jogo();
@@ -167,6 +168,29 @@ int main(int argc, char **argv) {
     snprintf(rom, sizeof(rom), "%s/fundo.%s", argv[3], console);
     if (!(nes ? gerar_rom_nes(rom) : gerar_rom_gb(rom, gbc))) return 2;
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
+    VERIFICAR(!load_game(rom), "ROM sem core rejeitada");
+    close_core(); run_core();
+    if(init_core(nucleo)) {
+        VERIFICAR(!init_core(nucleo), "inicializacao duplicada rejeitada");
+        VERIFICAR(!load_game(NULL), "ROM NULL rejeitada");
+        VERIFICAR(!load_game(""), "caminho vazio rejeitado");
+        char invalida[1024];
+        snprintf(invalida,sizeof(invalida),"%s/invalida.bin",argv[3]);
+        FILE *f=fopen(invalida,"wb");
+        if(!f) return 2;
+        fclose(f);
+        VERIFICAR(!load_game(invalida), "ROM vazia rejeitada");
+        f=fopen(invalida,"wb");
+        if(!f) return 2;
+        int grande=fseek(f,32L*1024L*1024L,SEEK_SET)==0 && fputc(0,f)!=EOF;
+        if(fclose(f)!=0 || !grande) return 2;
+        VERIFICAR(!load_game(invalida), "ROM acima do teto rejeitada");
+        remove(invalida);
+        VERIFICAR(load_game(rom), "ROM valida apos falhas");
+        VERIFICAR(!load_game(rom), "segundo jogo simultaneo rejeitado");
+        close_core(); close_core(); run_core();
+        descartar_textura_jogo(); limpar_audio();
+    } else VERIFICAR(0,"core para testes negativos");
     SDL_RendererInfo info;
     SDL_GetRendererInfo(renderer, &info);
     printf("SDL_Renderer padrao do app: %s\n", info.name);

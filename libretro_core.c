@@ -7,6 +7,10 @@
 #include <windows.h>
 #include <string.h>
 #include <wchar.h>
+#include <math.h>
+
+/* Teto conservador para os cores atuais NES/GB/GBC; rever ao ampliar consoles. */
+#define ROM_MAX_BYTES (32L * 1024L * 1024L)
 
 void (*core_set_environment)(retro_environment_t);
 void (*core_set_video)(retro_video_refresh_t);
@@ -28,6 +32,14 @@ HMODULE core_dll = NULL;
 /* Os dados da ROM precisam continuar validos enquanto o jogo estiver carregado. */
 static void *rom_data = NULL;
 static int jogo_carregado = 0;
+static int core_inicializado = 0;
+
+static void limpar_funcoes(void) {
+    core_set_environment=NULL; core_set_video=NULL; core_set_audio=NULL;
+    core_set_audio_batch=NULL; core_set_input_poll=NULL; core_set_input_state=NULL;
+    core_init=NULL; core_load_game=NULL; core_unload_game=NULL;
+    core_run_ptr=NULL; core_deinit=NULL; core_get_av_info=NULL;
+}
 
 extern void retro_input_poll_cb(void);
 extern int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id);
@@ -41,7 +53,10 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     if (cmd == RETRO_ENVIRONMENT_SET_GEOMETRY) {
         const struct retro_game_geometry *geometria =
             (const struct retro_game_geometry *)data;
-        if (!geometria) return false;
+        if (!geometria || !geometria->base_width || !geometria->base_height ||
+            geometria->base_width>4096 || geometria->base_height>4096 ||
+            !isfinite(geometria->aspect_ratio) || geometria->aspect_ratio<0.0f ||
+            geometria->aspect_ratio>16.0f) return false;
         proporcao_video = geometria->aspect_ratio > 0.0f
             ? geometria->aspect_ratio
             : (geometria->base_height > 0
@@ -51,6 +66,7 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     }
 
     if (cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT) {
+        if (!data) return false;
         enum retro_pixel_format *fmt = (enum retro_pixel_format *)data;
         if (*fmt == RETRO_PIXEL_FORMAT_XRGB8888) { formato_de_cor = SDL_PIXELFORMAT_ARGB8888; return true; }
         else if (*fmt == RETRO_PIXEL_FORMAT_RGB565) { formato_de_cor = SDL_PIXELFORMAT_RGB565; return true; }
@@ -98,6 +114,12 @@ bool init_core(const char* core_path) {
         return false;
     }
 
+    unsigned (*api_version)(void)=(unsigned (*)(void))GetProcAddress(core_dll,"retro_api_version");
+    if(!api_version || api_version()!=RETRO_API_VERSION) {
+        FreeLibrary(core_dll); core_dll=NULL; limpar_funcoes();
+        printf("Versao da API libretro incompativel.\n");
+        return false;
+    }
     core_set_environment = (void (*)(retro_environment_t))GetProcAddress(core_dll, "retro_set_environment");
     core_set_video = (void (*)(retro_video_refresh_t))GetProcAddress(core_dll, "retro_set_video_refresh");
     core_set_audio = (void (*)(retro_audio_sample_t))GetProcAddress(core_dll, "retro_set_audio_sample");
@@ -113,10 +135,11 @@ bool init_core(const char* core_path) {
 
     if (!core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
         !core_set_input_poll || !core_set_input_state || !core_init || !core_load_game ||
-        !core_run_ptr || !core_deinit || !core_get_av_info) {
+        !core_unload_game || !core_run_ptr || !core_deinit || !core_get_av_info) {
         printf("Erro: %s nao parece ser um nucleo libretro valido.\n", core_path);
         FreeLibrary(core_dll);
         core_dll = NULL;
+        limpar_funcoes();
         return false;
     }
 
@@ -127,11 +150,15 @@ bool init_core(const char* core_path) {
     core_set_input_poll(retro_input_poll_cb);
     core_set_input_state(retro_input_state_cb);
 
+    formato_de_cor=SDL_PIXELFORMAT_RGB555;
+    proporcao_video=0.0f;
     core_init();
+    core_inicializado=1;
     return true;
 }
 
 bool load_game(const char* game_path) {
+    if(!core_inicializado || !core_load_game || !game_path || !*game_path || jogo_carregado) return false;
     struct retro_game_info info = {0};
     info.path = game_path;
 
@@ -141,13 +168,11 @@ bool load_game(const char* game_path) {
         return false;
     }
 
-    fseek(file, 0, SEEK_END);
-    long tamanho = ftell(file);
-    rewind(file);
-
-    if (tamanho <= 0) {
+    if(fseek(file,0,SEEK_END)!=0) { fclose(file); return false; }
+    long tamanho=ftell(file);
+    if (tamanho <= 0 || tamanho > ROM_MAX_BYTES || fseek(file,0,SEEK_SET)!=0) {
         fclose(file);
-        printf("A ROM esta vazia ou ilegivel.\n");
+        printf("A ROM esta vazia, ilegivel ou excede 32 MiB.\n");
         return false;
     }
 
@@ -188,7 +213,7 @@ bool load_game(const char* game_path) {
 }
 
 void run_core(void) {
-    if (core_run_ptr) core_run_ptr();
+    if (core_inicializado && jogo_carregado && core_run_ptr) core_run_ptr();
 }
 
 /* Descarrega o jogo atual (se houver) e libera a memoria da ROM. */
@@ -201,11 +226,10 @@ void unload_game(void) {
 
 void close_core(void) {
     unload_game();
-    if (core_deinit && core_dll) core_deinit();
+    if (core_inicializado && core_deinit && core_dll) core_deinit();
+    core_inicializado=0;
     if (core_dll) FreeLibrary(core_dll);
     core_dll = NULL;
-    core_run_ptr = NULL;
-    core_deinit = NULL;
-    core_get_av_info = NULL;
+    limpar_funcoes();
     fps_core = 60.0;
 }
