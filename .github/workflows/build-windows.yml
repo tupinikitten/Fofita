@@ -115,6 +115,7 @@ jobs:
             mingw-w64-x86_64-sdl3
             git
             make
+            python
             zip
 
       - name: Obter avisos de licenca
@@ -169,6 +170,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/Fofita
           pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
+          : > build-dll-owners.tsv
           cp Fofita.exe dist/Fofita/
 
           # librashader: commit fixado, compilada neste workflow, com avisos.
@@ -245,6 +247,7 @@ jobs:
               exit 1
             }
             cp /mingw64/bin/SDL3.dll dist/Fofita/SDL3.dll
+            printf "SDL3.dll\t%s\n" "$(pacman -Qqo /mingw64/bin/SDL3.dll)" >> build-dll-owners.tsv
             queue+=(/mingw64/bin/SDL3.dll)
             echo "Incluida SDL3.dll: dependencia dinamica do sdl2-compat"
           fi
@@ -261,6 +264,7 @@ jobs:
                 name="${source##*/}"
                 if [ ! -f "dist/Fofita/$name" ]; then
                   cp "$source" "dist/Fofita/$name"
+                  printf "%s\t%s\n" "$name" "$(pacman -Qqo "$source")" >> build-dll-owners.tsv
                   queue+=("$source")
                   echo "Incluida dependencia: $name"
                 fi
@@ -391,6 +395,7 @@ jobs:
         run: |
           set -euo pipefail
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
+          python3 tools/gerar_sbom.py dist/Fofita build-dll-owners.tsv "$GITHUB_SHA"
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

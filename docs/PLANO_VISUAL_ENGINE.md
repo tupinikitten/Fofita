@@ -423,3 +423,6 @@ SEG-07 escrita temporária exclusiva e substituição de preferências, teste de
 
 ### Auditoria: etapa 8
 SEG-06 limites iniciais para imagens estáticas; limites pré-decode de dimensões e GIF animado ainda pendentes. CI e testes negativos dedicados pendentes.
+
+### Auditoria: etapa 9
+Inventário CycloneDX inicial de binários e origem MSYS2, com bloqueio de binário sem origem; CI pendente. Revisão CVE ainda pendente.
