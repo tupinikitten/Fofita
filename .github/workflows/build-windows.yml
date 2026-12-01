@@ -396,6 +396,7 @@ jobs:
           set -euo pipefail
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
           python3 tools/gerar_sbom.py dist/Fofita build-dll-owners.tsv "$GITHUB_SHA"
+          python3 tools/auditar_sbom.py dist/Fofita
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

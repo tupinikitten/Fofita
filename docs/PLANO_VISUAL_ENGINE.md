@@ -432,3 +432,6 @@ Três falhas de CI Windows com mesma causa: colisão de identificadores após in
 
 ### Auditoria: etapa 10a
 CI estabilização aprovado; pré-validação de PNG/JPEG/GIF e testes negativos, CI pendente. Consulta CVE ainda aberta.
+
+### Auditoria: etapa 10b
+CI imagens aprovado. Verificação de consistência do SBOM e triagem OSV automatizada, relatório no pacote; validação formal de schema e cobertura completa ainda pendentes.
