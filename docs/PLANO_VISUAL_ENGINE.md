@@ -444,3 +444,6 @@ Princípios obrigatórios de segurança registrados; correção de escape do wor
 
 ### Auditoria: etapa 12
 CI 11a aprovado, redução 31→11 componentes; PE 10 binários, ASLR/NX/alta entropia presentes. Triagem Cargo.lock e mapeamentos OSV adicionais implementados; CI pendente. Schema formal e auditoria independente ainda pendentes.
+
+### Auditoria: etapa 13
+CI Rust aprovado; 12 alertas em lockfile, coletar evidência de compilação efetiva. Inventário de legado registrado sem apagar evidências. CI pendente.

@@ -20,7 +20,7 @@ def query_batch(queries):
         raise ValueError("Quantidade de respostas divergente")
     return results
 
-def auditar(lock):
+def auditar(lock, compilados):
     rows=[]
     for p in lock["package"]:
         source=p.get("source","")
@@ -30,7 +30,7 @@ def auditar(lock):
         elif source.startswith("git+") and re.search(r"#[0-9a-f]{40}$",source):
             q={"commit":source.rsplit("#",1)[1]}
         rows.append({"name":p["name"],"version":p["version"],"source":source,
-                     "checksum":p.get("checksum"),"query":q,"ids":[],"status":"unmapped"})
+                     "checksum":p.get("checksum"),"build_observed": (p["name"],p["version"]) in compilados,"query":q,"ids":[],"status":"unmapped"})
     pending=[r for r in rows if r["query"]]
     for start in range(0,len(pending),50):
         batch=pending[start:start+50]
@@ -54,15 +54,26 @@ def auditar(lock):
                     r["error"]=type(exc).__name__
     return {"date":datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "source":"https://api.osv.dev/v1/querybatch",
-            "scope":"entire pinned Cargo.lock; includes optional and target-specific packages, actual linkage not verified",
+            "scope":"entire pinned Cargo.lock; includes optional and target-specific packages, compiler artifacts observed by name/version; not proof of runtime linkage",
             "results":rows}
 
 if __name__=="__main__":
     root=pathlib.Path(sys.argv[1])
-    with (root/"licenses/librashader/Cargo.lock").open("rb") as file:
-        report=auditar(tomllib.load(file))
+    base=root/"licenses/librashader"
+    metadata=json.loads((base/"cargo-metadata.json").read_text(encoding="utf-8"))
+    packages={p["id"]:(p["name"],p["version"]) for p in metadata["packages"]}
+    observed=set()
+    with (base/"cargo-build.jsonl").open(encoding="utf-8") as stream:
+        for line in stream:
+            obj=json.loads(line)
+            if obj.get("reason")=="compiler-artifact":
+                observed.add(obj["package_id"])
+    if not observed or observed-packages.keys():
+        raise ValueError("Inventario de compilacao incompleto")
+    with (base/"Cargo.lock").open("rb") as file:
+        report=auditar(tomllib.load(file),{packages[i] for i in observed})
     (root/"RUST-VULNERABILITY-REVIEW.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     for r in report["results"]:
         if r["status"]!="no_matches_coverage_unknown":
-            print("Rust",r["name"],r["version"],r["status"],",".join(r["ids"]))
+            print("Rust",r["name"],r["version"],r["status"],"compiled="+str(r["build_observed"]),",".join(r["ids"]))
     print("Rust summary", {s:sum(r["status"]==s for r in report["results"]) for s in sorted({r["status"] for r in report["results"]})})

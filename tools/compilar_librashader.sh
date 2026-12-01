@@ -23,9 +23,12 @@ cmp <(tr -d '\r' < "$FONTE/include/librashader.h") \
   echo "::error::header versionado difere do codigo fixado"; exit 1; }
 
 rustup toolchain install "$TOOLCHAIN" --profile minimal --target "$ALVO"
+mkdir -p "$DESTINO"
+DESTINO=$(cd "$DESTINO" && pwd)
 (cd "$FONTE" && RUSTFLAGS="-C target-feature=+crt-static" \
   cargo "+$TOOLCHAIN" build --locked -p librashader-capi --profile optimized \
-    --target "$ALVO" --no-default-features --features runtime-opengl)
+    --target "$ALVO" --no-default-features --features runtime-opengl --message-format=json-render-diagnostics) > "$DESTINO/cargo-build.jsonl"
+(cd "$FONTE" && cargo "+$TOOLCHAIN" metadata --locked --format-version 1 --filter-platform "$ALVO" --no-default-features --features librashader-capi/runtime-opengl) > "$DESTINO/cargo-metadata.json"
 test -z "$(git -C "$FONTE" status --porcelain --untracked-files=no)" || {
   echo "::error::a fonte do librashader foi modificada"; exit 1; }
 mkdir -p "$DESTINO"

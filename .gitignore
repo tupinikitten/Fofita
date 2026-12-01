@@ -48,3 +48,9 @@ Thumbs.db
 # Configuracao local do menu (consoles ocultos)
 fofita_menu.cfg
 fofita_cores.cfg
+
+# Binarios locais: obter por build documentada, nao versionar novos
+*.exe
+*.dll
+*.a
+*.lib
