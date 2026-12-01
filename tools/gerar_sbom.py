@@ -11,6 +11,7 @@ def gerar(root, owners, commit):
                     (root / "BUILD-PACKAGES.txt").read_text(encoding="utf-8").splitlines() if line)
     mapping = dict(line.split("\t", 1) for line in owners.read_text(encoding="utf-8").splitlines() if line)
     known = {
+        "SDL2_image.dll": ("SDL2_image", "2.8.12", "https://github.com/libsdl-org/SDL_image"),
         "Fofita.exe": ("Fofita", commit, "https://github.com/tupinikitten/Fofita"),
         "librashader.dll": ("librashader", "0.12.0", "https://github.com/SnowflakePowered/librashader"),
         "cores/fceumm_libretro.dll": ("FCEUmm", "fb919fb6fa881aaa6279b765d480220579e5c606", "https://github.com/libretro/libretro-fceumm"),

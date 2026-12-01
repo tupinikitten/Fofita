@@ -111,7 +111,10 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-SDL2_image
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-libpng
+            mingw-w64-x86_64-libjpeg-turbo
             mingw-w64-x86_64-sdl3
             git
             make
@@ -138,6 +141,31 @@ jobs:
 
       - name: Testes sem GPU (Windows)
         run: bash tests/run_unit.sh
+
+      - name: Compilar SDL2_image minimo (PNG JPEG GIF)
+        env:
+          SDL_IMAGE_COMMIT: 12cb2e40330d256d9b1329647be8f366546d715c
+        run: |
+          set -euo pipefail
+          src="$(cygpath -u "$RUNNER_TEMP")/sdl-image"
+          git init "$src"
+          git -C "$src" fetch --depth 1 https://github.com/libsdl-org/SDL_image.git "$SDL_IMAGE_COMMIT"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$SDL_IMAGE_COMMIT"
+          opts=()
+          for fmt in AVIF BMP JXL LBM PCX PNM QOI SVG TGA TIF WEBP XCF XPM XV; do opts+=("-DSDL2IMAGE_$fmt=OFF"); done
+          cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$(cygpath -m /mingw64)" \
+            -DBUILD_SHARED_LIBS=ON -DSDL2IMAGE_VENDORED=OFF -DSDL2IMAGE_STRICT=ON \
+            -DSDL2IMAGE_DEPS_SHARED=OFF -DSDL2IMAGE_BACKEND_STB=OFF \
+            -DSDL2IMAGE_BACKEND_WIC=OFF -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF \
+            -DSDL2IMAGE_INSTALL=ON -DSDL2IMAGE_PNG=ON -DSDL2IMAGE_JPG=ON -DSDL2IMAGE_GIF=ON "${opts[@]}"
+          cmake --build "$src/build" --parallel 4
+          cmake --install "$src/build"
+          test -s /mingw64/bin/SDL2_image.dll
+          mkdir -p image-notice
+          cp "$src/LICENSE.txt" image-notice/
+          printf 'source=https://github.com/libsdl-org/SDL_image\ncommit=%s\nformats=PNG JPEG GIF\n' "$SDL_IMAGE_COMMIT" > image-notice/BUILD.txt
 
       - name: Compilar Fofita
         run: |
@@ -172,6 +200,9 @@ jobs:
           pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           : > build-dll-owners.tsv
           cp Fofita.exe dist/Fofita/
+          cp /mingw64/bin/SDL2_image.dll dist/Fofita/
+          mkdir -p dist/Fofita/licenses/SDL2_image
+          cp image-notice/* dist/Fofita/licenses/SDL2_image/
 
           # librashader: commit fixado, compilada neste workflow, com avisos.
           cp lr-dist/librashader.dll dist/Fofita/
@@ -232,7 +263,7 @@ jobs:
           # Dependencias PE/Windows (nao usar ldd: ele pode nao encontrar
           # DLLs quando o EXE e analisado no ambiente MSYS2).
           # Percorre tambem as dependencias das DLLs copiadas e dos cores.
-          queue=(Fofita.exe dist/Fofita/librashader.dll)
+          queue=(Fofita.exe dist/Fofita/librashader.dll dist/Fofita/SDL2_image.dll)
           while IFS= read -r -d '' core; do
             queue+=("$core")
           done < <(find dist/Fofita/cores -type f -iname '*.dll' -print0 2>/dev/null || true)
@@ -297,6 +328,9 @@ jobs:
           fi
           # O OpenGL deve ser o do driver do usuario, nunca um renderizador por software.
           test ! -e dist/Fofita/opengl32.dll || { echo "::error::opengl32.dll nao pode ser distribuida"; exit 1; }
+          if find dist/Fofita -type f \\( -iname "*jxl*.dll" -o -iname "*avif*.dll" -o -iname "*webp*.dll" -o -iname "*tiff*.dll" \\) | grep -q .; then
+            echo "::error::Codec nao requerido no pacote"; exit 1
+          fi
           echo "Pacote final preparado:"
           find dist/Fofita -maxdepth 1 -type f -printf '%f\n' | sort
 

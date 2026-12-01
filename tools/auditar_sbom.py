@@ -86,6 +86,8 @@ def auditar(bom):
                 q={"package":{"ecosystem":"GIT","name":upstream},"version":v}
         elif name in {"FCEUmm","Brickboy DMG"}:
             q={"commit":version}
+        elif name=="SDL2_image":
+            q={"commit":"12cb2e40330d256d9b1329647be8f366546d715c"}
         elif name=="librashader":
             q={"commit":"87e8a97b50516d997defeaa168173dcd185d4022"}
         row={"name":name,"version":version,"query":q,"status":"unmapped","ids":[]}
