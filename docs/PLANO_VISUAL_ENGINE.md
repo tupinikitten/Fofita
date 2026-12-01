@@ -447,3 +447,6 @@ CI 11a aprovado, redução 31→11 componentes; PE 10 binários, ASLR/NX/alta en
 
 ### Auditoria: etapa 13
 CI Rust aprovado; 12 alertas em lockfile, coletar evidência de compilação efetiva. Inventário de legado registrado sem apagar evidências. CI pendente.
+
+### Auditoria: etapa 15
+CI 13 aprovado; usuária confirmou testes manuais sem regressões e sem novo alerta Defender. Triagem RustSec: 3 avisos de manutenção e 1 vulnerabilidade (crossbeam-epoch). Atualização precisa para 0.9.20 no lockfile do build, preservar diff e lockfile efetivo. CI pendente. Não equivale a parecer antimalware.

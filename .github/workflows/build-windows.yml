@@ -209,7 +209,7 @@ jobs:
           cp lr-dist/librashader.dll dist/Fofita/
           mkdir -p dist/Fofita/licenses/librashader
           cp avisos/* dist/Fofita/licenses/librashader/
-          cp lr-dist/cargo-build.jsonl lr-dist/cargo-metadata.json dist/Fofita/licenses/librashader/
+          cp lr-dist/cargo-build.jsonl lr-dist/cargo-metadata.json lr-dist/Cargo.lock lr-dist/Cargo.lock.patch dist/Fofita/licenses/librashader/
           cp -a shaders dist/Fofita/
           # Fonte externa fixada; copiar somente assets e documentos, sem executar codigo upstream.
           bb="$(cygpath -u "$RUNNER_TEMP")/brickboy-dmg"
