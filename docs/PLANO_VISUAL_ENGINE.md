@@ -453,3 +453,6 @@ CI 13 aprovado; usuária confirmou testes manuais sem regressões e sem novo ale
 
 ### Auditoria: etapa 16
 Limpeza dos arquivos legados do checkout e atualização das instruções de build; histórico preservado. CI pendente.
+
+### Auditoria: etapa 17
+Validação formal CycloneDX 1.6 via schemas oficiais fixados em 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7 (tag 1.6.1), JSON Schema Draft7, referências locais; CI pendente. Não equivale a cobertura completa.

@@ -77,3 +77,6 @@ CI 46549744625 aprovado. Usuária relatou testes funcionais OK e ausência de no
 
 ## Etapa 16 — limpeza do checkout
 Workflow revisado: compila Fofita, SDL2_image, FCEUmm e librashader de fontes registradas e não copia ROMs antigas. Retirada dos 67 arquivos binários/ROM inventariados da árvore atual; histórico intacto. Atualizado DESENVOLVIMENTO.md. Sem execução dos arquivos antigos, sem alteração de outras branches. CI do Crossbeam 46556281453 em andamento na consulta inicial; novo CI pendente. Remoção do checkout não equivale a expurgo histórico. Validação formal SBOM ainda pendente.
+
+## Etapa 17 — validação formal SBOM
+Na consulta inicial, CI 46556281453 com librashader aprovado e Windows em execução; CI 46556958567 ainda em execução. Schema CycloneDX oficial tag 1.6.1, commit 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7 verificado; bom-1.6.schema.json e referências spdx/jsf locais. Novo script valida JSON Schema Draft7 e bloqueia empacotamento se inválido, sem resolver referências remotas. python-jsonschema é ferramenta de build, não distribuída no app; versão do pacote ainda variável. Relatório SBOM-VALIDATION.txt apenas após validação. CI pendente; conformidade não prova completude nem segurança. Fonte https://github.com/CycloneDX/specification/tree/1.6.1/schema .
