@@ -83,3 +83,6 @@ Na consulta inicial, CI 46556281453 com librashader aprovado e Windows em execu�
 
 ## Etapa 18 — consolidação operacional
 CI 46556281453 aprovado; relatório Rust 11 alertas, 449 sem correspondência, 19 sem mapeamento, sem RUSTSEC-2026-0204; três avisos de manutenção observados na compilação. CI 46556958567 e 46557232512 em andamento na consulta. Relatório consolidado em docs/ENCERRAMENTO_AUDITORIA.md; encerramento condicionado a aprovação das últimas builds e sem regressão relevante. Distribuição pública bloqueada. Não ampliar escopo sem achado relevante.
+
+## Etapa 19 — corrigir ambiente de validação
+CI limpeza 46556958567 aprovado; CI schema 46557232512 e 46557895897 falharam na instalação: python-jsonschema inexistente no repositório MSYS. Catálogo oficial https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-python-jsonschema confirma pacote UCRT64. Usar explicitamente seu Python apenas para validação, sem mudar compilador do aplicativo ou distribuir Python. CI pendente.

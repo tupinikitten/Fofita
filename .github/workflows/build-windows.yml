@@ -120,7 +120,7 @@ jobs:
             git
             make
             python
-            python-jsonschema
+            mingw-w64-ucrt-x86_64-python-jsonschema
             zip
 
       - name: Obter avisos de licenca
@@ -438,7 +438,7 @@ jobs:
           git -C "$schema" fetch --depth 1 https://github.com/CycloneDX/specification.git 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
           git -C "$schema" checkout --detach FETCH_HEAD
           test "$(git -C "$schema" rev-parse HEAD)" = 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
-          python3 tools/validar_cyclonedx.py dist/Fofita/SBOM.cdx.json "$schema/schema"
+          /ucrt64/bin/python.exe tools/validar_cyclonedx.py dist/Fofita/SBOM.cdx.json "$schema/schema"
           printf "CycloneDX 1.6 schema validation passed; schema commit 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7\n" > dist/Fofita/SBOM-VALIDATION.txt
           python3 tools/auditar_sbom.py dist/Fofita
           python3 tools/inventario_pe.py dist/Fofita
