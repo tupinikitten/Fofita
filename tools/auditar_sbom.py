@@ -62,6 +62,7 @@ UPSTREAM = {
     "sdl2-compat":"https://github.com/libsdl-org/sdl2-compat",
     "sdl3":"https://github.com/libsdl-org/SDL",
     "sdl2-image":"https://github.com/libsdl-org/SDL_image",
+    "libiconv":"https://git.savannah.gnu.org/git/libiconv.git",
     "libpng":"https://github.com/pnggroup/libpng",
     "libjpeg-turbo":"https://github.com/libjpeg-turbo/libjpeg-turbo",
     "libwebp":"https://chromium.googlesource.com/webm/libwebp",
@@ -84,7 +85,7 @@ def auditar(bom):
             v=version.rsplit("-",1)[0]
             if upstream and re.fullmatch(r"[0-9]+(?:\.[0-9]+)+",v):
                 q={"package":{"ecosystem":"GIT","name":upstream},"version":v}
-        elif name in {"FCEUmm","Brickboy DMG"}:
+        elif name in {"FCEUmm","Brickboy DMG","Fofita"}:
             q={"commit":version}
         elif name=="SDL2_image":
             q={"commit":"12cb2e40330d256d9b1329647be8f366546d715c"}

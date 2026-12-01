@@ -441,3 +441,6 @@ Reduzir codecs SDL2_image para PNG/JPEG/GIF, fonte fixada, SBOM/OSV ajustados, b
 
 ### Auditoria: etapa 11a
 Princípios obrigatórios de segurança registrados; correção de escape do workflow e inventário PE estático automatizado. CI pendente, comparação efetiva ainda não realizada.
+
+### Auditoria: etapa 12
+CI 11a aprovado, redução 31→11 componentes; PE 10 binários, ASLR/NX/alta entropia presentes. Triagem Cargo.lock e mapeamentos OSV adicionais implementados; CI pendente. Schema formal e auditoria independente ainda pendentes.
