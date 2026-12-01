@@ -54,3 +54,5 @@ fofita_cores.cfg
 *.dll
 *.a
 *.lib
+
+/preview-local/

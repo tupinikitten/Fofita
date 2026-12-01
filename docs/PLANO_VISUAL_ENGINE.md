@@ -462,3 +462,6 @@ Consolidação operacional em docs/ENCERRAMENTO_AUDITORIA.md. Crossbeam aprovado
 
 ### Auditoria: etapa 20
 CI final 46683801106 aprovado, schema validado; limpeza e correção Rust aprovadas. Encerramento técnico registrado. Próxima implementação V2.5c: prévia animada original com shader real e janela de edição. Teste manual final pendente. Front e back têm auditorias independentes; integração futura do front somente após conclusão da janela e auditorias, em branch separada. Main intacta.
+
+### V2.5c — primeira microcena interativa
+Cena original procedural 160x144, movimento A/D e pulo W, água animada, preview em coluna lateral quando há largura suficiente. Quatro níveis de cinza antes de shader DMG real; parâmetros temporários restaurados após cada quadro. Pet PNG local opcional até 32x32, fallback original; não distribuir Sierraassets nem Minifantasy, licença restringe extração/redistribuição. Cenário temporário e composição sujeitos a refinamento. CI e testes manuais pendentes; medir custo do readback, verificar cancelamento e layout compacto (sem preview nesta primeira versão). Não altera outras branches.

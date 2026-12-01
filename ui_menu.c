@@ -1,4 +1,5 @@
 #include "imagem_segura.h"
+#include "previa_cena.h"
 #include "ui_menu.h"
 #include "config_atomica.h"
 #include "ui_text.h"
@@ -163,6 +164,7 @@ static int *efeito_campo(int foco_atual) {
     return foco_atual==2?&a->ghost:foco_atual==3?&a->grade:&a->sombra;
 }
 static void efeito_voltar(void) {
+    previa_cena_fechar(); shader_fechar(); shader_limpar_falha();
     efeito_dropdown=0; tela_configuracoes=2; opcao_configuracoes=1; total_opcoes_config=4;
 }
 
@@ -1000,6 +1002,7 @@ int ui_menu_init(void) {
 }
 
 void ui_menu_fechar(void) {
+    previa_cena_fechar();
     cores_ui_liberar();
     for (int i = 0; i < total_itens; ++i)
         if (itens[i].icone) SDL_DestroyTexture(itens[i].icone);
@@ -1379,7 +1382,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                     efeito_modo=shader_temporal(video_shader)?video_shader:SHADER_NENHUM;
                     efeito_ultimo_dmg=efeito_lcd()?efeito_modo:SHADER_DMG_ORIGINAL;
                     memcpy(efeito_dmg,dmg_ajustes,sizeof(efeito_dmg));
-                    efeito_foco=efeito_dropdown=0; tela_configuracoes=3;
+                    efeito_foco=efeito_dropdown=0; tela_configuracoes=3; previa_cena_reset();
                     return MENU_ACAO_NENHUMA;
                 case 2: video_proporcao=video_escala=video_shader=0; video_filtro=VIDEO_FILTRO_SHARP; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); shader_limpar_falha(); break;
                 case 3: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
@@ -1572,11 +1575,12 @@ static SDL_Rect menu_modal_geometria(MenuModal m,int vw,int vh,int *passo) {
     return (SDL_Rect){(vw-largura)/2,(vh-altura)/2,largura,altura};
 }
 /* Geometria compartilhada do editor: dropdown sobreposto, setas e sliders reais. */
-typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta, slider[3]; } EfeitoLayout;
+typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta, slider[3], previa; } EfeitoLayout;
 static EfeitoLayout efeito_layout(int vw,int vh) {
     EfeitoLayout g={0};
-    int w=vw-48; if(w>640) w=640;
-    int h=efeito_lcd()?570:250; if(h>vh-32) h=vh-32;
+    int w=vw-48; if(w>1000) w=1000;
+    int lado=w>=780;
+    int h=(efeito_lcd()||lado)?570:250; if(h>vh-32) h=vh-32;
     if(w<240 || h<160) return g;
     g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};
     /* Reservar cabecalho e rodape antes de distribuir as linhas.
@@ -1585,10 +1589,12 @@ static EfeitoLayout efeito_layout(int vw,int vh) {
     int disponivel=h-100;
     if(disponivel<n*24+extra) extra=0;
     int passo=(disponivel-extra)/n;
+    int largura=lado?w-390:w-40;
+    if(lado) g.previa=(SDL_Rect){g.painel.x+w-350,g.painel.y+90,320,288};
     int y=g.painel.y+54;
     for(int i=0;i<n;++i) {
         int altura=passo+(efeito_lcd()&&i==1?extra:0);
-        g.linha[i]=(SDL_Rect){g.painel.x+20,y,w-40,altura-6};
+        g.linha[i]=(SDL_Rect){g.painel.x+20,y,largura,altura-6};
         y+=altura;
     }
     SDL_Rect l=g.linha[1]; int aw=l.h<40?l.h:40;
@@ -2346,6 +2352,11 @@ void ui_menu_desenhar(void) {
                 ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,aplicar?e.botao_tinta:e.tinta,sem);
             }
             if(!efeito_dropdown && i==efeito_foco) contorno_selecao(l,10,e.destaque);
+        }
+        if(g.previa.w) {
+            DmgAjustes a=efeito_lcd()?efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL]:(DmgAjustes){20,62,34};
+            int ok=previa_cena_desenhar(renderer,g.previa,efeito_modo,a);
+            ui_texto_desenhar_centro(ok?"A/D: andar   W: pular":"Previa sem efeito (falha)",g.previa.x+g.previa.w/2,g.previa.y+g.previa.h+12,1,e.suave,sem);
         }
         if(efeito_dropdown) {
             for(int i=0;i<2;++i) {
