@@ -8,7 +8,8 @@
 #define PH 144
 static Uint32 pixels[PW*PH];
 static SDL_Texture *tex;
-static SDL_Surface *pet;
+static SDL_Surface *pet, *atlas;
+static int direcao;
 static int tentou, x=76, y=0, vel=0, acumulado;
 static Uint32 anterior, fase;
 static int pulo_anterior;
@@ -22,15 +23,44 @@ static Uint32 rgb(unsigned r,unsigned g,unsigned b) {
 void previa_cena_fechar(void) {
     if(tex) SDL_DestroyTexture(tex);
     if(pet) SDL_FreeSurface(pet);
-    tex=NULL; pet=NULL; tentou=0;
+    if(atlas) SDL_FreeSurface(atlas);
+    tex=NULL; pet=NULL; atlas=NULL; tentou=0;
 }
 void previa_cena_reset(void) {
-    previa_cena_fechar(); x=76; y=vel=acumulado=0; anterior=SDL_GetTicks(); fase=0; pulo_anterior=0;
+    previa_cena_fechar(); x=76; y=vel=acumulado=0; anterior=SDL_GetTicks(); fase=0; pulo_anterior=0; direcao=0;
+}
+/* Atlas fixo: fundo 160x144 e quadros 16x16. */
+static void sprite(int sx,int sy,int dx,int dy) {
+    for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
+        Uint32 v;
+        memcpy(&v,(const Uint8*)atlas->pixels+(sy+j)*atlas->pitch+(sx+i)*4,4);
+        if((v>>24)>=128) bloco(dx+i,dy+j,1,1,v|0xff000000u);
+    }
+}
+static int sprout_desenhar(int andando) {
+    if(!atlas || SDL_LockSurface(atlas)!=0) return 0;
+    for(int j=0;j<PH;++j)
+        memcpy(pixels+j*PW,(const Uint8*)atlas->pixels+j*atlas->pitch,PW*4);
+    for(int i=0;i<3;++i) bloco(13+(int)((fase/5+i*17)%30),36+i*7,5,1,rgb(224,239,204));
+    unsigned t=(fase/4)%56;
+    int galinha=80+(int)(t<28?t:56-t);
+    sprite((int)(fase/10%4)*16,192,galinha,63);
+    bloco(x+3,101,10,2,rgb(112,155,100));
+    int linha=andando||y?direcao:0;
+    int quadro=andando?(int)(fase/7%4):(int)(fase/35%2);
+    sprite(quadro*16,144+linha*16,x,101-y-16);
+    SDL_UnlockSurface(atlas);
+    return 1;
 }
 int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes,int foco) {
     if(!r || area.w<1 || area.h<1) return 0;
     if(!tentou) {
         tentou=1;
+        SDL_Surface *a=imagem_carregar("ui/preview/scene.png");
+        if(a) {
+            if(a->w==PW && a->h==208) atlas=SDL_ConvertSurfaceFormat(a,SDL_PIXELFORMAT_RGBA32,0);
+            SDL_FreeSurface(a);
+        }
         SDL_Surface *s=imagem_carregar("preview-local/pet.png");
         if(s) {
             if(s->w<=32 && s->h<=32) pet=SDL_ConvertSurfaceFormat(s,SDL_PIXELFORMAT_RGBA32,0);
@@ -42,6 +72,7 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     int esquerda=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_LEFT);
     int direita=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_RIGHT);
     int pulo=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_A);
+    if(esquerda!=direita) direcao=esquerda?1:2;
     if(pulo && !pulo_anterior && y==0) vel=8;
     pulo_anterior=pulo;
     while(acumulado>=16) {
@@ -50,6 +81,7 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
         if(direita && x<132) x++;
         if(vel || y) { y+=vel; vel--; if(y<=0){y=0;vel=0;} }
     }
+    if(!sprout_desenhar(esquerda!=direita)) {
     bloco(0,0,PW,PH,rgb(174,204,170));
     bloco(0,0,PW,22,rgb(225,218,190));
     for(int i=0;i<PW;i+=16) {
@@ -82,6 +114,7 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
         bloco(x+5,py-9,2,2,rgb(47,49,48));
         bloco(x+12,py-9,2,2,rgb(47,49,48));
         bloco(x+7,py-5,4,2,rgb(145,92,84));
+    }
     }
     int lcd=shader_temporal(modo);
     if(lcd) for(int i=0;i<PW*PH;i++) {

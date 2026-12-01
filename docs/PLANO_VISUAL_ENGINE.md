@@ -468,3 +468,6 @@ Cena original procedural 160x144, movimento A/D e pulo W, água animada, preview
 
 ### V2.5c.1 — layout e controles
 CI 46717917208 aprovado. Preservar exatamente as três paletas DMG. Layout inspirado no mockup: seletor superior direito, moldura da prévia, aplicar/cancelar no rodapé amplo; modo compacto anterior mantido. Entrada compartilhada com input_joypad: setas/D-pad e X/botão A, apenas com foco na prévia (clique/Tab, Esc retorna). Sprout Lands Basic Pack de Cup Nooble selecionado como conteúdo temporário não comercial, crédito e termos obrigatórios; não incluir pack integral. Cena ainda procedural nesta etapa; seleção e importação de sprites pendentes. CI e testes manuais pendentes, em especial foco, dimensões e desempenho. Sem novas dependências.
+
+### V2.5c.2 — microcena Sprout Lands
+CI layout 46757987364 aprovado. Composição temporária 160x144 com atlas exclusivo 160x208 de personagem e galinha (Sprout Lands Basic Pack, Cup Nooble). Água animada, direção/idle/caminhada/pulo com controles compartilhados. PNG com dimensões exatas, fallback procedural, liberação ao fechar. Termos e crédito em ui/preview/LICENSE.txt. Paletas preservadas. CI e inspeção visual pendentes. Sem nova dependência. Não distribuir comercialmente; substituir conteúdo temporário antes de mudança de licença.
