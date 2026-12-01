@@ -450,3 +450,6 @@ CI Rust aprovado; 12 alertas em lockfile, coletar evidência de compilação efe
 
 ### Auditoria: etapa 15
 CI 13 aprovado; usuária confirmou testes manuais sem regressões e sem novo alerta Defender. Triagem RustSec: 3 avisos de manutenção e 1 vulnerabilidade (crossbeam-epoch). Atualização precisa para 0.9.20 no lockfile do build, preservar diff e lockfile efetivo. CI pendente. Não equivale a parecer antimalware.
+
+### Auditoria: etapa 16
+Limpeza dos arquivos legados do checkout e atualização das instruções de build; histórico preservado. CI pendente.

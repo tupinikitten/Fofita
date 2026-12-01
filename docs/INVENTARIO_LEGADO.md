@@ -1,6 +1,7 @@
 # Inventário de arquivos legados
 
-Snapshot `b78c087e84262de2e7f32dd4852e1aa580e6a4eb`. Git blob SHA-1, não SHA-256. Arquivos rastreados no checkout, não equivalentes ao pacote CI. Não executar. Preservar evidência; remoção posterior em commit separado, sem reescrever histórico. ROM comercial exige revisão de autorização.\n
+Snapshot `b78c087e84262de2e7f32dd4852e1aa580e6a4eb`. Git blob SHA-1, não SHA-256. Arquivos rastreados no checkout, não equivalentes ao pacote CI. Não executar. Preservar evidência; remoção posterior em commit separado, sem reescrever histórico. ROM comercial exige revisão de autorização.
+
 | Caminho | Bytes | Git blob |
 |---|---:|---|
 | `Fofita.exe` | 149085 | `6617782dff23a5b1616bf7d40e0dfcd8936f5200` |
@@ -72,3 +73,6 @@ Snapshot `b78c087e84262de2e7f32dd4852e1aa580e6a4eb`. Git blob SHA-1, não SHA-25
 | `zlib1.dll` | 128488 | `5bed54327f0a5d9dd80cd0fb2bc40d54ec213ae8` |
 
 Total: 67 arquivos, 95462043 bytes. Origem individual ainda não validada.
+
+## Retirada do checkout
+Os 67 arquivos inventariados foram retirados da árvore atual da feature/visual-engine; histórico anterior preservado sem force-push. O workflow fornece os binários necessários. A retirada da ROM do checkout não a apaga de commits antigos ou outras branches; eventual saneamento de histórico requer decisão separada. CI pendente.
