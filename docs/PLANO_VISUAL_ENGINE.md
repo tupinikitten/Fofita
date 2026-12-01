@@ -456,3 +456,6 @@ Limpeza dos arquivos legados do checkout e atualização das instruções de bui
 
 ### Auditoria: etapa 17
 Validação formal CycloneDX 1.6 via schemas oficiais fixados em 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7 (tag 1.6.1), JSON Schema Draft7, referências locais; CI pendente. Não equivale a cobertura completa.
+
+### Auditoria: etapa 18
+Consolidação operacional em docs/ENCERRAMENTO_AUDITORIA.md. Crossbeam aprovado; faltam CI de limpeza/schema e confirmação de regressão. Retomar V2.5c após critérios de encerramento, com revisão incremental permanente; distribuição pública ainda bloqueada.

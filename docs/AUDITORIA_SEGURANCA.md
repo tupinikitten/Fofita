@@ -80,3 +80,6 @@ Workflow revisado: compila Fofita, SDL2_image, FCEUmm e librashader de fontes re
 
 ## Etapa 17 — validação formal SBOM
 Na consulta inicial, CI 46556281453 com librashader aprovado e Windows em execução; CI 46556958567 ainda em execução. Schema CycloneDX oficial tag 1.6.1, commit 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7 verificado; bom-1.6.schema.json e referências spdx/jsf locais. Novo script valida JSON Schema Draft7 e bloqueia empacotamento se inválido, sem resolver referências remotas. python-jsonschema é ferramenta de build, não distribuída no app; versão do pacote ainda variável. Relatório SBOM-VALIDATION.txt apenas após validação. CI pendente; conformidade não prova completude nem segurança. Fonte https://github.com/CycloneDX/specification/tree/1.6.1/schema .
+
+## Etapa 18 — consolidação operacional
+CI 46556281453 aprovado; relatório Rust 11 alertas, 449 sem correspondência, 19 sem mapeamento, sem RUSTSEC-2026-0204; três avisos de manutenção observados na compilação. CI 46556958567 e 46557232512 em andamento na consulta. Relatório consolidado em docs/ENCERRAMENTO_AUDITORIA.md; encerramento condicionado a aprovação das últimas builds e sem regressão relevante. Distribuição pública bloqueada. Não ampliar escopo sem achado relevante.
