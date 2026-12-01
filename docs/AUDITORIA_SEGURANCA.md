@@ -86,3 +86,6 @@ CI 46556281453 aprovado; relatório Rust 11 alertas, 449 sem correspondência, 1
 
 ## Etapa 19 — corrigir ambiente de validação
 CI limpeza 46556958567 aprovado; CI schema 46557232512 e 46557895897 falharam na instalação: python-jsonschema inexistente no repositório MSYS. Catálogo oficial https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-python-jsonschema confirma pacote UCRT64. Usar explicitamente seu Python apenas para validação, sem mudar compilador do aplicativo ou distribuir Python. CI pendente.
+
+## Etapa 20 — encerramento técnico
+CI 46683801106 aprovado integralmente, schema CycloneDX validado no log Windows 142776118113. CI limpeza 46556958567 aprovado. Rust permanece 11/449/19, sem retorno do alerta Crossbeam. Encerrada fase corretiva técnica, com teste manual final pendente e bloqueio de distribuição pública mantido. Retomar V2.5c sob revisão incremental.

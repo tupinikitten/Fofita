@@ -30,3 +30,6 @@ Data de referência: 30/11/2026 (Recife). Escopo exclusivo: feature/visual-engin
 
 ## Decisão
 Escopo corretivo operacional em fase de encerramento, condicionado aos critérios acima. Nenhuma nova funcionalidade foi introduzida nesta consolidação. Manter docs/ROTINA_REVISAO.md como regra permanente.
+
+## Confirmação de encerramento técnico — 01/12/2026
+CI 46556958567 (limpeza) e CI 46683801106 (schema corrigido) concluídos com sucesso em todos jobs. Log Windows 142776118113 confirma `CycloneDX 1.6: schema validado`; Rust: 11 matches_review, 449 no_matches_coverage_unknown, 19 unmapped. Correção Crossbeam permanece aprovada. Todos os critérios automatizados desta fase foram cumpridos. Encerrada a fase corretiva técnica; teste manual da build final ainda pendente, mantendo proteção ativa e sem executar em caso de alerta. Retomar implementação V2.5c em desenvolvimento, com validação manual antes de aprovar a nova build funcional. Distribuição pública continua bloqueada pelas pendências já registradas. Não é parecer antimalware.
