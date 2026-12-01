@@ -1595,10 +1595,12 @@ static EfeitoLayout efeito_layout(int vw,int vh) {
     int disponivel=h-100;
     if(disponivel<n*24+extra) extra=0;
     int passo=(disponivel-extra)/n;
-    int largura=lado?w*55/100-30:w-40;
+    int largura=lado?w*50/100-30:w-40;
     if(lado) {
-        int pw=w-largura-92; if(pw>480) pw=480;
+        int pw=w-largura-92; if(pw>640) pw=640;
         int ph=pw*144/160; if(ph>h-188) {ph=h-188; pw=ph*160/144;}
+        /* Escala inteira da cena 160x144: pixels do mesmo tamanho, sem sobras. */
+        if(pw>=160) {pw=pw/160*160; ph=pw/160*144;}
         int px=g.painel.x+largura+40+(w-largura-60-pw)/2;
         g.previa=(SDL_Rect){px,g.painel.y+96,pw,ph};
         g.moldura=(SDL_Rect){px-14,g.previa.y-25,pw+28,ph+38};
@@ -2380,7 +2382,6 @@ void ui_menu_desenhar(void) {
             ui_texto_desenhar_centro("FOFITA LCD",g.previa.x+g.previa.w/2,g.previa.y-18,1,e.tinta,sem);
             int ok=previa_cena_desenhar(renderer,g.previa,efeito_modo,a,efeito_previa_foco);
             if(efeito_previa_foco) contorno_selecao(g.moldura,16,e.destaque);
-            ui_texto_desenhar_centro("Previa ao vivo",g.previa.x+g.previa.w/2,g.moldura.y-18,1,e.tinta,sem);
             ui_texto_desenhar_centro(ok?(efeito_previa_foco?"Setas: andar  X: pular  Esc: sair":"Clique ou Tab para jogar"):"Previa sem efeito (falha)",g.previa.x+g.previa.w/2,g.moldura.y+g.moldura.h+6,1,e.suave,sem);
         } else {
             efeito_previa_foco=0;

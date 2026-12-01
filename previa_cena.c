@@ -1,4 +1,5 @@
 #include "previa_cena.h"
+#include "previa_mundo.h"
 #include "shader_manager.h"
 #include "input.h"
 #include "libretro.h"
@@ -6,19 +7,22 @@
 #include <string.h>
 #define PW 160
 #define PH 144
+#define NGALINHAS 3
+#define MAX_ESCALA 4
 static Uint32 pixels[PW*PH];
 static SDL_Texture *tex;
 static SDL_Surface *pet, *atlas;
-static int direcao;
-static int tentou, x=76, y=0, vel=0, acumulado;
+static int tentou;
+/* Jogador: px = centro, py = base dos pes no mundo; alt = altura do pulo. */
+static int px, py, alt, vel, direcao, lado, acumulado, pulo_anterior;
 static Uint32 anterior, fase;
-static int pulo_anterior;
+
+static Uint32 rgb(unsigned r,unsigned g,unsigned b) {
+    return 0xff000000u|(b<<16)|(g<<8)|r;
+}
 static void bloco(int a,int b,int w,int h,Uint32 cor) {
     for(int j=b;j<b+h;j++) for(int i=a;i<a+w;i++)
         if(i>=0 && i<PW && j>=0 && j<PH) pixels[j*PW+i]=cor;
-}
-static Uint32 rgb(unsigned r,unsigned g,unsigned b) {
-    return 0xff000000u|(b<<16)|(g<<8)|r;
 }
 void previa_cena_fechar(void) {
     if(tex) SDL_DestroyTexture(tex);
@@ -27,30 +31,97 @@ void previa_cena_fechar(void) {
     tex=NULL; pet=NULL; atlas=NULL; tentou=0;
 }
 void previa_cena_reset(void) {
-    previa_cena_fechar(); x=76; y=vel=acumulado=0; anterior=SDL_GetTicks(); fase=0; pulo_anterior=0; direcao=0;
+    previa_cena_fechar();
+    px=80; py=130; alt=vel=acumulado=pulo_anterior=0; lado=2; direcao=0;
+    anterior=SDL_GetTicks(); fase=0;
 }
-/* Atlas fixo: fundo 160x144 e quadros 16x16. */
-static void sprite(int sx,int sy,int dx,int dy) {
-    for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
-        Uint32 v;
-        memcpy(&v,(const Uint8*)atlas->pixels+(sy+j)*atlas->pitch+(sx+i)*4,4);
-        if((v>>24)>=128) bloco(dx+i,dy+j,1,1,v|0xff000000u);
+static int limitar(int v,int a,int b) { return v<a?a:v>b?b:v; }
+
+/* Colisao: caixa de 8x3 nos pes contra limites do mundo e retangulos solidos. */
+static int colide(int x,int y) {
+    int a=x-4, b=y-3;
+    if(a<0 || a+8>MUNDO_W || b<22 || y>MUNDO_H) return 1;
+    for(int i=0;i<MUNDO_NOBJ;++i) {
+        const MundoTipo *t=&mundo_tipos[mundo_objetos[i].tipo];
+        if(t->cw<=0) continue;
+        int sx=mundo_objetos[i].x+t->cx, sy=mundo_objetos[i].y+t->cy;
+        if(a<sx+t->cw && a+8>sx && b<sy+t->ch && b+3>sy) return 1;
+    }
+    return 0;
+}
+/* Copia um recorte do atlas para a camera. chave: ignora a cor do chao. */
+static void recorte(int sx,int sy,int w,int h,int wx,int wy,int camx,int camy,int espelho,int chave) {
+    const Uint32 k=rgb(CHAVE_R,CHAVE_G,CHAVE_B);
+    for(int j=0;j<h;++j) {
+        int dy=wy+j-camy; if(dy<0 || dy>=PH) continue;
+        for(int i=0;i<w;++i) {
+            int dx=wx+i-camx; if(dx<0 || dx>=PW) continue;
+            Uint32 v;
+            memcpy(&v,(const Uint8*)atlas->pixels+(sy+j)*atlas->pitch+(sx+(espelho?w-1-i:i))*4,4);
+            if((v>>24)<128 || (chave && v==k)) continue;
+            pixels[dy*PW+dx]=v|0xff000000u;
+        }
     }
 }
-static int sprout_desenhar(int andando) {
+typedef struct { int y, tipo, a, b, c; } Item; /* tipo: 0 objeto, 1 jogador, 2 galinha */
+static int galinha_pos(int i,int *x,int *y,int *dir) {
+    static const int faixa_y[NGALINHAS]={206,226,246}, x0[NGALINHAS]={196,212,200};
+    static const int alcance[NGALINHAS]={80,64,72}, ritmo[NGALINHAS]={4,3,5};
+    unsigned r=(unsigned)alcance[i];
+    unsigned t=((unsigned)(fase/ritmo[i])+(unsigned)i*37u)%(2*r);
+    *x=x0[i]+(int)(t<r?t:2*r-t); *y=faixa_y[i]; *dir=t<r;
+    return 1;
+}
+static int mundo_desenhar(int andando,int camx,int camy) {
     if(!atlas || SDL_LockSurface(atlas)!=0) return 0;
-    for(int j=0;j<PH;++j)
-        memcpy(pixels+j*PW,(const Uint8*)atlas->pixels+j*atlas->pitch,PW*4);
-    for(int i=0;i<3;++i) bloco(13+(int)((fase/5+i*17)%30),36+i*7,5,1,rgb(224,239,204));
-    unsigned t=(fase/4)%56;
-    int galinha=80+(int)(t<28?t:56-t);
-    sprite((int)(fase/10%4)*16,192,galinha,63);
-    bloco(x+3,101,10,2,rgb(112,155,100));
-    int linha=andando||y?direcao:0;
-    int quadro=andando?(int)(fase/7%4):(int)(fase/35%2);
-    sprite(quadro*16,144+linha*16,x,101-y-16);
+    bloco(0,0,PW,PH,rgb(CHAVE_R,CHAVE_G,CHAVE_B));
+    Item itens[MUNDO_NOBJ+1+NGALINHAS]; int n=0;
+    for(int i=0;i<MUNDO_NOBJ;++i) {
+        const MundoObj *o=&mundo_objetos[i]; const MundoTipo *t=&mundo_tipos[o->tipo];
+        if(o->x+t->w<=camx || o->x>=camx+PW || o->y+t->h<=camy || o->y>=camy+PH) continue;
+        if(t->chao) recorte(t->sx,t->sy,t->w,t->h,o->x,o->y,camx,camy,0,1);
+        else itens[n++]=(Item){o->y+t->h-2,0,i,0,0};
+    }
+    for(int i=0;i<NGALINHAS;++i) {
+        int gx,gy,d; galinha_pos(i,&gx,&gy,&d);
+        itens[n++]=(Item){gy,2,gx,d,i};
+    }
+    itens[n++]=(Item){py,1,0,0,0};
+    for(int i=1;i<n;++i) { Item v=itens[i]; int j=i-1; while(j>=0 && itens[j].y>v.y) {itens[j+1]=itens[j]; --j;} itens[j+1]=v; }
+    const Uint32 sombra=rgb(112,155,100);
+    for(int i=0;i<n;++i) {
+        Item *e=&itens[i];
+        if(e->tipo==0) {
+            const MundoObj *o=&mundo_objetos[e->a]; const MundoTipo *t=&mundo_tipos[o->tipo];
+            recorte(t->sx,t->sy,t->w,t->h,o->x,o->y,camx,camy,0,1);
+        } else if(e->tipo==2) {
+            int gx=e->a;
+            bloco(gx-5-camx,e->y-1-camy,10,1,sombra);
+            recorte((int)(fase/10%4)*16,192,16,16,gx-8,e->y-16,camx,camy,!e->b,0);
+        } else {
+            bloco(px-5-camx,py-1-camy,10,2,sombra);
+            int quadro=andando?(int)(fase/7%4):(int)(fase/35%2);
+            recorte(quadro*16,144+direcao*16,16,16,px-8,py-16-alt,camx,camy,0,0);
+        }
+    }
     SDL_UnlockSurface(atlas);
     return 1;
+}
+static void cena_reserva(int camx,int camy) {
+    bloco(0,0,PW,PH,rgb(174,204,170));
+    bloco(px-5-camx,py-1-camy,10,2,rgb(100,131,92));
+    int bx=px-8-camx, by=py-16-alt-camy;
+    if(pet && SDL_LockSurface(pet)==0) {
+        for(int j=0;j<pet->h;j++) for(int i=0;i<pet->w;i++) {
+            Uint32 v; memcpy(&v,(Uint8*)pet->pixels+j*pet->pitch+i*4,4);
+            if((v>>24)>=128) bloco(bx+i,by+16-pet->h+j,1,1,v|0xff000000u);
+        }
+        SDL_UnlockSurface(pet);
+    } else {
+        bloco(bx,by+5,16,11,rgb(105,76,63));
+        bloco(bx+2,by+1,5,6,rgb(105,76,63)); bloco(bx+9,by+1,5,6,rgb(105,76,63));
+        bloco(bx+4,by+8,2,2,rgb(47,49,48)); bloco(bx+10,by+8,2,2,rgb(47,49,48));
+    }
 }
 int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes,int foco) {
     if(!r || area.w<1 || area.h<1) return 0;
@@ -69,59 +140,35 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     }
     Uint32 agora=SDL_GetTicks(), dt=agora-anterior; anterior=agora;
     acumulado+=(int)(dt>80?80:dt);
-    int esquerda=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_LEFT);
-    int direita=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_RIGHT);
+    int esq=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_LEFT);
+    int dir=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_RIGHT);
+    int cima=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_UP);
+    int baixo=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_DOWN);
     int pulo=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_A);
-    if(esquerda!=direita) direcao=esquerda?1:2;
-    if(pulo && !pulo_anterior && y==0) vel=8;
+    int dx=dir-esq, dy=baixo-cima, andando=dx||dy;
+    if(dx) lado=dx<0?1:2;
+    direcao=dy>0&&!dx?0:andando?lado:direcao;
+    if(pulo && !pulo_anterior && alt==0) vel=6;
     pulo_anterior=pulo;
     while(acumulado>=16) {
         acumulado-=16; fase++;
-        if(esquerda && x>8) x--;
-        if(direita && x<132) x++;
-        if(vel || y) { y+=vel; vel--; if(y<=0){y=0;vel=0;} }
+        if(dx && !colide(px+dx,py)) px+=dx;
+        if(dy && !colide(px,py+dy)) py+=dy;
+        if(vel || alt) { alt+=vel; vel--; if(alt<=0){alt=0;vel=0;} }
     }
-    if(!sprout_desenhar(esquerda!=direita)) {
-    bloco(0,0,PW,PH,rgb(174,204,170));
-    bloco(0,0,PW,22,rgb(225,218,190));
-    for(int i=0;i<PW;i+=16) {
-        bloco(i,22,15,7,rgb(131,101,84));
-        bloco(i,104,15,40,rgb(188,155,113));
-        bloco(i,105,1,39,rgb(137,105,83));
-    }
-    bloco(8,36,54,37,rgb(83,142,170));
-    bloco(10,38,50,33,rgb(113,169,192));
-    for(int i=0;i<3;i++) bloco(14+(int)((fase/3+i*15)%40),44+i*9,7,1,rgb(224,239,224));
-    bloco(104,35,38,24,rgb(103,74,61));
-    bloco(107,38,32,18,rgb(192,143,101));
-    bloco(110,43,26,2,rgb(238,201,140));
-    bloco(110,50,26,2,rgb(238,201,140));
-    bloco(14,83,12,17,rgb(76,115,78));
-    bloco(10,77,20,13,rgb(100,151,94));
-    bloco(x+2,101,16,2,rgb(100,131,92));
-    int py=101-y;
-    if(pet && SDL_LockSurface(pet)==0) {
-        for(int j=0;j<pet->h;j++) for(int i=0;i<pet->w;i++){
-            Uint32 v; memcpy(&v,(Uint8*)pet->pixels+j*pet->pitch+i*4,4);
-            if((v>>24)>=128) bloco(x+i,py-pet->h+j,1,1,v|0xff000000u);
-        }
-        SDL_UnlockSurface(pet);
-    } else {
-        bloco(x,py-11,18,10,rgb(105,76,63));
-        bloco(x+2,py-15,5,6,rgb(105,76,63));
-        bloco(x+11,py-15,5,6,rgb(105,76,63));
-        bloco(x+2,py-10,14,7,rgb(236,195,137));
-        bloco(x+5,py-9,2,2,rgb(47,49,48));
-        bloco(x+12,py-9,2,2,rgb(47,49,48));
-        bloco(x+7,py-5,4,2,rgb(145,92,84));
-    }
-    }
+    int camx=limitar(px-PW/2,0,MUNDO_W-PW), camy=limitar(py-8-PH/2,0,MUNDO_H-PH);
+    if(!mundo_desenhar(andando,camx,camy)) cena_reserva(camx,camy);
     int lcd=shader_temporal(modo);
     if(lcd) for(int i=0;i<PW*PH;i++) {
         Uint32 v=pixels[i]; unsigned l=((v&255)*77+((v>>8)&255)*150+((v>>16)&255)*29)>>8;
         l=((l+42)/85)*85; pixels[i]=rgb(l,l,l);
     }
-    int sw=PW*2,sh=PH*2;
+    /* Escala inteira: todos os pixels da cena ficam do mesmo tamanho na tela. */
+    int k=area.w/PW; if(area.h/PH<k) k=area.h/PH;
+    k=limitar(k,1,MAX_ESCALA);
+    int sw=PW*k,sh=PH*k;
+    SDL_Rect destino=area;
+    if(area.w>=sw && area.h>=sh) destino=(SDL_Rect){area.x+(area.w-sw)/2,area.y+(area.h-sh)/2,sw,sh};
     const void *out=NULL;
     if(lcd) {
         int antigo=video_shader; DmgAjustes antes=shader_dmg_obter(modo);
@@ -134,6 +181,6 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     if(tex && (SDL_QueryTexture(tex,&fmt,NULL,&tw,&th)!=0 || tw!=sw || th!=sh)) {SDL_DestroyTexture(tex);tex=NULL;}
     if(!tex) {tex=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,sw,sh); if(tex) SDL_SetTextureScaleMode(tex,SDL_ScaleModeNearest);}
     if(!tex || SDL_UpdateTexture(tex,NULL,out,sw*4)!=0) return 0;
-    SDL_RenderCopy(r,tex,NULL,&area);
+    SDL_RenderCopy(r,tex,NULL,&destino);
     return !lcd || out!=pixels;
 }
