@@ -10,9 +10,11 @@ void retro_input_poll_cb(void) {
 }
 
 int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) { 
-    if (em_menu) return 0;
-    
-    if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) return 0;
+    if (em_menu || port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) return 0;
+    return input_joypad(id);
+}
+
+int16_t input_joypad(unsigned id) {
     
     const Uint8 *teclas = SDL_GetKeyboardState(NULL);
     /* GameController padrao SDL2: o mesmo mapeamento em Windows/Linux/portateis. */

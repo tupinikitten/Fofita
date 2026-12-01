@@ -1,5 +1,7 @@
 #include "previa_cena.h"
 #include "shader_manager.h"
+#include "input.h"
+#include "libretro.h"
 #include "imagem_segura.h"
 #include <string.h>
 #define PW 160
@@ -9,6 +11,7 @@ static SDL_Texture *tex;
 static SDL_Surface *pet;
 static int tentou, x=76, y=0, vel=0, acumulado;
 static Uint32 anterior, fase;
+static int pulo_anterior;
 static void bloco(int a,int b,int w,int h,Uint32 cor) {
     for(int j=b;j<b+h;j++) for(int i=a;i<a+w;i++)
         if(i>=0 && i<PW && j>=0 && j<PH) pixels[j*PW+i]=cor;
@@ -22,9 +25,9 @@ void previa_cena_fechar(void) {
     tex=NULL; pet=NULL; tentou=0;
 }
 void previa_cena_reset(void) {
-    previa_cena_fechar(); x=76; y=vel=acumulado=0; anterior=SDL_GetTicks(); fase=0;
+    previa_cena_fechar(); x=76; y=vel=acumulado=0; anterior=SDL_GetTicks(); fase=0; pulo_anterior=0;
 }
-int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes) {
+int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes,int foco) {
     if(!r || area.w<1 || area.h<1) return 0;
     if(!tentou) {
         tentou=1;
@@ -36,12 +39,15 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     }
     Uint32 agora=SDL_GetTicks(), dt=agora-anterior; anterior=agora;
     acumulado+=(int)(dt>80?80:dt);
-    const Uint8 *k=SDL_GetKeyboardState(NULL);
+    int esquerda=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_LEFT);
+    int direita=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_RIGHT);
+    int pulo=foco && input_joypad(RETRO_DEVICE_ID_JOYPAD_A);
+    if(pulo && !pulo_anterior && y==0) vel=8;
+    pulo_anterior=pulo;
     while(acumulado>=16) {
         acumulado-=16; fase++;
-        if(k[SDL_SCANCODE_A] && x>8) x--;
-        if(k[SDL_SCANCODE_D] && x<132) x++;
-        if(k[SDL_SCANCODE_W] && y==0) vel=8;
+        if(esquerda && x>8) x--;
+        if(direita && x<132) x++;
         if(vel || y) { y+=vel; vel--; if(y<=0){y=0;vel=0;} }
     }
     bloco(0,0,PW,PH,rgb(174,204,170));

@@ -143,7 +143,7 @@ static int tela_configuracoes = 0;
 static int opcao_configuracoes = 0;
 static int total_opcoes_config = 3;
 /* Editor transacional: mudar a copia nao altera o jogo nem o arquivo. */
-static int efeito_modo, efeito_foco, efeito_dropdown, efeito_escolha;
+static int efeito_modo, efeito_foco, efeito_dropdown, efeito_escolha, efeito_previa_foco;
 static DmgAjustes efeito_dmg[DMG_VARIANTES];
 static int efeito_lcd(void) { return efeito_modo>=SHADER_DMG_ORIGINAL && efeito_modo<=SHADER_DMG_POCKET; }
 static int efeito_total(void) { return efeito_lcd()?8:3; }
@@ -164,6 +164,7 @@ static int *efeito_campo(int foco_atual) {
     return foco_atual==2?&a->ghost:foco_atual==3?&a->grade:&a->sombra;
 }
 static void efeito_voltar(void) {
+    efeito_previa_foco=0;
     previa_cena_fechar(); shader_fechar(); shader_limpar_falha();
     efeito_dropdown=0; tela_configuracoes=2; opcao_configuracoes=1; total_opcoes_config=4;
 }
@@ -1332,6 +1333,11 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         return MENU_ACAO_NENHUMA;
     }
     if(tela_configuracoes==3) {
+        if(tecla==SDLK_TAB && !efeito_dropdown) { efeito_previa_foco=!efeito_previa_foco; return MENU_ACAO_NENHUMA; }
+        if(efeito_previa_foco) {
+            if(tecla==SDLK_ESCAPE) efeito_previa_foco=0;
+            return MENU_ACAO_NENHUMA;
+        }
         if(tecla==SDLK_ESCAPE) {
             if(efeito_dropdown) efeito_dropdown=0;
             else efeito_voltar();
@@ -1382,7 +1388,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                     efeito_modo=shader_temporal(video_shader)?video_shader:SHADER_NENHUM;
                     efeito_ultimo_dmg=efeito_lcd()?efeito_modo:SHADER_DMG_ORIGINAL;
                     memcpy(efeito_dmg,dmg_ajustes,sizeof(efeito_dmg));
-                    efeito_foco=efeito_dropdown=0; tela_configuracoes=3; previa_cena_reset();
+                    efeito_foco=efeito_dropdown=efeito_previa_foco=0; tela_configuracoes=3; previa_cena_reset();
                     return MENU_ACAO_NENHUMA;
                 case 2: video_proporcao=video_escala=video_shader=0; video_filtro=VIDEO_FILTRO_SHARP; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); shader_limpar_falha(); break;
                 case 3: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=3; break;
@@ -1575,12 +1581,12 @@ static SDL_Rect menu_modal_geometria(MenuModal m,int vw,int vh,int *passo) {
     return (SDL_Rect){(vw-largura)/2,(vh-altura)/2,largura,altura};
 }
 /* Geometria compartilhada do editor: dropdown sobreposto, setas e sliders reais. */
-typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta, slider[3], previa; } EfeitoLayout;
+typedef struct { SDL_Rect painel, linha[8], popup[2], esquerda, direita, paleta, slider[3], previa, moldura; } EfeitoLayout;
 static EfeitoLayout efeito_layout(int vw,int vh) {
     EfeitoLayout g={0};
-    int w=vw-48; if(w>1000) w=1000;
-    int lado=w>=780;
-    int h=(efeito_lcd()||lado)?570:250; if(h>vh-32) h=vh-32;
+    int w=vw-40; if(w>1200) w=1200;
+    int lado=w>=780 && vh>=420;
+    int h=(efeito_lcd()||lado)?640:250; if(h>vh-32) h=vh-32;
     if(w<240 || h<160) return g;
     g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};
     /* Reservar cabecalho e rodape antes de distribuir as linhas.
@@ -1589,13 +1595,26 @@ static EfeitoLayout efeito_layout(int vw,int vh) {
     int disponivel=h-100;
     if(disponivel<n*24+extra) extra=0;
     int passo=(disponivel-extra)/n;
-    int largura=lado?w-390:w-40;
-    if(lado) g.previa=(SDL_Rect){g.painel.x+w-350,g.painel.y+90,320,288};
+    int largura=lado?w*55/100-30:w-40;
+    if(lado) {
+        int pw=w-largura-92; if(pw>480) pw=480;
+        int ph=pw*144/160; if(ph>h-188) {ph=h-188; pw=ph*160/144;}
+        int px=g.painel.x+largura+40+(w-largura-60-pw)/2;
+        g.previa=(SDL_Rect){px,g.painel.y+96,pw,ph};
+        g.moldura=(SDL_Rect){px-14,g.previa.y-25,pw+28,ph+38};
+    }
     int y=g.painel.y+54;
     for(int i=0;i<n;++i) {
         int altura=passo+(efeito_lcd()&&i==1?extra:0);
         g.linha[i]=(SDL_Rect){g.painel.x+20,y,largura,altura-6};
         y+=altura;
+    }
+    if(lado) {
+        int aplicar=efeito_lcd()?6:1, cancelar=aplicar+1;
+        int bw=w/6, by=g.painel.y+h-48;
+        g.linha[aplicar]=(SDL_Rect){g.painel.x+w-bw-20,by,bw,36};
+        g.linha[cancelar]=(SDL_Rect){g.painel.x+w-2*bw-30,by,bw,36};
+        g.linha[0]=(SDL_Rect){g.painel.x+w-260,g.painel.y+12,240,36};
     }
     SDL_Rect l=g.linha[1]; int aw=l.h<40?l.h:40;
     if(aw<0) aw=0;
@@ -1622,6 +1641,8 @@ static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
         }
         efeito_dropdown=0; return MENU_ACAO_NENHUMA;
     }
+    if(g.previa.w && efeito_dentro(g.moldura,x,y)) { efeito_previa_foco=1; return MENU_ACAO_NENHUMA; }
+    efeito_previa_foco=0;
     for(int i=0;i<efeito_total();++i) if(efeito_dentro(g.linha[i],x,y)) {
         efeito_foco=i;
         if(efeito_lcd() && i==1) {
@@ -2351,12 +2372,18 @@ void ui_menu_desenhar(void) {
                 if(aplicar) arredondado(l,10,e.botao,0);
                 ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,aplicar?e.botao_tinta:e.tinta,sem);
             }
-            if(!efeito_dropdown && i==efeito_foco) contorno_selecao(l,10,e.destaque);
+            if(!efeito_dropdown && !efeito_previa_foco && i==efeito_foco) contorno_selecao(l,10,e.destaque);
         }
         if(g.previa.w) {
             DmgAjustes a=efeito_lcd()?efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL]:(DmgAjustes){20,62,34};
-            int ok=previa_cena_desenhar(renderer,g.previa,efeito_modo,a);
-            ui_texto_desenhar_centro(ok?"A/D: andar   W: pular":"Previa sem efeito (falha)",g.previa.x+g.previa.w/2,g.previa.y+g.previa.h+12,1,e.suave,sem);
+            arredondado(g.moldura,16,e.borda,0);
+            ui_texto_desenhar_centro("FOFITA LCD",g.previa.x+g.previa.w/2,g.previa.y-18,1,e.tinta,sem);
+            int ok=previa_cena_desenhar(renderer,g.previa,efeito_modo,a,efeito_previa_foco);
+            if(efeito_previa_foco) contorno_selecao(g.moldura,16,e.destaque);
+            ui_texto_desenhar_centro("Previa ao vivo",g.previa.x+g.previa.w/2,g.moldura.y-18,1,e.tinta,sem);
+            ui_texto_desenhar_centro(ok?(efeito_previa_foco?"Setas: andar  X: pular  Esc: sair":"Clique ou Tab para jogar"):"Previa sem efeito (falha)",g.previa.x+g.previa.w/2,g.moldura.y+g.moldura.h+6,1,e.suave,sem);
+        } else {
+            efeito_previa_foco=0;
         }
         if(efeito_dropdown) {
             for(int i=0;i<2;++i) {
@@ -2368,8 +2395,8 @@ void ui_menu_desenhar(void) {
         }
         char rodape[128];
         ui_texto_ajustar("Setas: navegar / ajustar   Enter: confirmar   Esc: cancelar",
-                         g.painel.w-48,1,rodape,sizeof(rodape));
-        ui_texto_desenhar_centro(rodape,g.painel.x+g.painel.w/2,
+                         (g.previa.w?g.painel.w*2/3-52:g.painel.w-48),1,rodape,sizeof(rodape));
+        ui_texto_desenhar_centro(rodape,g.painel.x+(g.previa.w?g.painel.w/3-16:g.painel.w/2),
             ui_texto_y_no_meio(g.painel.y+g.painel.h-23,1),1,e.suave,sem);
     } else if(menu_modal_atual()!=MODAL_NENHUM) {
         const MenuModal modal=menu_modal_atual();
