@@ -41,5 +41,9 @@ unsigned game_session_state_slot(void);
 unsigned game_session_next_state_slot(void);
 StateIOResult game_session_save_state(void);
 StateIOResult game_session_load_state(void);
+/* Acoes por slot explicito: o menu visual nao depende de F6. */
+StateIOResult game_session_save_state_slot(unsigned slot);
+StateIOResult game_session_load_state_slot(unsigned slot);
+StateIOResult game_session_state_slot_status(unsigned slot);
 
 #endif

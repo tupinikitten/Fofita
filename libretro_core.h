@@ -23,6 +23,9 @@ void run_core(void);
    Nunca alteram o jogo quando nao ha slot valido. */
 StateIOResult core_save_state(unsigned slot);
 StateIOResult core_load_state(unsigned slot);
+/* Consulta integridade e disponibilidade sem aplicar o estado ao emulador.
+   Usada pelo menu visual ao abrir a lista de slots. */
+StateIOResult core_state_slot_status(unsigned slot);
 void unload_game(void);
 void close_core(void);
 

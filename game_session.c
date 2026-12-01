@@ -28,15 +28,29 @@ unsigned game_session_next_state_slot(void) {
     state_slot=state_slot%FOFITA_STATE_SLOTS+1;
     return state_slot;
 }
-StateIOResult game_session_save_state(void) {
-    if(estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED)
+static bool slot_valido(unsigned slot) {
+    return slot>=1 && slot<=FOFITA_STATE_SLOTS;
+}
+StateIOResult game_session_save_state_slot(unsigned slot) {
+    if((estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED) || !slot_valido(slot))
         return STATE_IO_UNSUPPORTED;
-    return core_save_state(state_slot);
+    return core_save_state(slot);
+}
+StateIOResult game_session_load_state_slot(unsigned slot) {
+    if((estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED) || !slot_valido(slot))
+        return STATE_IO_UNSUPPORTED;
+    return core_load_state(slot);
+}
+StateIOResult game_session_state_slot_status(unsigned slot) {
+    if((estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED) || !slot_valido(slot))
+        return STATE_IO_UNSUPPORTED;
+    return core_state_slot_status(slot);
+}
+StateIOResult game_session_save_state(void) {
+    return game_session_save_state_slot(state_slot);
 }
 StateIOResult game_session_load_state(void) {
-    if(estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED)
-        return STATE_IO_UNSUPPORTED;
-    return core_load_state(state_slot);
+    return game_session_load_state_slot(state_slot);
 }
 
 bool game_session_start(const char *core_path, const char *game_path) {

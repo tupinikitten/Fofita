@@ -330,6 +330,22 @@ StateIOResult core_load_state(unsigned slot) {
     return result;
 }
 
+/* B3.3: verifica o arquivo uma vez ao abrir/atualizar o seletor visual.
+   Leitura valida tamanho, fingerprints e checksum sem executar unserialize. */
+StateIOResult core_state_slot_status(unsigned slot) {
+    if(!jogo_carregado || !estado_tem_quadro || !states_atual.active ||
+       !api_serialize_size || !api_serialize || !api_unserialize ||
+       slot<1 || slot>FOFITA_STATE_SLOTS)
+        return STATE_IO_UNSUPPORTED;
+    size_t size=api_serialize_size();
+    if(!size || size>FOFITA_STATE_MAX_BYTES) return STATE_IO_UNSUPPORTED;
+    void *buffer=malloc(size);
+    if(!buffer) return STATE_IO_ERROR;
+    StateIOResult result=state_store_read(&states_atual,slot,buffer,size);
+    free(buffer);
+    return result;
+}
+
 /* Descarrega o jogo atual (se houver) e libera a memoria da ROM. */
 void unload_game(void) {
     if(jogo_carregado) salvar_sram_se_modificada();

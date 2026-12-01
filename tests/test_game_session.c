@@ -8,6 +8,7 @@ static int inicializacoes=0, cargas=0, quadros=0, fechamentos=0;
 static CoreCapabilities core_recursos;
 static unsigned last_state_slot=0;
 static int save_state_calls=0,load_state_calls=0;
+static int status_calls=0;
 
 bool init_core(const char *path) {
     assert(path && path[0]);
@@ -33,6 +34,11 @@ StateIOResult core_load_state(unsigned slot) {
     ++load_state_calls;
     return STATE_IO_EMPTY;
 }
+StateIOResult core_state_slot_status(unsigned slot) {
+    last_state_slot=slot;
+    ++status_calls;
+    return slot==2 ? STATE_IO_OK : STATE_IO_EMPTY;
+}
 
 int main(void) {
     assert(game_session_state()==GAME_SESSION_MENU);
@@ -40,6 +46,9 @@ int main(void) {
     assert(game_session_state_slot()==1);
     assert(!game_session_matches("core.dll","teste.nes"));
     assert(game_session_save_state()==STATE_IO_UNSUPPORTED);
+    assert(game_session_save_state_slot(1)==STATE_IO_UNSUPPORTED);
+    assert(game_session_load_state_slot(1)==STATE_IO_UNSUPPORTED);
+    assert(game_session_state_slot_status(1)==STATE_IO_UNSUPPORTED);
     assert(game_session_load_state()==STATE_IO_UNSUPPORTED);
     assert(game_session_next_state_slot()==1);
     game_session_run_frame();
@@ -90,12 +99,23 @@ int main(void) {
     assert(game_session_state_slot()==1);
     assert(game_session_save_state()==STATE_IO_OK);
     assert(save_state_calls==1 && last_state_slot==1);
+    assert(game_session_save_state_slot(3)==STATE_IO_OK);
+    assert(save_state_calls==2 && last_state_slot==3);
+    assert(game_session_load_state_slot(1)==STATE_IO_EMPTY);
+    assert(load_state_calls==1 && last_state_slot==1);
+    assert(game_session_state_slot_status(2)==STATE_IO_OK);
+    assert(status_calls==1 && last_state_slot==2);
+    assert(game_session_state_slot_status(1)==STATE_IO_EMPTY);
+    assert(status_calls==2 && last_state_slot==1);
+    assert(game_session_save_state_slot(0)==STATE_IO_UNSUPPORTED);
+    assert(game_session_load_state_slot(4)==STATE_IO_UNSUPPORTED);
+    assert(game_session_state_slot_status(4)==STATE_IO_UNSUPPORTED);
     assert(game_session_next_state_slot()==2);
     assert(game_session_next_state_slot()==3);
     assert(game_session_next_state_slot()==1);
     assert(game_session_next_state_slot()==2);
     assert(game_session_load_state()==STATE_IO_EMPTY);
-    assert(load_state_calls==1 && last_state_slot==2);
+    assert(load_state_calls==2 && last_state_slot==2);
     assert(game_session_set_paused(true));
     assert(game_session_state()==GAME_SESSION_PAUSED);
     assert(game_session_matches("core.dll","teste.nes"));
@@ -106,7 +126,7 @@ int main(void) {
     assert(inicializacoes==3 && cargas==2 && fechamentos==2);
     assert(game_session_state_slot()==2);
     assert(game_session_save_state()==STATE_IO_OK);
-    assert(save_state_calls==2 && last_state_slot==2);
+    assert(save_state_calls==3 && last_state_slot==2);
     game_session_run_frame();
     assert(quadros==1);
     assert(game_session_set_paused(false));
