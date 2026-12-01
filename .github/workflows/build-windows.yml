@@ -328,7 +328,7 @@ jobs:
           fi
           # O OpenGL deve ser o do driver do usuario, nunca um renderizador por software.
           test ! -e dist/Fofita/opengl32.dll || { echo "::error::opengl32.dll nao pode ser distribuida"; exit 1; }
-          if find dist/Fofita -type f \\( -iname "*jxl*.dll" -o -iname "*avif*.dll" -o -iname "*webp*.dll" -o -iname "*tiff*.dll" \\) | grep -q .; then
+          if find dist/Fofita -type f \( -iname "*jxl*.dll" -o -iname "*avif*.dll" -o -iname "*webp*.dll" -o -iname "*tiff*.dll" \) | grep -q .; then
             echo "::error::Codec nao requerido no pacote"; exit 1
           fi
           echo "Pacote final preparado:"
@@ -431,6 +431,7 @@ jobs:
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
           python3 tools/gerar_sbom.py dist/Fofita build-dll-owners.tsv "$GITHUB_SHA"
           python3 tools/auditar_sbom.py dist/Fofita
+          python3 tools/inventario_pe.py dist/Fofita
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

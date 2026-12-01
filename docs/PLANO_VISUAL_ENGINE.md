@@ -438,3 +438,6 @@ CI imagens aprovado. Verificação de consistência do SBOM e triagem OSV automa
 
 ### Auditoria: etapa 11
 Reduzir codecs SDL2_image para PNG/JPEG/GIF, fonte fixada, SBOM/OSV ajustados, bloqueio de codecs não requeridos. CI pendente. Triagem libjxl ainda não determina aplicabilidade upstream.
+
+### Auditoria: etapa 11a
+Princípios obrigatórios de segurança registrados; correção de escape do workflow e inventário PE estático automatizado. CI pendente, comparação efetiva ainda não realizada.
