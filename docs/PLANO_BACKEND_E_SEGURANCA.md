@@ -1,7 +1,7 @@
 # Fofita — Plano do Backend, Emulação e Segurança
 
-> **Status atualizado em 29/11/2026:** B2.2 implementada no backend e parcialmente validada manualmente; B3 abaixo é **planejamento, ainda não implementado**.
-> **Código de referência:** `feature/backend-foundation`, commit `60ccdda` (build Windows #76, 20/11/2026, CI concluída com sucesso).
+> **Status em 01/12/2026:** B2.2 validada manualmente nos três slots; B3.1 implementada e B3.2/B3.3 em protótipo funcional no Windows, com confirmação de troca de jogo e menu rápido. A validação em dispositivo real é pendente.
+> **Código de referência:** `feature/backend-foundation` (B2.2: `60ccdda`; início da B3.1: `0da3372`; B3.2/B3.3: commits posteriores). O status do build B3 deve ser verificado em GitHub Actions.
 > **Origem do plano:** `feature/ui-views-linux-preview`, commit visual de referência `666f0aa` (19/11/2026).
 > **Documento complementar:** [Plano do Frontend e Integração Git](https://github.com/tupinikitten/Fofita/blob/feature/ui-views-linux-preview/docs/PLANO_FRONTEND_E_INTEGRACAO_GIT.md).
 > **Escopo deste arquivo:** requisitos e testes futuros; atualizar este plano não altera o executável nem constitui port para Switch.
@@ -236,3 +236,26 @@ Detalhes operacionais, comandos Git, conflitos e critérios conjuntos estão no 
 - A confirmação dos controles, da retenção da textura e do silêncio de áudio exige teste manual Windows, especialmente após redimensionamento e ciclos sucessivos de suspensão.
 - Os savestates F5/F6/F8 e a SRAM não foram modificados por esta mudança. A persistência da suspensão termina ao fechar o processo; não se deve confundi-la com savestate.
 - **Status de entrega:** implementação no código, validação automática pelo GitHub Actions e aprovação manual ainda necessárias; não é um build Switch.
+
+### B3 — Primeira entrega implementada (01/12/2026)
+
+**Branch:** `feature/backend-foundation`. O Dashboard aprovado não foi refeito; apenas é desenhado um diálogo sobre ele quando uma ação precisa de confirmação.
+
+| Acao | Teclado (Windows) | Gamepad SDL |
+| --- | --- | --- |
+| Abrir/fechar menu rapido enquanto joga | Tab | Y |
+| Menu rapido: navegar | Setas | D-pad ou analogico esquerdo |
+| Menu rapido: confirmar | Enter ou X | A |
+| Menu rapido: voltar | Esc | B |
+| Suspender jogo no Dashboard | Esc ou Espaco (fora do menu rapido) | Back+Start |
+| Continuar jogo suspenso | Selecionar o mesmo cartucho, Enter | Selecionar, A |
+| Trocar jogo | Selecionar outro cartucho, Enter | Selecionar, A |
+| Fechar jogo suspenso | Delete no Dashboard | Y no Dashboard |
+
+**Fluxo de troca:** ao selecionar outro cartucho com jogo suspenso, exibir confirmação **Cancelar / Fechar e abrir**. Padrão seguro: Cancelar. Confirmar fecha o core antigo (checkpoint SRAM), inicia o escolhido e preserva os savestates salvos. Cancelar mantém o primeiro jogo em memória. A confirmação de fechamento isolado segue o mesmo princípio.
+
+**Menu rapido visual:** durante o jogo Tab/Y pausa a emulação e o áudio. O menu sobrepõe o último quadro, lista Continuar, Salvar estado, Carregar estado e Voltar ao Dashboard. Nos itens de estado, a lista mostra diretamente slots 1/2/3 com indicador de Vazio, Salvo, Corrompido, Incompatível, Erro de leitura ou Indisponível, sem ciclo F6. A leitura de estado valida o arquivo antes de apresentar Salvo; carregar nunca deve ocorrer se o arquivo falhar. Sobrescrever um slot salvo requer confirmação. F5/F6/F8 permanecem provisoriamente para compatibilidade. Imagens/miniaturas dos slots ficam para refinamento posterior.
+
+**Instancia unica (Windows):** usar mutex nomeado em vez de permitir dois executáveis Fofita na mesma sessão de usuário. Executar uma segunda cópia apresenta aviso e encerra a duplicata, sem criar segunda janela SDL. O port Switch terá seu próprio ciclo de vida.
+
+**A verificar no Windows:** compilação do novo overlay; layout e escala em 720p/1080p; gamepad A/B/Y; pausas sem avanço de quadros; texto de avisos; SRAM após fechar/trocar; seleção e integridade de todos os slots; controle de foco e ausência de instâncias duplicadas. **Não considerar a nova interface validada até os testes no Windows.** Não é build Switch.
