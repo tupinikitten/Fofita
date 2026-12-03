@@ -1,5 +1,7 @@
 #include "video_audio.h"
 #include <SDL2/SDL_image.h>
+#include <stdlib.h>
+#include <string.h>
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -10,6 +12,56 @@ int formato_de_cor = SDL_PIXELFORMAT_RGB555;
 float proporcao_video = 0.0f;
 
 static int modo_menu_ativo = 0;
+/* Copia leve do ultimo framebuffer Libretro. Evita ler texturas SDL
+   bloqueadas (SDL_LockTexture e write-only) e nao captura overlays/UI. */
+static unsigned char *ultimo_frame_bytes=NULL;
+static size_t ultimo_frame_cap=0;
+static int ultimo_frame_w=0,ultimo_frame_h=0,ultimo_frame_pitch=0;
+static Uint32 ultimo_frame_format=0;
+
+static void limpar_frame_armazenado(void) {
+    free(ultimo_frame_bytes);
+    ultimo_frame_bytes=NULL;
+    ultimo_frame_cap=0;
+    ultimo_frame_w=ultimo_frame_h=ultimo_frame_pitch=0;
+    ultimo_frame_format=0;
+}
+static void registrar_frame(const void *data,unsigned w,unsigned h,size_t pitch) {
+    if(!data || !w || !h || w>2048u || h>1536u) return;
+    const int bpp=SDL_BYTESPERPIXEL(formato_de_cor);
+    if(bpp<1 || bpp>4) return;
+    const size_t row=(size_t)w*(size_t)bpp;
+    if(pitch<row || pitch>16384u) return;
+    const size_t bytes=row*(size_t)h;
+    if(bytes>16u*1024u*1024u) return;
+    if(bytes>ultimo_frame_cap) {
+        unsigned char *temp=(unsigned char*)realloc(ultimo_frame_bytes,bytes);
+        if(!temp) { limpar_frame_armazenado(); return; }
+        ultimo_frame_bytes=temp;
+        ultimo_frame_cap=bytes;
+    }
+    for(unsigned y=0;y<h;++y)
+        memcpy(ultimo_frame_bytes+(size_t)y*row,
+               (const unsigned char*)data+(size_t)y*pitch,row);
+    ultimo_frame_w=(int)w;
+    ultimo_frame_h=(int)h;
+    ultimo_frame_pitch=(int)row;
+    ultimo_frame_format=(Uint32)formato_de_cor;
+}
+
+SDL_Surface *copiar_frame_jogo_atual(void) {
+    if(!ultimo_frame_bytes || !ultimo_frame_w || !ultimo_frame_h) return NULL;
+    SDL_Surface *surface=SDL_CreateRGBSurfaceWithFormat(
+        0,ultimo_frame_w,ultimo_frame_h,32,SDL_PIXELFORMAT_ARGB8888);
+    if(!surface) return NULL;
+    if(SDL_ConvertPixels(ultimo_frame_w,ultimo_frame_h,
+           ultimo_frame_format,ultimo_frame_bytes,ultimo_frame_pitch,
+           SDL_PIXELFORMAT_ARGB8888,surface->pixels,surface->pitch)!=0) {
+        SDL_FreeSurface(surface);
+        return NULL;
+    }
+    return surface;
+}
 
 /* O dashboard usa as coordenadas historicas 1280x720.
    SDL_RenderSetLogicalSize calcula uma unica escala uniforme para qualquer
@@ -65,6 +117,7 @@ bool init_video_audio(void) {
 }
 
 void fechar_video_audio(void) {
+    limpar_frame_armazenado();
     if (textura_jogo) {
         SDL_DestroyTexture(textura_jogo);
     }
@@ -75,6 +128,7 @@ void fechar_video_audio(void) {
 }
 
 void descartar_textura_jogo(void) {
+    limpar_frame_armazenado();
     if (textura_jogo) {
         SDL_DestroyTexture(textura_jogo);
         textura_jogo = NULL;
@@ -104,7 +158,8 @@ void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, s
                                              (int)width, (int)height);
             if (!textura_jogo) return;
         }
-        SDL_UpdateTexture(textura_jogo, NULL, data, (int)pitch);
+        if(SDL_UpdateTexture(textura_jogo,NULL,data,(int)pitch)==0)
+            registrar_frame(data,width,height,pitch);
     }
 }
 
