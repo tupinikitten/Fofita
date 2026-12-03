@@ -15,6 +15,7 @@
 #include "ui_text.h"
 #include "ui_overlay_palette.h"
 #include "state_thumbnail.h"
+#include "instance_guard_policy.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -32,23 +33,29 @@ static char pending_core[2048];
 static char pending_rom[2048];
 #ifdef _WIN32
 static HANDLE instance_mutex=NULL;
-static bool single_instance_enter(void) {
-    instance_mutex=CreateMutexA(NULL,TRUE,"Local\\TupiniKitten.Fofita.instance");
-    if(!instance_mutex) return true; /* falha de SO nao deve travar o app */
-    if(GetLastError()==ERROR_ALREADY_EXISTS) {
-        CloseHandle(instance_mutex);
-        instance_mutex=NULL;
-        MessageBoxA(NULL,"O Fofita ja esta aberto. Use a janela existente.",
-                    "Fofita",MB_OK|MB_ICONINFORMATION);
-        return false;
+/* 1 = permitido, 0 = segunda instancia, -1 = falha do guarda. */
+static int single_instance_enter(void) {
+    HANDLE candidate=CreateMutexA(NULL,TRUE,"Local\\TupiniKitten.Fofita.instance");
+    DWORD last_error=candidate ? GetLastError() : 0;
+    InstanceStartDecision decision=instance_guard_decide(
+        candidate!=NULL,candidate && last_error==ERROR_ALREADY_EXISTS);
+    if(decision!=INSTANCE_START_ALLOWED) {
+        if(candidate) CloseHandle(candidate);
+        MessageBoxA(NULL,
+            decision==INSTANCE_ALREADY_RUNNING
+                ? "O Fofita ja esta aberto. Use a janela existente."
+                : "Nao foi possivel garantir uma unica instancia. O Fofita nao sera iniciado.",
+            "Fofita",MB_OK|MB_ICONWARNING);
+        return decision==INSTANCE_ALREADY_RUNNING ? 0 : -1;
     }
-    return true;
+    instance_mutex=candidate;
+    return 1;
 }
 static void single_instance_leave(void) {
     if(instance_mutex) { ReleaseMutex(instance_mutex); CloseHandle(instance_mutex); instance_mutex=NULL; }
 }
 #else
-static bool single_instance_enter(void) { return true; }
+static int single_instance_enter(void) { return 1; }
 static void single_instance_leave(void) {}
 #endif
 static void aviso_savestate(const char *texto) {
@@ -247,7 +254,8 @@ int main(int argc, char *argv[]) {
     (void)argc;
     (void)argv;
 
-    if(!single_instance_enter()) return 0;
+    int guard_status=single_instance_enter();
+    if(guard_status<=0) return guard_status==0 ? 0 : 1;
     if (!init_video_audio()) { single_instance_leave(); return 1; }
 
     input_bindings_initialize(); /* Carrega preferencia antes do primeiro jogo. */
