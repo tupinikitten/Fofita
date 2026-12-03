@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     assert(f);
     assert(fseek(f,0,SEEK_END)==0);
     long file_length=ftell(f);
-    assert(file_length>=54 && file_length<=FOFITA_THUMB_FILE_MAX);
+    assert(file_length>=54 && (uint64_t)file_length<=FOFITA_THUMB_FILE_MAX);
     assert(fseek(f,0,SEEK_SET)==0);
     unsigned char header[54],bad[54];
     assert(fread(header,1,sizeof(header),f)==sizeof(header));

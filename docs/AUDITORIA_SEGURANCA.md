@@ -50,3 +50,7 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 ### Revisao incremental — 02/12/2026 — compatibilidade de entrada SDL no teste B3
 
 **Escopo:** ajuste restrito ao executável de teste `tests/test_thumbnail_security.c`: usar assinatura `main(int argc, char **argv)`, deixando a convenção de entrada SDL2/MinGW consistente com os testes existentes `test_input_rules` e `test_input_latch`. Nenhum código de produção ou formato de arquivo mudou. A CI deve confirmar a compilação/execução Windows com esse contrato; o resultado não substitui as pendências de auditoria listadas acima.
+
+### Revisao incremental — 02/12/2026 — comparação de tipos no teste BMP
+
+**Evidência:** execução #254 (`47020854748`) concluiu a compilação principal, sessões, mutex, SRAM e savestates; o teste novo de BMP foi rejeitado na compilação com `-Werror=sign-compare`, porque `ftell()` devolve `long` e o limite de arquivo é `unsigned`. **Correção:** após assegurar `file_length >= 54`, comparar usando `(uint64_t)file_length`; sem cast de valores negativos para unsigned. O código de decodificação e os saves não foram alterados. A CI seguinte deverá executar o teste de BMP realmente, e não apenas compilá-lo.
