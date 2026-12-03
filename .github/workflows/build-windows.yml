@@ -21,13 +21,20 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_ci_quality.py -v
+          python3 -m unittest discover -s tests -p test_quality_runtime.py -v
           python3 tools/ci_quality.py --branch feature/ui-next --baseline 81f666d57b09aed81738068c72e020614bec8b50
+      - name: Sonda de privacidade e tempo sobre testes reais de assets
+        run: |
+          set -euo pipefail
+          python3 tools/quality_runtime.py --label frontend_asset_tests --repeat 3 --output PROBE-ASSETS.json -- bash tests/test_frontend_assets.sh
       - name: Anexar relatorio do gate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Quality-Report
-          path: QUALITY-REPORT.json
+          path: |
+            QUALITY-REPORT.json
+            PROBE-ASSETS.json
           if-no-files-found: warn
           retention-days: 14
 

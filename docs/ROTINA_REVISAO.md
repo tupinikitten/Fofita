@@ -38,3 +38,7 @@ A verificacao e estaticamente limitada aos assets canonicos: nao substitui audit
 **AUD-GATE (bloqueio):** job `quality-gate` com testes negativos e revisão de commits desde baseline, exigindo `### Revisao incremental` com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI. A job Windows só publica pacote se o gate e a CI existente passarem. Proteção contra integração à `main` exige regras de repositório adicionais; distribuição pública ainda depende de auditoria humana, licenças, análise antimalware e testes físicos aplicáveis.
 
 **Evidências:** anexo `Quality-Report`, arquivos `PERF-METRICS.txt` e `QUALITY-STATUS.txt` no ZIP, e entradas no histórico de auditoria. Nenhuma medição inexistente pode ser declarada aprovada.
+
+## Sondas e integração (03/12/2026)
+
+A CI do frontend coleta três amostras do teste real de assets com perfil falso, bloqueia exposição de canários de ambiente na saída e registra sua latência, sem fingir benchmark FPS. Configuração administrativa de proteção da `main` está detalhada em `docs/PROTECAO_MAIN.md` e requer aprovação humana; template de PR acompanha este contrato.

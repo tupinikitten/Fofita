@@ -36,3 +36,11 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 - **AUD-GATE:** analisar commits posteriores a `81f666d`, exigir AUD-PERF/PRIV/GATE no próprio commit de código/CI, anexar relatório e bloquear build Windows caso o job falhe. Não altera proteção de `main` nem garante auditoria externa.
 
 **Estado:** CI nova pendente de confirmação. SEG-01/02/04/05/06/07/08, SBOM, licenças, procedência e antimalware continuam pendentes; não integrar à `main` nem distribuir publicamente apenas com este controle.
+
+### Revisao incremental — 03/12/2026 — sonda dinâmica do frontend e proteção da main
+
+- **AUD-PERF:** o teste de assets dos temas Light/Dark/Colorful é executado em perfil sintético por três amostras de tempo; publica mediana e amostras sem limites não calibrados. Isso mede a duração do teste de arquivos, **não** FPS nem latência visual do aplicativo; benchmarks da UI, biblioteca grande e Switch continuam pendentes.
+- **AUD-PRIV:** processo de testes de assets executado sob HOME/APPDATA/LOCALAPPDATA/XDG fictícios; captura saída stdout/stderr e bloqueia exposição de um canário/caminho sintético, sem imprimir identificadores reais. Testes positivos e negativos validam o mecanismo. A execução atual não cobre logs ou tráfego de rede do Fofita real nem outros fluxos de imagens/configuração.
+- **AUD-GATE:** job `quality-gate` passa a executar sondas e testes do próprio detector; template de PR e `docs/PROTECAO_MAIN.md` exigem revisão independente e critérios de merge. Consulta administrativa à proteção da `main` segue indisponível (403); regras não foram ativadas. Preservados testes de imagem e theme assets anteriores.
+
+**Estado:** novo commit enviado, CI aguardando conclusão; revisão de performance real, privacidade em execução e branch protection continuam pendentes.
