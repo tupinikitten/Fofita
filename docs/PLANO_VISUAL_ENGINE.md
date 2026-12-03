@@ -478,3 +478,6 @@ Não validado: compilação e execução (ambiente de edição sem SDL2), CI, ap
 
 ### V2.6c.1 — GBC primeiro e DMG Verde clássico
 Prévia pausada por decisão da usuária. DMG Verde anterior renomeado Verde suave sem alterar valores/ID; novo Verde clássico saturado (ID 6), Pocket e Original intactos. LCD GBC (ID 7) selecionável no editor, valores fixos, sem ghosting; matriz RGB integrada por cobertura, fundo reflexivo e correção de cores em shader próprio de uma passada. Testar diretamente em jogo. CI e inspeção visual pendentes; não alegar fidelidade calibrada.
+
+### V2.6c.2 — refinamento inicial GBC
+Paletas DMG mantidas byte a byte conforme decisão da usuária. GBC: contraste mais limpo, cores preservadas, reflexividade moderada, máscara RGB fina com atenuação em escala baixa, sem ghosting. Corrigido teste de IDs persistidos. CI anterior falhou no gate histórico e na sonda Linux; gate preservado, validação pendente. Prévia em pausa.

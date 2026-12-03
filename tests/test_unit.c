@@ -113,7 +113,11 @@ static void testar_config(const char *dir) {
     VERIFICAR(p.shader == SHADER_SLANG_TESTE, "slang");
     video_config_ler_linha(&p, "video_shader=5\n");
     VERIFICAR(p.shader == SHADER_DMG_POCKET && shader_temporal(p.shader), "preset DMG persistido");
+    video_config_ler_linha(&p, "video_shader=6\n");
+    VERIFICAR(p.shader == SHADER_DMG_CLASSICO && shader_temporal(p.shader), "quarta variante DMG");
     video_config_ler_linha(&p, "video_shader=7\n");
+    VERIFICAR(p.shader == SHADER_GBC_LCD && !shader_temporal(p.shader), "GBC persistido sem historico");
+    video_config_ler_linha(&p, "video_shader=8\n");
     VERIFICAR(p.shader == SHADER_NENHUM, "shader desconhecido desativa");
     p.shader = 2;
     video_config_ler_linha(&p, "video_shader=lixo\n");

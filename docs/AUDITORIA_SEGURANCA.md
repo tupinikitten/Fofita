@@ -110,3 +110,8 @@ CI 46683801106 aprovado integralmente, schema CycloneDX validado no log Windows 
 
 ## V2.6c.1 — LCD GBC e quarta variante DMG
 AUD-PERF: uma passada Slang estática, sem histórico, reutiliza cache de quadros iguais; readback existente, FPS/RAM hardware pendentes. Prévia desativada sem excluir implementação. AUD-PRIV: nenhum dado novo, rede, caminho externo ou log de conteúdo; somente preset local fixo. AUD-GATE: preservar CI e testes, adicionar persistência quarta variante e GPU GBC; validação pendente. IDs 3/4/5 preservados, 6 novo verde, 7 GBC. Shader original, sem copiar Pixel Transparency. Fotografia referência estética, não calibração física.
+
+### Revisao incremental — 03/12/2026 — GBC contraste e regressão de configuração
+- AUD-PERF: uma passada estática, sem histórico; cobertura analítica e redução da máscara em escalas pequenas; custo real pendente. Nenhum novo asset ou dependência.
+- AUD-PRIV: sem novos dados, caminhos, rede ou logs. Preservada a sonda sintética.
+- AUD-GATE: CI 47197124908 bloqueado por cabeçalho da revisão anterior (37d6623) incompatível com regra literal, embora texto contenha os três critérios. Teste antigo também espera ID 7 inválido, agora válido; corrigido teste para IDs 6/7 válidos e 8 inválido. Saída da sonda não expõe diagnóstico detalhado, portanto causa única do Linux não confirmada. Gate e baseline intactos; revisão histórica requer resolução explícita, sem force-push. CI pendente.

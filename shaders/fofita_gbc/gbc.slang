@@ -22,15 +22,17 @@ void main(){
     vec3 c=texture(Source,uv).rgb;
     float l=dot(c,vec3(0.299,0.587,0.114));
     // Luz ambiente acinzentada; brancos nao emissivos e pretos nao absolutos.
-    vec3 reflective=mix(vec3(0.075,0.085,0.080),vec3(0.74,0.75,0.68),mix(vec3(l),c,0.80));
+    // Preservar contraste e matiz; reflexao moderada, sem lavar os pretos.
+    vec3 reflective=mix(vec3(0.035,0.040,0.038),vec3(0.81,0.82,0.78),mix(vec3(l),c,0.85));
     vec2 p=uv*params.SourceSize.xy;
     vec2 w=max(params.SourceSize.xy/params.OutputSize.xy,vec2(0.0001));
     vec3 stripes=vec3(coverage(p.x,w.x,0.025,0.31),
                       coverage(p.x,w.x,0.355,0.645),
                       coverage(p.x,w.x,0.69,0.975));
     // Integrar cobertura evita cintilacao quando subpixels nao sao resolvidos.
-    float fade=smoothstep(2.0,5.0,1.0/w.x);
-    vec3 mask=mix(vec3(1.0),vec3(0.78)+0.66*stripes,fade);
-    float row=1.0-0.17*coverage(p.y,w.y,0.88,1.0);
+    float fade=smoothstep(2.0,6.0,1.0/w.x);
+    // Media aproximadamente unitaria por canal; contraste fino, sem escurecer toda a cena.
+    vec3 mask=mix(vec3(1.0),vec3(0.82)+0.63*stripes,fade);
+    float row=1.0-0.12*smoothstep(2.0,4.0,1.0/w.y)*coverage(p.y,w.y,0.90,1.0);
     FragColor=vec4(clamp(reflective*mask*row,0.0,1.0),1.0);
 }
