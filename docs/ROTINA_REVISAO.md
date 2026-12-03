@@ -22,3 +22,13 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 - Fail-Safe Defaults: rejeitar entradas e origens inválidas, preservar estado anterior em falha, manter distribuição pública bloqueada enquanto riscos relevantes não forem triados. Ausência de resposta ou cobertura não equivale a aprovação.
 - Least Privilege: permissões mínimas de CI, sem privilégios adicionais desnecessários no aplicativo.
 - Secure by Design e rastreabilidade: mudanças pequenas, revisão de diff, origem e versão explícitas, testes de regressão, inventário e documentação; validar antes de integrar. Não desativar antivírus nem contornar alertas.
+
+## AUD-PERF / AUD-PRIV / AUD-GATE — critérios obrigatórios (03/12/2026)
+
+**AUD-PERF (escalabilidade e desempenho):** em todo build registrar tempo de compilação, tamanho do executável, inventário de mídia versionada e rejeitar asset individual acima de 64 MiB. Preservar regressões existentes de SDL/OpenGL, shaders, ASan/UBSan e testes de core. A medição de FPS, RAM de pico, latência da interface e desempenho dos efeitos **não é feita pelo gate**, exigindo baseline em Windows e Switch real antes de qualquer orçamento de regressão automatizado. Não converter flutuações de CI em bloqueios arbitrários.
+
+**AUD-PRIV (vazamento de dados):** buscar indicadores de credenciais e chaves privadas em fontes versionadas, arquivos secretos e fontes maiores que a capacidade de inspeção, sem imprimir valores. Revisar manualmente por implementação logs, paths de arquivos, imagens de usuário, rede, controles e persistência. Scanner estático não prova ausência de vazamentos nem substitui auditoria de dependências.
+
+**AUD-GATE (bloqueio):** job `quality-gate` exige revisão na auditoria com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI e executa testes negativos de política. O build Windows depende deste job, além de testes Linux, licenças, librashader e Gambatte. A integração à `main` requer regras de branch configuradas à parte; distribuição pública continua bloqueada até análise antimalware, licenças, origem dos binários e revisão humana.
+
+**Evidências:** `Quality-Report` da CI e `PERF-METRICS.txt` e `QUALITY-STATUS.txt` dentro do pacote. Métricas não medidas e riscos residuais registrados como pendentes.

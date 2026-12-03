@@ -89,3 +89,13 @@ CI limpeza 46556958567 aprovado; CI schema 46557232512 e 46557895897 falharam na
 
 ## Etapa 20 — encerramento técnico
 CI 46683801106 aprovado integralmente, schema CycloneDX validado no log Windows 142776118113. CI limpeza 46556958567 aprovado. Rust permanece 11/449/19, sem retorno do alerta Crossbeam. Encerrada fase corretiva técnica, com teste manual final pendente e bloqueio de distribuição pública mantido. Retomar V2.5c sob revisão incremental.
+
+### Revisao incremental — 03/12/2026 — AUD-PERF, AUD-PRIV, AUD-GATE
+
+**Escopo:** incluir job `quality-gate`, script Python e testes de políticas, métricas/procedência de pacote e os três critérios obrigatórios. Nenhum código do editor de efeitos, renderer, shaders, ROMs ou material visual foi alterado.
+
+- **AUD-PERF:** inventariar bytes e quantidade de imagens, impedir mídia individual versionada acima de 64 MiB e registrar duração da compilação e tamanho do executável; conservar as regressões e sanitizadores existentes. FPS, RAM de pico, latência e escalabilidade do editor são **não medidos**, pendentes de baseline Windows/Switch aprovado. Isso não valida desempenho de GPU em hardware real.
+- **AUD-PRIV:** scanner de padrões de credenciais em texto versionado, nomes de arquivos sensíveis e limites de triagem, com testes sintéticos que não incluem segredo real. Permanecem pendentes revisão de todos os logs, fluxos de arquivos, rede e retenção; não comprova ausência de vazamento.
+- **AUD-GATE:** checar cada commit novo após `530aeb3`; código/CI exigem `### Revisao incremental` incluindo AUD-PERF, AUD-PRIV e AUD-GATE no próprio commit. O job Windows depende de qualidade, testes Linux, licenças, shaders e GB/GBC; falhas bloqueiam o pacote. Nenhuma branch protection foi configurada e a `main` não foi modificada.
+
+**Estado:** controles enviados, CI nova pendente. Os riscos de licença, CVE, cadeia de suprimentos, binários legados, privacidade dinâmica, medidas de hardware e antimalware documentados anteriormente continuam relevantes e não são automaticamente aprovados.
