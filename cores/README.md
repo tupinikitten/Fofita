@@ -28,3 +28,9 @@ Gambatte usa **GPLv2** segundo a documentação oficial. Antes de distribuir a D
 - [Repositório da implementação Libretro](https://github.com/libretro/gambatte-libretro)
 
 **Observação:** este commit não adiciona a DLL Gambatte ao repositório. Assim, o menu continuará mostrando apenas os sistemas ativos na instalação até a DLL ser fornecida.
+
+## B1.3 — GBA (preparação)
+
+Caminho previsto: `cores/mgba_libretro.dll`; ROMs legais em `roms/gba`. Fonte: https://github.com/mgba-emu/mgba (MPL 2.0 principal); canal de binários: https://buildbot.libretro.com/nightly/windows/x86_64/latest/ . A origem exata, versão/commit, hash independente, dependências e análise antimalware do arquivo recebido ainda precisam ser confirmados. Não incluir a DLL no Git nem executar antes da triagem. O cadastro não equivale a suporte validado. Cards digitais devem permitir uso sem molde físico; validação da UI pendente.
+
+Roadmap aprovado: B1.3 GBA, B1.4 SNES, B1.5 N64, B1.6 DS; depois multiplayer local, comunicação entre consoles e netplay.

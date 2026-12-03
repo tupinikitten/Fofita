@@ -37,6 +37,17 @@ int main(void) {
     assert(console_registry_find_by_extension(".nes")==nes);
     assert(!console_registry_find_by_extension(".zip"));
 
+    const ConsoleConfig *gba=find_id("gba");
+    assert(gba && gba->caminho_core);
+    assert(strcmp(gba->caminho_core,"cores/mgba_libretro.dll")==0);
+    assert(strcmp(gba->pasta_roms,"roms/gba")==0);
+    assert(console_registry_find_by_extension(".gba")==gba);
+    assert(console_registry_find_by_extension(".GBA")==gba);
+    assert(!console_registry_find_by_extension(".gba.exe"));
+    assert(!find_id("snes")->caminho_core);
+    assert(!find_id("n64")->caminho_core);
+    assert(!find_id("nds")->caminho_core);
+
     const char *sega_ids[]={"sms","gamegear","genesis","dreamcast"};
     for(size_t i=0; i<sizeof(sega_ids)/sizeof(sega_ids[0]); ++i) {
         const ConsoleConfig *system=find_id(sega_ids[i]);

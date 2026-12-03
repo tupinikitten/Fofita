@@ -88,3 +88,11 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 - **AUD-GATE:** o workflow Quality-Report passa a conter sondas dinâmicas e testes negativos. `docs/PROTECAO_MAIN.md` e template de PR definem aprovação externa, checks e bloqueios. A conexão GitHub não tem permissões administrativas: **não ativou** rulesets/branch protection e não deve simular tal proteção. CI verde de feature branch não dá permissão para merge ou release.
 
 **Riscos residuais:** testes Linux não refletem Windows/console; falta cobertura de fluxo de dados do frontend e analisadores dinâmicos de rede, baseline de desempenho, auditoria antimalware/licenças; preservar todas as pendências anteriores.
+
+### Revisao incremental — 03/12/2026 — B1.3 cadastro GBA
+
+Escopo: associação de caminho constante do mGBA ao cadastro GBA existente e testes de registro; sem incorporar DLL, alterar loader, assets, saves, CI ou rede. Extensão .gba existente, comparação case-insensitive; teste negativo .gba.exe e ausência de associação dos três sistemas seguintes. A presença de arquivo é o critério legado de disponibilidade, não verificação de ABI/procedência; não executar binário não auditado. Fonte oficial e licença principal MPL 2.0 registradas no README dos cores. Versão/commit exato, hash independente, imports transitivos, licença de componentes e antimalware pendentes; distribuição bloqueada.
+
+- AUD-PERF: apenas caminho constante e testes de registro; FPS, RAM, latência e desempenho Switch não medidos.
+- AUD-PRIV: nenhum novo dado, log, permissão, rede ou alteração de persistência; manter sondas existentes.
+- AUD-GATE: revisão no mesmo commit funcional, preservar quality-gate e CI Windows; testes novos ainda não executados nesta revisão. Teste real GBA, SRAM, três slots, pausa/retomada, áudio, controles, cards digitais e regressões permanecem pendentes. Nenhum novo binário publicado.
