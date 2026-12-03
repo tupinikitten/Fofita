@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "../game_session.h"
 
 /* Simula o Libretro; testes rodam sem DLL, SDL ou ROM. */
