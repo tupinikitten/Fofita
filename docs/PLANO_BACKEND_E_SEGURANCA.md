@@ -1,6 +1,6 @@
 # Fofita — Plano do Backend, Emulação e Segurança
 
-> **Status em 01/12/2026:** B2.2 validada manualmente nos três slots; B3.1 implementada e B3.2/B3.3 em protótipo funcional no Windows, com confirmação de troca de jogo e menu rápido. A validação em dispositivo real é pendente.
+> **Status em 02/12/2026:** B2.2 validada nos três slots; B3.1 implementada; B3.2/B3.3 com menu rápido, confirmação visual, temas integrados e miniaturas de savestate implementados em código Windows. Testes manuais de UI e compatibilidade Switch ainda pendentes.
 > **Código de referência:** `feature/backend-foundation` (B2.2: `60ccdda`; início da B3.1: `0da3372`; B3.2/B3.3: commits posteriores). O status do build B3 deve ser verificado em GitHub Actions.
 > **Origem do plano:** `feature/ui-views-linux-preview`, commit visual de referência `666f0aa` (19/11/2026).
 > **Documento complementar:** [Plano do Frontend e Integração Git](https://github.com/tupinikitten/Fofita/blob/feature/ui-views-linux-preview/docs/PLANO_FRONTEND_E_INTEGRACAO_GIT.md).
@@ -259,3 +259,15 @@ Detalhes operacionais, comandos Git, conflitos e critérios conjuntos estão no 
 **Instancia unica (Windows):** usar mutex nomeado em vez de permitir dois executáveis Fofita na mesma sessão de usuário. Executar uma segunda cópia apresenta aviso e encerra a duplicata, sem criar segunda janela SDL. O port Switch terá seu próprio ciclo de vida.
 
 **A verificar no Windows:** compilação do novo overlay; layout e escala em 720p/1080p; gamepad A/B/Y; pausas sem avanço de quadros; texto de avisos; SRAM após fechar/trocar; seleção e integridade de todos os slots; controle de foco e ausência de instâncias duplicadas. **Não considerar a nova interface validada até os testes no Windows.** Não é build Switch.
+
+### B3 — Visual de slots e temas (02/12/2026)
+
+- O Menu Rápido **consulta o preset ativo real** de Aparência, respeitando inclusive o contraste automático. `Light` (ícones claros) utiliza painel escuro; `Dark` usa painel claro; `Colorful` usa painel claro com destaque rosa. A janela de confirmação `Jogo em andamento` compartilha a mesma paleta.
+- Na confirmação de troca ou encerramento, as **duas opções visíveis** são `Cancelar` e `Fechar`. Ao confirmar `Fechar` no caso de troca, o frontend encerra o jogo suspenso (com o checkpoint SRAM existente) e inicia o jogo previamente selecionado; cancelar não o encerra.
+- A seleção de savestates exibe **três cartões lado a lado**, com miniatura real do último quadro Libretro salvo, o número do slot e estado `Salvo / Vazio / Incompatível / Corrompido / Erro / Indisponível`. A operação de carregamento continua verificando as integridades do `.fst`.
+- Quando o salvamento `.fst` for bem-sucedido pelo Menu Rápido **ou pelo F5**, a imagem do quadro atual é gravada como arquivo auxiliar `<slot>.fst.bmp` com dimensões 216×122, contendo o jogo sem overlay e com proporção preservada. O arquivo fica no **mesmo diretório protegido da ROM/core**, fora do repositório. É um preview opcional e **não faz parte** do estado de emulação.
+- O arquivo de miniatura é escrito primeiro em nome temporário e substituído por renomeação. Caso a captura falhe **após** atualizar o estado, a miniatura antiga é removida para evitar mostrar posição desatualizada; **o savestate continua válido**.
+- Slots criados antes desta etapa e sem arquivo BMP mantêm o estado salvo normalmente, exibindo `Sem miniatura`. A miniatura passa a existir depois de um novo salvamento. Se o `.fst` estiver corrompido/incompatível, nenhuma miniatura deve ser exibida mesmo que exista um BMP antigo.
+- O espelho do último quadro é mantido em memória enquanto o jogo está ativo, com limite de resolução e tamanho, e não inclui o conteúdo desenhado por cima do jogo. Cores sem quadro disponível mantêm apenas o `.fst`.
+
+**Critérios adicionais para teste Windows:** executar Light/Dark/Colorful (manual e contraste automático); salvar os três slots com posições diferentes; reabrir Fofita e conferir as miniaturas; salvar com F5; sobrescrever um slot com confirmação e verificar que a imagem mudou; abrir um estado antigo sem miniatura; interromper/falhar uma gravação de imagem sem perder o `.fst`; conferir que `Cancelar` mantém o jogo suspenso e que `Fechar` encerra e troca corretamente. O sucesso da compilação não substitui esses testes em jogo real.
