@@ -1,41 +1,58 @@
 #!/usr/bin/env bash
-# Revisao incremental obrigatoria no backend; nao equivale a parecer de seguranca.
+# Rastreabilidade por commit na branch backend. Nao e certificacao de seguranca.
 set -euo pipefail
-test -s AGENTS.md
-test -s docs/ROTINA_REVISAO.md
-test -s docs/AUDITORIA_SEGURANCA.md
-test -s tests/test_thumbnail_security.c
-test -s tests/test_instance_guard_policy.c
-test -s thumbnail_bmp.c
-test -s instance_guard_policy.c
 
-# Impede substituicao silenciosa de actions versionadas por tags mutaveis.
-if grep -REn '^[[:space:]]*uses:[[:space:]]*[^[:space:]#]+@(v[0-9]+|main|master)([[:space:]#]|$)' .github/workflows; then
-  echo "::error::GitHub Actions precisam estar fixadas em SHA completo"
+for required in AGENTS.md docs/ROTINA_REVISAO.md docs/AUDITORIA_SEGURANCA.md \
+  tests/test_thumbnail_security.c tests/test_instance_guard_policy.c \
+  thumbnail_bmp.c instance_guard_policy.c; do
+  if [[ ! -s "$required" ]]; then
+    echo "::error::Arquivo de politica ou teste obrigatorio ausente: $required"
+    exit 1
+  fi
+done
+
+# Qualquer Action precisa usar um SHA de commit com exatamente 40 hex.
+uses_count=0
+while IFS= read -r line; do
+  uses_count=$((uses_count+1))
+  ref="${line##*@}"
+  ref="${ref%% *}"
+  if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "::error::Action sem SHA completo e imutavel: $line"
+    exit 1
+  fi
+done < <(grep -RE '^[[:space:]]*uses:[[:space:]]*[^[:space:]]+@' .github/workflows)
+if ((uses_count==0)); then
+  echo "::error::Nenhuma GitHub Action encontrada para verificar"
   exit 1
 fi
 
-# No backend, um commit que toca codigo ou pipeline deve trazer sua propria
-# evidencia de revisao no mesmo diff. Checkouts precisam fetch-depth >= 2.
 head_branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}"
 if [[ "$head_branch" == "feature/backend-foundation" ]]; then
-  git rev-parse HEAD^ >/dev/null || {
-    echo "::error::Impossivel conferir o diff: historico insuficiente"
+  # Baseline auditada da politica. Examina TODA a sequencia de commits,
+  # evitando passar um commit nao revisado apenas por adicionar docs depois.
+  baseline="762dbe4141cfd2cd9e5f841f62af4013db9ad12a"
+  if ! git cat-file -e "$baseline^{commit}" ||
+     ! git merge-base --is-ancestor "$baseline" HEAD; then
+    echo "::error::Baseline de auditoria ausente/divergente; precisa checkout completo"
     exit 1
-  }
-  changed=$(git diff --name-only HEAD^ HEAD)
-  if printf '%s\n' "$changed" |
-      grep -Eq '(^|/)[^/]+\.(c|h)$|^\.github/(workflows|scripts)/'; then
-    if ! printf '%s\n' "$changed" |
-          grep -Fxq 'docs/AUDITORIA_SEGURANCA.md'; then
-      echo "::error::Mudancas de codigo exigem revisao na AUDITORIA_SEGURANCA.md no mesmo commit"
-      exit 1
-    fi
-    if ! git diff HEAD^ HEAD -- docs/AUDITORIA_SEGURANCA.md |
-         grep -qE '^\+### Revisao incremental'; then
-      echo "::error::Adicione uma nova secao '### Revisao incremental' com testes e riscos"
-      exit 1
-    fi
   fi
+  while IFS= read -r commit; do
+    [[ -n "$commit" ]] || continue
+    changed=$(git diff-tree --no-commit-id --name-only -r "$commit")
+    if printf '%s\n' "$changed" |
+       grep -Eq '(^|/)[^/]+\.(c|h)$|^\.github/(workflows|scripts)/'; then
+      if ! printf '%s\n' "$changed" |
+            grep -Fxq 'docs/AUDITORIA_SEGURANCA.md'; then
+        echo "::error::Commit $commit mudou codigo/pipeline sem registrar revisao"
+        exit 1
+      fi
+      if ! git show --format= "$commit" -- docs/AUDITORIA_SEGURANCA.md |
+           grep -qE '^\+### Revisao incremental'; then
+        echo "::error::Commit $commit nao incluiu secao de revisao incremental"
+        exit 1
+      fi
+    fi
+  done < <(git rev-list --reverse "$baseline..HEAD")
 fi
-echo "Gate de rastreabilidade e politicas B3: OK"
+echo "Politica de revisao e cadeia de commits do backend: OK"

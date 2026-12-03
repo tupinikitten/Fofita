@@ -32,3 +32,9 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 | Controle do build | Gate obrigatório `.github/scripts/review-gate.sh`, ações por SHA, histórico curto para diff, bloqueio quando um commit de código não atualizar a auditoria, testes B3 antes do upload e marcador de status no ZIP. | Rastreabilidade de revisão não prova sua qualidade, autenticidade ou aprovação externa. |
 
 **Status da revisão nesta etapa:** correções e testes incorporados ao código; a verificação efetiva depende do GitHub Actions do commit. Não declaramos auditoria de segurança concluída, certificação antimalware ou autorização de distribuição pública. Permanecem os controles pendentes no quadro de abertura deste documento, incluindo inventário de binários legados, loaders/ABIs, SBOM, origens/licenças e testes físicos Switch.
+
+### Revisao incremental — 02/12/2026 — fechamento de lacuna do gate de auditoria
+
+**Mudanças:** o gate passa a inspecionar **todos os commits desde o baseline auditado `762dbe4`**, não apenas o último `HEAD^`. Cada commit novo com alteração C/H ou de workflow/script deve conter no próprio diff a seção `### Revisao incremental` na auditoria. O checkout passa a obter o histórico completo, e cada `uses:` de GitHub Actions precisa conter SHA hexadecimal de 40 caracteres. O gate não permite contornar um commit sem revisão adicionando depois um commit apenas de documentação.
+
+**Teste esperado:** nesta branch o GitHub Actions deve executar o gate antes da compilação; histórico ausente, ação mutável ou commit de código sem revisão bloqueiam o pacote. **Limitações:** histórico reescrito fora de baseline gera falha para análise humana; a existência do registro não substitui a avaliação do conteúdo da revisão. Não foram adicionadas dependências nem novos binários de terceiros neste ajuste.
