@@ -5,8 +5,8 @@ Início: 01/12/2026. Referência: correções e relatório da feature/visual-eng
 | Controle | Estado inicial |
 |---|---|
 | Rotina incremental e princípios de segurança | Aplicados nesta etapa |
-| Actions fixadas por SHA | Aplicadas nesta etapa; CI pendente |
-| SHA-256 e procedência do pacote | Já existentes; revalidar |
+| Actions fixadas por SHA | Aplicadas; CI Windows #256 aprovada, sem auditoria externa |
+| SHA-256 e procedência do pacote | Etapa de integridade aprovada no build Windows #256; validação externa pendente |
 | Inventário dos 67 legados, origens e imports PE | Pendente |
 | SEG-01/08: loaders e dependências | Revisão de diferenças pendente |
 | SEG-04/05: ROMs, ABI, ciclo de vida | Revisão pendente |
@@ -54,3 +54,11 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 ### Revisao incremental — 02/12/2026 — comparação de tipos no teste BMP
 
 **Evidência:** execução #254 (`47020854748`) concluiu a compilação principal, sessões, mutex, SRAM e savestates; o teste novo de BMP foi rejeitado na compilação com `-Werror=sign-compare`, porque `ftell()` devolve `long` e o limite de arquivo é `unsigned`. **Correção:** após assegurar `file_length >= 54`, comparar usando `(uint64_t)file_length`; sem cast de valores negativos para unsigned. O código de decodificação e os saves não foram alterados. A CI seguinte deverá executar o teste de BMP realmente, e não apenas compilá-lo.
+
+## Resultado da revisão incremental B3 — CI #256 (02/12/2026, horário de Recife)
+
+**Evidência verificável:** [GitHub Actions #256](https://github.com/tupinikitten/Fofita/actions/runs/47021078897), commit `756584322e5f4469293f3092d8f26f24f7c7d496`, status `completed/success`, artefato `Fofita-Windows` publicado. A execução passou pelas etapas de política de revisão, compilação, política fail-closed para instância única, regressão de sessões, SRAM, três slots, carregamento Libretro, entrada, remapeamento, teste de miniaturas inválidas/corrompidas/truncadas e geração de pacote com procedência, inventário de pacotes e checagem de SHA-256. Todas as etapas do job concluíram com sucesso.
+
+**Falhas encontradas durante implantação do gate e tratadas antes da aprovação:** execução #252 bloqueada por `git` ausente no ambiente MSYS2 (pacote `git` declarado); execução #254 bloqueada por comparação de tipos com `-Werror` no novo teste BMP (corrigido). Nenhum desses builds com falha produziu uma versão aprovada. A execução #256 incorporou as correções e passou integralmente.
+
+**Limite do resultado:** passou o conjunto de testes automáticos existente e os novos testes direcionados; **não** significa auditoria completa da cadeia de suprimentos, licenças, antimalware, fuzzing ou validação do Switch físico. A mudança de verificação por commit foi incorporada nesta branch e ainda exige revisão humana da substância dos registros. Esta é uma versão de desenvolvimento, sem autorização de distribuição pública. Testes manuais da UI e da gravação dos previews continuam pendentes.
