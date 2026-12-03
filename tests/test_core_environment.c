@@ -46,6 +46,17 @@ int main(int argc, char **argv) {
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
                                 &format));
     assert(formato_de_cor == SDL_PIXELFORMAT_RGB565);
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, NULL));
+    format = (enum retro_pixel_format)99;
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format));
+    assert(formato_de_cor == SDL_PIXELFORMAT_RGB565);
+    struct retro_game_geometry geometry = {240,160,240,160,0.0f};
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
+    assert(proporcao_video == 1.5f);
+    geometry.base_height = 0;
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, NULL));
+    assert(proporcao_video == 1.5f);
     assert(!retro_environment_cb(999999U, &can_dupe));
 
     puts("B1: Gambatte GET_CAN_DUPE e callbacks de video OK");

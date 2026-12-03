@@ -96,3 +96,11 @@ Escopo: associação de caminho constante do mGBA ao cadastro GBA existente e te
 - AUD-PERF: apenas caminho constante e testes de registro; FPS, RAM, latência e desempenho Switch não medidos.
 - AUD-PRIV: nenhum novo dado, log, permissão, rede ou alteração de persistência; manter sondas existentes.
 - AUD-GATE: revisão no mesmo commit funcional, preservar quality-gate e CI Windows; testes novos ainda não executados nesta revisão. Teste real GBA, SRAM, três slots, pausa/retomada, áudio, controles, cards digitais e regressões permanecem pendentes. Nenhum novo binário publicado.
+
+### Revisao incremental — 03/12/2026 — B1.3 endurecimento do loader Libretro
+
+CI anterior (cadastro GBA, aed4c7e): execução 47167142945 concluída com sucesso; sem DLL mGBA no pacote e sem emulação real. Nesta mudança: exigir retro_api_version igual à API suportada e retro_unload_game; resolver caminho absoluto e restringir busca de dependências a diretório da DLL e System32, sem fallback inseguro; rejeitar ponteiros nulos e geometria inválida; remover caminhos de ROM/core dos dois logs afetados. A DLL ainda executa código nativo ao ser carregada, antes da verificação ABI: isto não é sandbox, assinatura nem garantia de procedência. Caminhos relativos ainda dependem do diretório de trabalho; allowlist e identidade do binário continuam pendentes. Dependências externas ao diretório do core podem exigir política explícita; não ampliar busca automaticamente. Nenhum binário novo incorporado.
+
+- AUD-PERF: verificações pontuais na inicialização e callback; não altera ciclo de frames ou formato de saves; FPS/RAM e latência ainda não medidos.
+- AUD-PRIV: remover caminho da ROM em log de SRAM e caminho da DLL em erro de ABI; não adiciona dados, rede ou privilégios. Revisão de demais logs permanece pendente.
+- AUD-GATE: testes negativos de pixel format nulo/inválido e geometria inválida, preservar valor anterior; CI deve confirmar compilação e regressões. Validação de DLL ausente/incompatível, busca de dependências, execução real NES/GB/GBC/GBA e antimalware permanecem pendentes. Nenhum teste novo executado localmente nesta revisão.

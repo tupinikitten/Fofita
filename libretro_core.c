@@ -7,6 +7,7 @@
 #include "state_store.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <windows.h>
 
 void (*core_set_environment)(retro_environment_t);
@@ -120,7 +121,9 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     if (cmd == RETRO_ENVIRONMENT_SET_GEOMETRY) {
         const struct retro_game_geometry *geometria =
             (const struct retro_game_geometry *)data;
-        if (!geometria) return false;
+        if (!geometria || !geometria->base_width || !geometria->base_height ||
+            !isfinite(geometria->aspect_ratio) || geometria->aspect_ratio < 0.0f)
+            return false;
         proporcao_video = geometria->aspect_ratio > 0.0f
             ? geometria->aspect_ratio
             : (geometria->base_height > 0
@@ -130,6 +133,7 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     }
 
     if (cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT) {
+        if (!data) return false;
         enum retro_pixel_format *fmt = (enum retro_pixel_format *)data;
         if (*fmt == RETRO_PIXEL_FORMAT_XRGB8888) { formato_de_cor = SDL_PIXELFORMAT_ARGB8888; return true; }
         else if (*fmt == RETRO_PIXEL_FORMAT_RGB565) { formato_de_cor = SDL_PIXELFORMAT_RGB565; return true; }
@@ -152,7 +156,14 @@ bool init_core(const char* core_path) {
     estado_tem_quadro=false;
     ultimo_checkpoint_sram=0;
     core_paths_clear();
-    core_dll = LoadLibraryA(core_path);
+    /* Resolver caminho antes de restringir a busca de dependencias.
+       Nao recorrer a LoadLibraryA em caso de falha. */
+    char absolute_path[1024];
+    DWORD length = GetFullPathNameA(core_path, (DWORD)sizeof(absolute_path),
+                                   absolute_path, NULL);
+    if (!length || length >= sizeof(absolute_path)) return false;
+    core_dll = LoadLibraryExA(absolute_path, NULL,
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!core_dll) {
         printf("Erro ao carregar a DLL do nucleo.\n");
         return false;
@@ -172,10 +183,13 @@ bool init_core(const char* core_path) {
     api_get_system_info = (void (*)(struct retro_system_info*))GetProcAddress(
         core_dll, "retro_get_system_info");
 
-    if (!core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
+    unsigned (*api_version)(void) = (unsigned (*)(void))GetProcAddress(
+        core_dll, "retro_api_version");
+    if (!api_version || api_version() != RETRO_API_VERSION ||
+        !core_unload_game || !core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
         !core_set_input_poll || !core_set_input_state || !core_init || !core_load_game ||
         !core_run_ptr || !core_deinit || !api_get_system_info) {
-        printf("Erro: %s nao parece ser um nucleo libretro valido.\n", core_path);
+        fprintf(stderr,"Erro: nucleo Libretro invalido ou ABI incompativel.\n");
         FreeLibrary(core_dll);
         core_dll = NULL;
         return false;
@@ -268,7 +282,7 @@ bool load_game(const char* game_path) {
             &sram_atual,core_paths_save_dir(),nome_core_atual,game_path,
             ram,size);
         if(result==SAVE_RAM_RESTORED)
-            printf("SRAM: progresso restaurado para %s\n",game_path);
+            printf("SRAM: progresso restaurado.\n");
         else if(result==SAVE_RAM_BLOCKED)
             fprintf(stderr,"Aviso: SRAM existente invalida ou inacessivel; nao sera sobrescrita.\n");
     }
