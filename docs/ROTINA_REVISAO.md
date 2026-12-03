@@ -34,3 +34,5 @@ Para `feature/backend-foundation`, o workflow Windows exige:
 Falha em qualquer passo impede o upload do pacote pelo workflow. Este gate **não verifica a qualidade da revisão humana**, não substitui inventário de DLLs, SBOM, análise antimalware ou testes no Switch. Sua abrangência automática é inicialmente esta branch; outras branches precisam incorporar a mesma política antes de serem consideradas equivalentes.
 
 **Endurecimento do gate (02/12/2026):** o workflow do backend usa `fetch-depth: 0` e verifica todos os commits novos a partir do baseline de auditoria `762dbe4`, exigindo registro na auditoria por commit funcional. A verificação de Actions exige SHA completo (40 caracteres). O requisito continua específico desta branch até sua integração revisada nas demais.
+
+**Ferramentas do gate:** declarar `git` explicitamente no ambiente MSYS2 do workflow. A ausência da ferramenta de verificação deve causar falha, nunca dispensa automática de auditoria.

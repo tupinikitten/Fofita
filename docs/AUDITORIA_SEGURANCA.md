@@ -38,3 +38,11 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 **Mudanças:** o gate passa a inspecionar **todos os commits desde o baseline auditado `762dbe4`**, não apenas o último `HEAD^`. Cada commit novo com alteração C/H ou de workflow/script deve conter no próprio diff a seção `### Revisao incremental` na auditoria. O checkout passa a obter o histórico completo, e cada `uses:` de GitHub Actions precisa conter SHA hexadecimal de 40 caracteres. O gate não permite contornar um commit sem revisão adicionando depois um commit apenas de documentação.
 
 **Teste esperado:** nesta branch o GitHub Actions deve executar o gate antes da compilação; histórico ausente, ação mutável ou commit de código sem revisão bloqueiam o pacote. **Limitações:** histórico reescrito fora de baseline gera falha para análise humana; a existência do registro não substitui a avaliação do conteúdo da revisão. Não foram adicionadas dependências nem novos binários de terceiros neste ajuste.
+
+### Revisao incremental — 02/12/2026 — ferramenta Git ausente no runner
+
+**Evidência da CI:** a execução Windows #252 (`47020622847`) foi bloqueada na etapa de revisão antes da compilação porque o ambiente `msys2` ainda não disponibilizava `git` no PATH. O Git instalado no host Windows não estava visível a partir do shell MSYS2 do job.
+
+**Correção:** declarar explicitamente o pacote `git` da distribuição MSYS2 no `msys2/setup-msys2` do workflow, para que o gate use uma versão administrada no ambiente de build. Origem: repositórios oficiais de pacotes MSYS2; a versão e o conjunto de pacotes serão registrados no `BUILD-PACKAGES.txt` do artefato. O gate deve continuar recusando histórico indisponível, em vez de tratar ausência de Git como revisão aprovada.
+
+**Teste exigido:** nova CI deve passar pelo script `review-gate.sh` e pelos testes negativos antes do upload. O restante da auditoria permanece pendente; não houve alteração funcional em ROMs, SRAM, savestates ou miniaturas neste commit.
