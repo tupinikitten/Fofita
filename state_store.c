@@ -141,6 +141,15 @@ bool state_store_slot_path(const StateStore *store, unsigned slot,
     return n>=0 && (size_t)n<cap;
 }
 
+bool state_store_thumbnail_path(const StateStore *store, unsigned slot,
+                                char *out, size_t cap) {
+    if(!state_store_slot_path(store,slot,out,cap)) return false;
+    size_t len=strlen(out);
+    if(len+sizeof(".bmp")>cap) return false;
+    memcpy(out+len,".bmp",sizeof(".bmp"));
+    return true;
+}
+
 static bool replace_file(const char *source, const char *dest) {
 #ifdef _WIN32
     return MoveFileExA(source,dest,

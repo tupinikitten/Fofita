@@ -36,6 +36,9 @@ bool state_store_init(StateStore *store, const char *state_root,
 void state_store_clear(StateStore *store);
 bool state_store_slot_path(const StateStore *store, unsigned slot,
                            char *out, size_t cap);
+/* Miniatura opcional associada ao .fst, nunca usada para restaurar o estado. */
+bool state_store_thumbnail_path(const StateStore *store, unsigned slot,
+                                char *out, size_t cap);
 StateIOResult state_store_write(const StateStore *store, unsigned slot,
                                const void *bytes, size_t size);
 StateIOResult state_store_read(const StateStore *store, unsigned slot,

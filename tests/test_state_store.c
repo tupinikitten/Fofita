@@ -50,6 +50,14 @@ int main(void) {
     assert(!state_store_slot_path(&store,4,path1,sizeof(path1)));
     assert(state_store_slot_path(&store,1,path1,sizeof(path1)));
     assert(strcmp(path1,path2)!=0 && strcmp(path2,path3)!=0);
+    char thumbnail[FOFITA_STATE_PATH_MAX];
+    assert(state_store_thumbnail_path(&store,1,thumbnail,sizeof(thumbnail)));
+    assert(strncmp(thumbnail,path1,strlen(path1))==0);
+    assert(strcmp(thumbnail+strlen(path1),".bmp")==0);
+    assert(!state_store_thumbnail_path(&store,0,thumbnail,sizeof(thumbnail)));
+    assert(!state_store_thumbnail_path(&store,1,thumbnail,8));
+    assert(state_store_thumbnail_path(&store,2,thumbnail,sizeof(thumbnail)));
+    assert(strncmp(thumbnail,path2,strlen(path2))==0);
     unsigned char game[8]={1,2,3,4,5,6,7,8};
     unsigned char restored[8]={0};
     assert(state_store_read(&store,1,restored,sizeof(restored))==STATE_IO_EMPTY);

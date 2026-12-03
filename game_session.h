@@ -45,5 +45,7 @@ StateIOResult game_session_load_state(void);
 StateIOResult game_session_save_state_slot(unsigned slot);
 StateIOResult game_session_load_state_slot(unsigned slot);
 StateIOResult game_session_state_slot_status(unsigned slot);
+/* Caminho de imagem auxiliar para salvar/exibir snapshot do slot valido. */
+bool game_session_state_thumbnail_path(unsigned slot, char *out, size_t cap);
 
 #endif

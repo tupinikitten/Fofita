@@ -346,6 +346,11 @@ StateIOResult core_state_slot_status(unsigned slot) {
     return result;
 }
 
+bool core_state_thumbnail_path(unsigned slot, char *out, size_t cap) {
+    if(!jogo_carregado || !states_atual.active) return false;
+    return state_store_thumbnail_path(&states_atual,slot,out,cap);
+}
+
 /* Descarrega o jogo atual (se houver) e libera a memoria da ROM. */
 void unload_game(void) {
     if(jogo_carregado) salvar_sram_se_modificada();

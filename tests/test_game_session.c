@@ -39,6 +39,11 @@ StateIOResult core_state_slot_status(unsigned slot) {
     ++status_calls;
     return slot==2 ? STATE_IO_OK : STATE_IO_EMPTY;
 }
+bool core_state_thumbnail_path(unsigned slot, char *out, size_t cap) {
+    if(slot<1 || slot>3 || !out || cap<20) return false;
+    snprintf(out,cap,"mock-slot-%u.fst.bmp",slot);
+    return true;
+}
 
 int main(void) {
     assert(game_session_state()==GAME_SESSION_MENU);
@@ -49,6 +54,8 @@ int main(void) {
     assert(game_session_save_state_slot(1)==STATE_IO_UNSUPPORTED);
     assert(game_session_load_state_slot(1)==STATE_IO_UNSUPPORTED);
     assert(game_session_state_slot_status(1)==STATE_IO_UNSUPPORTED);
+    char screenshot[64];
+    assert(!game_session_state_thumbnail_path(1,screenshot,sizeof(screenshot)));
     assert(game_session_load_state()==STATE_IO_UNSUPPORTED);
     assert(game_session_next_state_slot()==1);
     game_session_run_frame();
@@ -110,6 +117,9 @@ int main(void) {
     assert(game_session_save_state_slot(0)==STATE_IO_UNSUPPORTED);
     assert(game_session_load_state_slot(4)==STATE_IO_UNSUPPORTED);
     assert(game_session_state_slot_status(4)==STATE_IO_UNSUPPORTED);
+    assert(game_session_state_thumbnail_path(2,screenshot,sizeof(screenshot)));
+    assert(strcmp(screenshot,"mock-slot-2.fst.bmp")==0);
+    assert(!game_session_state_thumbnail_path(0,screenshot,sizeof(screenshot)));
     assert(game_session_next_state_slot()==2);
     assert(game_session_next_state_slot()==3);
     assert(game_session_next_state_slot()==1);

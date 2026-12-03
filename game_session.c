@@ -46,6 +46,11 @@ StateIOResult game_session_state_slot_status(unsigned slot) {
         return STATE_IO_UNSUPPORTED;
     return core_state_slot_status(slot);
 }
+bool game_session_state_thumbnail_path(unsigned slot, char *out, size_t cap) {
+    if((estado!=GAME_SESSION_PLAYING && estado!=GAME_SESSION_PAUSED) ||
+       !slot_valido(slot)) return false;
+    return core_state_thumbnail_path(slot,out,cap);
+}
 StateIOResult game_session_save_state(void) {
     return game_session_save_state_slot(state_slot);
 }
