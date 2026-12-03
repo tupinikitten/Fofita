@@ -1,4 +1,3 @@
-#define SDL_MAIN_HANDLED
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -42,7 +41,9 @@ static void assert_state_preserved(void) {
     assert(memcmp(data,"STATE",5)==0);
     assert(fclose(f)==0);
 }
-int main(void) {
+int main(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
     assert(SDL_Init(0)==0);
     remove(image_path);
     remove(state_path);

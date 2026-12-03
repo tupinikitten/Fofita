@@ -46,3 +46,7 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 **Correção:** declarar explicitamente o pacote `git` da distribuição MSYS2 no `msys2/setup-msys2` do workflow, para que o gate use uma versão administrada no ambiente de build. Origem: repositórios oficiais de pacotes MSYS2; a versão e o conjunto de pacotes serão registrados no `BUILD-PACKAGES.txt` do artefato. O gate deve continuar recusando histórico indisponível, em vez de tratar ausência de Git como revisão aprovada.
 
 **Teste exigido:** nova CI deve passar pelo script `review-gate.sh` e pelos testes negativos antes do upload. O restante da auditoria permanece pendente; não houve alteração funcional em ROMs, SRAM, savestates ou miniaturas neste commit.
+
+### Revisao incremental — 02/12/2026 — compatibilidade de entrada SDL no teste B3
+
+**Escopo:** ajuste restrito ao executável de teste `tests/test_thumbnail_security.c`: usar assinatura `main(int argc, char **argv)`, deixando a convenção de entrada SDL2/MinGW consistente com os testes existentes `test_input_rules` e `test_input_latch`. Nenhum código de produção ou formato de arquivo mudou. A CI deve confirmar a compilação/execução Windows com esse contrato; o resultado não substitui as pendências de auditoria listadas acima.
