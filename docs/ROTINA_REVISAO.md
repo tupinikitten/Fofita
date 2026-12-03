@@ -36,3 +36,13 @@ Falha em qualquer passo impede o upload do pacote pelo workflow. Este gate **nã
 **Endurecimento do gate (02/12/2026):** o workflow do backend usa `fetch-depth: 0` e verifica todos os commits novos a partir do baseline de auditoria `762dbe4`, exigindo registro na auditoria por commit funcional. A verificação de Actions exige SHA completo (40 caracteres). O requisito continua específico desta branch até sua integração revisada nas demais.
 
 **Ferramentas do gate:** declarar `git` explicitamente no ambiente MSYS2 do workflow. A ausência da ferramenta de verificação deve causar falha, nunca dispensa automática de auditoria.
+
+## AUD-PERF / AUD-PRIV / AUD-GATE — critérios obrigatórios (03/12/2026)
+
+**AUD-PERF (escalabilidade e desempenho):** em cada build registrar tempo de compilação, tamanho do executável e inventário de mídias; bloquear arquivo individual de mídia versionada acima de 64 MiB como limite conservador. Preservar testes existentes de memória, tamanho de ROM e estados. Os números FPS, RAM de pico, tempo de abertura, biblioteca grande e carga no Switch **não são medidos pela CI**; definir orçamento somente após baseline em Windows e hardware Switch, com cenário documentado e aprovado. Não bloquear automaticamente por oscilação do runner nem afirmar desempenho aprovado sem medição.
+
+**AUD-PRIV (privacidade):** triar indicadores de credenciais e chaves privadas nos arquivos-texto rastreados, arquivos secretos versionados e texto grande demais para triagem, sem revelar valores nos logs. A cada alteração avaliar dados coletados, ROMs, caminhos de usuário, saves, logs, rede, permissões, retenção e exposição de dados. Falha comprovada ou segredo em fonte bloqueia o build. Triagem por padrões não é análise de fluxo de dados nem assegura ausência de vazamentos.
+
+**AUD-GATE (bloqueio):** job obrigatório `quality-gate` com testes negativos e diff de todos os commits desde baseline, exigindo `### Revisao incremental` com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI; o job Windows depende dele. Regressões críticas bloqueiam a publicação do artefato. Proteção contra merge em `main` depende de rulesets/branch protection configurados no GitHub, não deste workflow. Distribuição pública permanece bloqueada por auditoria humana, licenças, dependências, análise antimalware e validação multiplataforma.
+
+**Evidências:** `Quality-Report` anexado à execução, `PERF-METRICS.txt` e `QUALITY-STATUS.txt` dentro do ZIP e resultados em `AUDITORIA_SEGURANCA.md`. Itens não medidos ficam explicitamente pendentes.

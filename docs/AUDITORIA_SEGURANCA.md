@@ -70,3 +70,13 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 **Correção limitada:** em `state_thumbnail_capture`, desativar blending da superfície de origem e definir alfa 255 nos pixels do BMP produzido antes de persistir. Não modificar `.fst`, SRAM, serialização ou protocolo do core. Manter preflight BMP, escrita temporária e fallbacks de miniatura. **Teste negativo adicionado:** fonte ARGB com RGB não preto e alpha=0; salvar, reabrir a imagem e afirmar RGB/alpha do pixel central, inclusive após sobrescrita. O teste anterior só confirmava dimensões, então não detectava cartões pretos.
 
 **Limites:** capturas `.bmp` antigas já gravadas pretas não são restauradas por esta mudança; é necessário salvar novamente os slots para regenerar o preview. Ainda pendem inspeção visual real (NES/GB/GBC), captura com pixel formats 1555/565/XRGB8888, imagens antigas e análise de alocação/codec, além da auditoria completa já listada. Este registro é revisão de código, não aprovação de distribuição pública.
+
+### Revisao incremental — 03/12/2026 — AUD-PERF, AUD-PRIV, AUD-GATE
+
+**Escopo:** novo job de qualidade antes do build, script Python sem dependências externas, cinco testes de política, relatórios e métrica do executável. Não muda ROMs, emulação, shaders, interface ou saves.
+
+- **AUD-PERF:** contar arquivos e bytes de mídia, impedir uma mídia individual versionada acima de 64 MiB, registrar tempo de compilação e tamanho de `Fofita.exe`. FPS, pico de RAM, carga real e latência Switch ficam como `not_measured`; limites numéricos de runtime pendentes de baseline aprovado. Testes de limites do backend existentes permanecem na CI.
+- **AUD-PRIV:** scanner heurístico para padrões de credenciais em arquivos-texto e nomes sensíveis, sem expor segredos nos resultados; testes de detecção e não-detecção. Não garante ausência de vazamentos em logs, binários, tráfego de rede ou arquivos de dados. Revisão manual de dados pessoais e permissões ainda pendente.
+- **AUD-GATE:** conferência dos commits posteriores a `aea457d` e exigência dos três marcadores no mesmo commit funcional; a job `windows` exige sucesso de `quality-gate`, com relatório separado. Não cria regras de proteção da `main` nem autoriza integração/lançamento.
+
+**Estado:** alteração enviada; CI e relatório ainda precisam de confirmação. Auditorias de dependências, CVE, licenças, antimalware e validação manual continuam pendentes.
