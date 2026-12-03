@@ -5,3 +5,7 @@ Leia docs/ROTINA_REVISAO.md antes de alterar código ou preparar builds. Aplique
 ## Gate do frontend
 
 Na branch `feature/ui-next`, cada commit de codigo ou CI exige nova secao de auditoria no mesmo commit. O workflow bloqueia pacotes se os testes negativos de PNG ou os controles de revisao falharem. Nao transferir automaticamente aprovacoes de `feature/backend-foundation` ou `feature/visual-engine`.
+
+## AUD-PERF, AUD-PRIV, AUD-GATE
+
+Toda alteração do frontend deve cumprir os três critérios de `docs/ROTINA_REVISAO.md` e os testes de assets/tema existentes. `quality-gate` é pré-requisito do pacote Windows; CI verde não substitui análise de desempenho, proteção de dados ou revisão humana.

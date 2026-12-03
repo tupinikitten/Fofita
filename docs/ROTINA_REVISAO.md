@@ -28,3 +28,13 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 Em `feature/ui-next`, o GitHub Actions verifica toda a sequencia de commits desde `e96aabd`, exige `### Revisao incremental` no proprio commit de codigo ou pipeline, Actions por SHA completo, integridade de 18 PNGs dos presets Light/Dark/Colorful e fixtures negativas (falso PNG, arquivo ausente, truncado e dimensoes excessivas). O pacote recebe `REVIEW-STATUS.txt` com auditoria externa pendente. Falhas impedem a publicacao do build.
 
 A verificacao e estaticamente limitada aos assets canonicos: nao substitui auditoria de decodificadores, entradas de usuario, seguranca de bibliotecas e licencas. A separacao de branches e preservada.
+
+## AUD-PERF / AUD-PRIV / AUD-GATE — critérios obrigatórios (03/12/2026)
+
+**AUD-PERF (escalabilidade e desempenho):** em cada build registrar tempo de compilação, tamanho do executável e inventário de mídias; bloquear arquivo individual de mídia versionada acima de 64 MiB (limite conservador). Manter testes de presets, dimensionamento e integridade. FPS, RAM de pico, tempo de abertura, navegação de bibliotecas grandes e carga no Switch **não estão medidos na CI**. Definir orçamento de desempenho após baseline aprovado em hardware real. Não bloquear por oscilação não calibrada do runner.
+
+**AUD-PRIV (privacidade):** triar indicadores de credenciais nos arquivos-texto versionados, nomes secretos e arquivos grandes demais para triagem, sem revelar valores nos logs. Revisar por implementação dados usados pelo frontend, caminhos de usuário, configurações, capas, logs, rede, permissões e retenção. Achados evidentes bloqueiam o build, mas scanner por padrões não comprova ausência de vazamentos.
+
+**AUD-GATE (bloqueio):** job `quality-gate` com testes negativos e revisão de commits desde baseline, exigindo `### Revisao incremental` com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI. A job Windows só publica pacote se o gate e a CI existente passarem. Proteção contra integração à `main` exige regras de repositório adicionais; distribuição pública ainda depende de auditoria humana, licenças, análise antimalware e testes físicos aplicáveis.
+
+**Evidências:** anexo `Quality-Report`, arquivos `PERF-METRICS.txt` e `QUALITY-STATUS.txt` no ZIP, e entradas no histórico de auditoria. Nenhuma medição inexistente pode ser declarada aprovada.

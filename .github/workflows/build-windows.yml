@@ -10,7 +10,29 @@ permissions:
   contents: read
 
 jobs:
+  quality-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout integral para revisar commits
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: AUD-PERF, AUD-PRIV e AUD-GATE
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_ci_quality.py -v
+          python3 tools/ci_quality.py --branch feature/ui-next --baseline 81f666d57b09aed81738068c72e020614bec8b50
+      - name: Anexar relatorio do gate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Quality-Report
+          path: QUALITY-REPORT.json
+          if-no-files-found: warn
+          retention-days: 14
+
   windows:
+    needs: quality-gate
     runs-on: windows-latest
     defaults:
       run:
@@ -48,9 +70,11 @@ jobs:
       - name: Compilar Fofita
         run: |
           set -euo pipefail
+          perf_start=$SECONDS
           gcc -std=gnu11 -O2 -Wall -Wextra -o Fofita.exe ./*.c \
             $(pkg-config --cflags --libs sdl2 SDL2_image) -lm
           test -s Fofita.exe
+          printf '%s\n' "$((SECONDS-perf_start))" > BUILD-PERF-SECONDS.txt
 
       - name: Montar pacote Windows com bibliotecas
         run: |
@@ -148,6 +172,9 @@ jobs:
           set -euo pipefail
           pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
+          printf 'compile_wall_seconds=%s\nexe_size_bytes=%s\nruntime_fps=not_measured\npeak_ram_mib=not_measured\nperformance_baseline=pending\n' \
+            "$(cat BUILD-PERF-SECONDS.txt)" "$(wc -c < Fofita.exe)" > dist/Fofita/PERF-METRICS.txt
+          printf 'aud_perf=static_limits_checked_runtime_pending\naud_priv=static_scan_checked_dataflow_pending\naud_gate=quality_job_passed\n' > dist/Fofita/QUALITY-STATUS.txt
           printf 'ci_review_gate=passed\nasset_tests=passed\nmanual_full_audit=pending\npublic_release=not_authorized\n' > dist/Fofita/REVIEW-STATUS.txt
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
