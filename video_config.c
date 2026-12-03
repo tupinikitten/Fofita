@@ -47,7 +47,8 @@ int video_config_ler_linha(VideoPrefs *p, const char *linha) {
         static const char *const chaves[DMG_VARIANTES][3] = {
             {"video_dmg0_ghost=","video_dmg0_grade=","video_dmg0_sombra="},
             {"video_dmg1_ghost=","video_dmg1_grade=","video_dmg1_sombra="},
-            {"video_dmg2_ghost=","video_dmg2_grade=","video_dmg2_sombra="}
+            {"video_dmg2_ghost=","video_dmg2_grade=","video_dmg2_sombra="},
+            {"video_dmg3_ghost=","video_dmg3_grade=","video_dmg3_sombra="}
         };
         for (int i=0;i<DMG_VARIANTES;++i) {
             int *campos[]={&p->dmg[i].ghost,&p->dmg[i].grade,&p->dmg[i].sombra};

@@ -107,3 +107,6 @@ CI 46683801106 aprovado integralmente, schema CycloneDX validado no log Windows 
 - **AUD-GATE:** a job Linux visual continua obrigatória e publica `Runtime-Visual-Tests`; testes do detector também entram em `quality-gate`. A documentação e o template de PR indicam as configurações necessárias para proteger `main`; indisponíveis por falta de permissão admin (403). Não foram alterados renderer, shaders ou arquivos distribuídos.
 
 **Estado:** CI nova pendente de validação; revisão de dependências, performance real e testes físicos seguem pendentes.
+
+## V2.6c.1 — LCD GBC e quarta variante DMG
+AUD-PERF: uma passada Slang estática, sem histórico, reutiliza cache de quadros iguais; readback existente, FPS/RAM hardware pendentes. Prévia desativada sem excluir implementação. AUD-PRIV: nenhum dado novo, rede, caminho externo ou log de conteúdo; somente preset local fixo. AUD-GATE: preservar CI e testes, adicionar persistência quarta variante e GPU GBC; validação pendente. IDs 3/4/5 preservados, 6 novo verde, 7 GBC. Shader original, sem copiar Pixel Transparency. Fotografia referência estética, não calibração física.

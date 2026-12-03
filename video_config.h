@@ -7,7 +7,7 @@ typedef enum { VIDEO_PROP_ORIGINAL = 0, VIDEO_PROP_QUADRADOS = 1,
                VIDEO_PROP_ADAPTATIVO = 3, VIDEO_PROP_CONVENCIONAL = 4 } VideoProporcao;
 /* Ajustes independentes por variante DMG (Original, Verde, Pocket).
    Valores inteiros 0..100; os defaults reproduzem o preset existente. */
-enum { DMG_VARIANTES = 3 };
+enum { DMG_VARIANTES = 4 };
 typedef struct { int ghost, grade, sombra; } DmgAjustes;
 void video_dmg_padroes(DmgAjustes ajustes[DMG_VARIANTES]);
 static inline int video_dmg_validos(DmgAjustes a) {

@@ -141,6 +141,8 @@ static void testar_config(const char *dir) {
     gravado.escala=1; gravado.filtro=VIDEO_FILTRO_SHARP;
     gravado.proporcao=VIDEO_PROP_CONVENCIONAL; gravado.shader=SHADER_SLANG_TESTE;
     gravado.dmg[1]=(DmgAjustes){0,100,12};
+     gravado.dmg[3]=(DmgAjustes){5,77,19};
+     VERIFICAR(!shader_temporal(SHADER_GBC_LCD) && shader_usa_slang(SHADER_GBC_LCD),"GBC estatico");
     FILE *f = fopen(caminho, "w");
     VERIFICAR(f != NULL, "criar %s", caminho);
     if (!f) return;

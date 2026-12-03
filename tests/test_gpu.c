@@ -437,7 +437,7 @@ int main(int argc, char **argv) {
     testar_cobertura_wide(VIDEO_PROP_CONVENCIONAL);
     testar_cobertura_wide(VIDEO_PROP_ADAPTATIVO);
     shader_slang_definir_caminhos(lib_path,NULL);
-    for (int modo=SHADER_DMG_ORIGINAL;modo<=SHADER_DMG_POCKET;++modo) {
+    for (int modo=SHADER_DMG_ORIGINAL;modo<=SHADER_DMG_CLASSICO;++modo) {
         descartar_textura_jogo(); shader_limpar_falha(); video_shader=modo;
         VERIFICAR(shader_dmg_definir(modo,(DmgAjustes){0,40,10}),"ajuste inicial DMG");
         VERIFICAR(!shader_dmg_definir(modo,(DmgAjustes){101,40,10}),"rejeitar ajuste invalido");
@@ -456,6 +456,11 @@ int main(int argc, char **argv) {
         }
         VERIFICAR(!shader_falhou(),"Brickboy preset %d: %s",modo,shader_ultimo_erro());
     }
+    descartar_textura_jogo();
+    video_shader=SHADER_GBC_LCD; shader_limpar_falha();
+    enviar_ao_video(160,144);
+    game_video_desenhar("gbc");
+    VERIFICAR(!shader_falhou(),"LCD GBC: %s",shader_ultimo_erro());
     descartar_textura_jogo();
     shader_slang_definir_caminhos(NULL, NULL);
     SDL_DestroyRenderer(renderer);

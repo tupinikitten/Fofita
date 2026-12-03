@@ -33,17 +33,17 @@ typedef void (APIENTRY *DeleteFn)(GLsizei,const GLuint*);
 typedef void (APIENTRY *ActiveTexFn)(GLenum);
 
 int video_shader = SHADER_NENHUM;
-_Static_assert(SHADER_DMG_POCKET-SHADER_DMG_ORIGINAL+1==DMG_VARIANTES,"IDs DMG");
-static DmgAjustes dmg_desejado[DMG_VARIANTES]={{20,62,34},{20,62,34},{20,62,34}};
+_Static_assert(SHADER_DMG_CLASSICO-SHADER_DMG_ORIGINAL+1==DMG_VARIANTES,"IDs DMG");
+static DmgAjustes dmg_desejado[DMG_VARIANTES]={{20,62,34},{20,62,34},{20,62,34},{20,62,34}};
 static DmgAjustes dmg_aplicado;
 static int dmg_aplicado_valido;
 int shader_dmg_definir(int modo,DmgAjustes a) {
-    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_POCKET || !video_dmg_validos(a)) return 0;
+    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_CLASSICO || !video_dmg_validos(a)) return 0;
     dmg_desejado[modo-SHADER_DMG_ORIGINAL]=a;
     return 1;
 }
 DmgAjustes shader_dmg_obter(int modo) {
-    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_POCKET) return (DmgAjustes){20,62,34};
+    if(modo<SHADER_DMG_ORIGINAL || modo>SHADER_DMG_CLASSICO) return (DmgAjustes){20,62,34};
     return dmg_desejado[modo-SHADER_DMG_ORIGINAL];
 }
 
@@ -213,7 +213,9 @@ static int iniciar_slang(int modo) {
 
     const char *rel = modo == SHADER_DMG_ORIGINAL ? "shaders/brickboy/dmg.slangp" :
                       modo == SHADER_DMG_VERDE ? "shaders/brickboy/verde.slangp" :
-                      modo == SHADER_DMG_POCKET ? "shaders/brickboy/pocket.slangp" : PRESET_TESTE;
+                      modo == SHADER_DMG_POCKET ? "shaders/brickboy/pocket.slangp" :
+                      modo == SHADER_DMG_CLASSICO ? "shaders/brickboy/classico.slangp" :
+                      modo == SHADER_GBC_LCD ? "shaders/fofita_gbc/gbc.slangp" : PRESET_TESTE;
     char *preset = caminho_preset_teste ? SDL_strdup(caminho_preset_teste) : caminho_do_app(rel);
     Uint64 inicio = SDL_GetPerformanceCounter();
     ok = preset && slang_cadeia_criar(preset, erro, sizeof(erro));
