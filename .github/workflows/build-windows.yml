@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
 
       - name: Preparar compilador e SDL2 (MinGW64)
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -32,6 +34,11 @@ jobs:
             mingw-w64-x86_64-sdl3
             zip
 
+      - name: Verificar politica de revisao incremental
+        run: |
+          set -euo pipefail
+          bash .github/scripts/review-gate.sh
+
       - name: Compilar Fofita
         run: |
           set -euo pipefail
@@ -45,6 +52,13 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o b0-session-test.exe \
             game_session.c tests/test_game_session.c
           ./b0-session-test.exe
+
+      - name: Testar falha segura da instancia unica (B3)
+        run: |
+          set -euo pipefail
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o b3-instance-policy-test.exe \
+            instance_guard_policy.c tests/test_instance_guard_policy.c
+          ./b3-instance-policy-test.exe
 
       - name: Testar carregamento e diretorios Libretro (B1)
         run: |
@@ -91,6 +105,14 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o b22-state-test.exe \
             state_store.c tests/test_state_store.c
           ./b22-state-test.exe
+
+      - name: Testar limites, corrupção e falhas das miniaturas (B3)
+        run: |
+          set -euo pipefail
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o b3-thumbnail-security-test.exe \
+            thumbnail_bmp.c state_thumbnail.c tests/test_thumbnail_security.c \
+            $(pkg-config --cflags --libs sdl2)
+          ./b3-thumbnail-security-test.exe
 
       - name: Testar comandos do controle sem interferir no jogo
         run: |
@@ -212,6 +234,7 @@ jobs:
           set -euo pipefail
           pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
+          printf 'ci_review_gate=passed\nmanual_full_audit=pending\npublic_release=not_authorized\n' > dist/Fofita/REVIEW-STATUS.txt
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

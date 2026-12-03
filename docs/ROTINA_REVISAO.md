@@ -22,3 +22,13 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 - Fail-Safe Defaults: rejeitar entradas e origens inválidas, preservar estado anterior em falha, manter distribuição pública bloqueada enquanto riscos relevantes não forem triados. Ausência de resposta ou cobertura não equivale a aprovação.
 - Least Privilege: permissões mínimas de CI, sem privilégios adicionais desnecessários no aplicativo.
 - Secure by Design e rastreabilidade: mudanças pequenas, revisão de diff, origem e versão explícitas, testes de regressão, inventário e documentação; validar antes de integrar. Não desativar antivírus nem contornar alertas.
+
+## Aplicação automatizada no backend (02/12/2026)
+
+Para `feature/backend-foundation`, o workflow Windows exige:
+
+- Revisão registrada no mesmo commit que alterar código ou pipeline (nova seção `### Revisao incremental` em `docs/AUDITORIA_SEGURANCA.md`), usando diff entre `HEAD^` e `HEAD`.
+- Verificação de ações GitHub fixadas por versão imutável, testes negativos de BMP malformado/truncado, falhas na captura de imagens e falha de proteção contra instâncias duplicadas.
+- Testes de SRAM, savestates, controle e sessões existentes, pacote com inventário do ambiente, checksum `SHA256SUMS.txt`, procedência e marcador `REVIEW-STATUS.txt`.
+
+Falha em qualquer passo impede o upload do pacote pelo workflow. Este gate **não verifica a qualidade da revisão humana**, não substitui inventário de DLLs, SBOM, análise antimalware ou testes no Switch. Sua abrangência automática é inicialmente esta branch; outras branches precisam incorporar a mesma política antes de serem consideradas equivalentes.
