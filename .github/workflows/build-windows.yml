@@ -21,6 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_ci_quality.py -v
+          python3 -m unittest discover -s tests -p test_quality_runtime.py -v
           python3 tools/ci_quality.py --branch feature/visual-engine --baseline 530aeb3f1bfb432d701a18e6a444eac031e90ea1
       - name: Anexar relatorio do gate
         if: always()
@@ -42,7 +43,15 @@ jobs:
         env:
           EXTRA_CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
           ASAN_OPTIONS: detect_leaks=0
-        run: bash tests/run_unit.sh
+        run: python3 tools/quality_runtime.py --label visual_asan_ubsan_unit_suite --repeat 1 --timeout 900 --output PROBE-VISUAL-UNIT.json -- bash tests/run_unit.sh
+      - name: Anexar relatório de privacidade e duração dos testes visuais
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Runtime-Visual-Tests
+          path: PROBE-VISUAL-UNIT.json
+          if-no-files-found: warn
+          retention-days: 14
 
   avisos-licenca:
     runs-on: ubuntu-24.04

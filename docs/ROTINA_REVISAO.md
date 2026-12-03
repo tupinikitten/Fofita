@@ -32,3 +32,7 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 **AUD-GATE (bloqueio):** job `quality-gate` exige revisão na auditoria com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI e executa testes negativos de política. O build Windows depende deste job, além de testes Linux, licenças, librashader e Gambatte. A integração à `main` requer regras de branch configuradas à parte; distribuição pública continua bloqueada até análise antimalware, licenças, origem dos binários e revisão humana.
 
 **Evidências:** `Quality-Report` da CI e `PERF-METRICS.txt` e `QUALITY-STATUS.txt` dentro do pacote. Métricas não medidas e riscos residuais registrados como pendentes.
+
+## Sondas dinâmicas e proteção de integração (03/12/2026)
+
+A Visual Engine coleta tempo total da suite real com ASan/UBSan em Linux, executada em perfil sintético, rejeitando exposição de seu canário em stdout/stderr. A coleta não impõe limites sem baseline em GPU/hardware real. Exigências para proteger a `main` e checklist de PR em `docs/PROTECAO_MAIN.md`; somente administradores autorizados podem ativar rulesets.

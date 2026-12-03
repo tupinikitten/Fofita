@@ -99,3 +99,11 @@ CI 46683801106 aprovado integralmente, schema CycloneDX validado no log Windows 
 - **AUD-GATE:** checar cada commit novo após `530aeb3`; código/CI exigem `### Revisao incremental` incluindo AUD-PERF, AUD-PRIV e AUD-GATE no próprio commit. O job Windows depende de qualidade, testes Linux, licenças, shaders e GB/GBC; falhas bloqueiam o pacote. Nenhuma branch protection foi configurada e a `main` não foi modificada.
 
 **Estado:** controles enviados, CI nova pendente. Os riscos de licença, CVE, cadeia de suprimentos, binários legados, privacidade dinâmica, medidas de hardware e antimalware documentados anteriormente continuam relevantes e não são automaticamente aprovados.
+
+### Revisao incremental — 03/12/2026 — sondas dinâmicas da Visual Engine e política de integração
+
+- **AUD-PERF:** a suite real de testes visuais sem GPU (incluindo ASan/UBSan atuais) passa por medição de duração em runner Ubuntu. A medição da suite não representa FPS, latência de shader OpenGL, uso da GPU ou RAM no Switch; limites aguardam benchmarks por hardware.
+- **AUD-PRIV:** execução da suite sob perfil temporário sintético (HOME/APPDATA/LOCALAPPDATA/XDG) e monitoramento de stdout/stderr; bloqueia saída de caminho/canário fictício. Testes negativos validam a sonda. Fluxos de rede, imagens pessoais e logs persistentes fora do perfil não foram inspecionados; sem declaração de ausência de vazamentos.
+- **AUD-GATE:** a job Linux visual continua obrigatória e publica `Runtime-Visual-Tests`; testes do detector também entram em `quality-gate`. A documentação e o template de PR indicam as configurações necessárias para proteger `main`; indisponíveis por falta de permissão admin (403). Não foram alterados renderer, shaders ou arquivos distribuídos.
+
+**Estado:** CI nova pendente de validação; revisão de dependências, performance real e testes físicos seguem pendentes.
