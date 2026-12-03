@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
       - name: Preparar compilador e SDL2 (MinGW64)
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -30,7 +32,18 @@ jobs:
             mingw-w64-x86_64-SDL2
             mingw-w64-x86_64-SDL2_image
             mingw-w64-x86_64-sdl3
+            git
             zip
+
+      - name: Auditar commits e Actions do frontend
+        run: |
+          set -euo pipefail
+          bash .github/scripts/review-gate-frontend.sh
+
+      - name: Testar presets e casos negativos PNG
+        run: |
+          set -euo pipefail
+          bash tests/test_frontend_assets.sh
 
       - name: Compilar Fofita
         run: |
@@ -135,6 +148,7 @@ jobs:
           set -euo pipefail
           pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
+          printf 'ci_review_gate=passed\nasset_tests=passed\nmanual_full_audit=pending\npublic_release=not_authorized\n' > dist/Fofita/REVIEW-STATUS.txt
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

@@ -22,3 +22,9 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 - Fail-Safe Defaults: rejeitar entradas e origens inválidas, preservar estado anterior em falha, manter distribuição pública bloqueada enquanto riscos relevantes não forem triados. Ausência de resposta ou cobertura não equivale a aprovação.
 - Least Privilege: permissões mínimas de CI, sem privilégios adicionais desnecessários no aplicativo.
 - Secure by Design e rastreabilidade: mudanças pequenas, revisão de diff, origem e versão explícitas, testes de regressão, inventário e documentação; validar antes de integrar. Não desativar antivírus nem contornar alertas.
+
+## Aplicacao obrigatoria no frontend (03/12/2026)
+
+Em `feature/ui-next`, o GitHub Actions verifica toda a sequencia de commits desde `e96aabd`, exige `### Revisao incremental` no proprio commit de codigo ou pipeline, Actions por SHA completo, integridade de 18 PNGs dos presets Light/Dark/Colorful e fixtures negativas (falso PNG, arquivo ausente, truncado e dimensoes excessivas). O pacote recebe `REVIEW-STATUS.txt` com auditoria externa pendente. Falhas impedem a publicacao do build.
+
+A verificacao e estaticamente limitada aos assets canonicos: nao substitui auditoria de decodificadores, entradas de usuario, seguranca de bibliotecas e licencas. A separacao de branches e preservada.
