@@ -115,3 +115,8 @@ AUD-PERF: uma passada Slang estática, sem histórico, reutiliza cache de quadro
 - AUD-PERF: uma passada estática, sem histórico; cobertura analítica e redução da máscara em escalas pequenas; custo real pendente. Nenhum novo asset ou dependência.
 - AUD-PRIV: sem novos dados, caminhos, rede ou logs. Preservada a sonda sintética.
 - AUD-GATE: CI 47197124908 bloqueado por cabeçalho da revisão anterior (37d6623) incompatível com regra literal, embora texto contenha os três critérios. Teste antigo também espera ID 7 inválido, agora válido; corrigido teste para IDs 6/7 válidos e 8 inválido. Saída da sonda não expõe diagnóstico detalhado, portanto causa única do Linux não confirmada. Gate e baseline intactos; revisão histórica requer resolução explícita, sem force-push. CI pendente.
+
+### Revisao incremental — 03/12/2026 — correção formal do gate histórico
+- AUD-PERF: nenhuma alteração de runtime, shader, paleta ou mídia. Métricas de hardware continuam pendentes.
+- AUD-PRIV: scanner e sonda sintética preservados; sem novos dados ou logs de conteúdo.
+- AUD-GATE: CI 47204886109 confirmou Linux ASan/UBSan, librashader, core e licenças aprovados; Windows bloqueado exclusivamente pelo cabeçalho histórico de 37d662355a1d3140c3d4e5c36fc4afbf4052c34c. Revisão existente no próprio commit contém AUD-PERF, AUD-PRIV e AUD-GATE; reconhecer somente seu título literal para esse SHA completo. Todos os marcadores continuam obrigatórios, não aceitar falta de documento ou revisão, preservar baseline, histórico e dependência do job Windows. Testes negativos para hash diferente, abreviado, marcador ausente e título incorreto. Não é aprovação manual de segurança, nem alteração de política para commits futuros. CI pendente.
