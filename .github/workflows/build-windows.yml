@@ -21,13 +21,24 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_ci_quality.py -v
+          python3 -m unittest discover -s tests -p test_quality_runtime.py -v
           python3 tools/ci_quality.py --branch feature/backend-foundation --baseline aea457da27cd91b67723b927d38157252a4b77f3
+      - name: Sondas dinamicas de SRAM e estados em perfil ficticio
+        run: |
+          set -euo pipefail
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/fofita-sram-probe" save_manager.c tests/test_save_manager.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/fofita-state-probe" state_store.c tests/test_state_store.c
+          python3 tools/quality_runtime.py --label sram_real_tests --repeat 3 --output PROBE-SRAM.json -- "$RUNNER_TEMP/fofita-sram-probe"
+          python3 tools/quality_runtime.py --label savestate_real_tests --repeat 3 --output PROBE-SAVESTATES.json -- "$RUNNER_TEMP/fofita-state-probe"
       - name: Anexar relatorio do gate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Quality-Report
-          path: QUALITY-REPORT.json
+          path: |
+            QUALITY-REPORT.json
+            PROBE-SRAM.json
+            PROBE-SAVESTATES.json
           if-no-files-found: warn
           retention-days: 14
 

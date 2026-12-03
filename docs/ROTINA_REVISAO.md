@@ -46,3 +46,7 @@ Falha em qualquer passo impede o upload do pacote pelo workflow. Este gate **nã
 **AUD-GATE (bloqueio):** job obrigatório `quality-gate` com testes negativos e diff de todos os commits desde baseline, exigindo `### Revisao incremental` com AUD-PERF, AUD-PRIV e AUD-GATE no mesmo commit de código/CI; o job Windows depende dele. Regressões críticas bloqueiam a publicação do artefato. Proteção contra merge em `main` depende de rulesets/branch protection configurados no GitHub, não deste workflow. Distribuição pública permanece bloqueada por auditoria humana, licenças, dependências, análise antimalware e validação multiplataforma.
 
 **Evidências:** `Quality-Report` anexado à execução, `PERF-METRICS.txt` e `QUALITY-STATUS.txt` dentro do ZIP e resultados em `AUDITORIA_SEGURANCA.md`. Itens não medidos ficam explicitamente pendentes.
+
+## Integração e sondas dinâmicas (03/12/2026)
+
+Adicionalmente à triagem estática, os testes de SRAM e savestates são executados com diretório de perfil sintético, verificando exposição de identificadores fictícios em stdout/stderr e coletando tempo de execução sem limite de regressão até haver baseline aprovado. Regras de proteção da `main` requerem ação administrativa, detalhada em `docs/PROTECAO_MAIN.md`. Nunca considerar checks verdes equivalentes a merge ou distribuição autorizada.

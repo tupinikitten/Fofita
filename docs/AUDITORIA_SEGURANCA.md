@@ -80,3 +80,11 @@ Não publicar nem integrar à main enquanto pendências de segurança/licença f
 - **AUD-GATE:** conferência dos commits posteriores a `aea457d` e exigência dos três marcadores no mesmo commit funcional; a job `windows` exige sucesso de `quality-gate`, com relatório separado. Não cria regras de proteção da `main` nem autoriza integração/lançamento.
 
 **Estado:** alteração enviada; CI e relatório ainda precisam de confirmação. Auditorias de dependências, CVE, licenças, antimalware e validação manual continuam pendentes.
+
+### Revisao incremental — 03/12/2026 — sondas dinâmicas e proteção de integração
+
+- **AUD-PERF:** sondas de SRAM e savestates executam os próprios binários de teste 3 vezes em runner Linux; registram mediana/tempos observados, sem impor limites arbitrários. FPS, RAM de pico, desempenho no Switch e latência da UI continuam não medidos e requerem hardware/baselines aprovados. A coleta não altera arquivos de save reais.
+- **AUD-PRIV:** cada teste executa sob diretórios de perfil fictícios `HOME`, `APPDATA`, `LOCALAPPDATA`, `XDG_*` e um marcador sintético. Scanner da saída stdout/stderr bloqueia a CI se esse marcador ou caminho artificial for exposto; testes negativos provam o bloqueio. É uma verificação de vazamento em **saída dos caminhos testados**, não análise completa de logs persistidos, rede ou dados em disco. Os marcadores são descartados, sem informações pessoais.
+- **AUD-GATE:** o workflow Quality-Report passa a conter sondas dinâmicas e testes negativos. `docs/PROTECAO_MAIN.md` e template de PR definem aprovação externa, checks e bloqueios. A conexão GitHub não tem permissões administrativas: **não ativou** rulesets/branch protection e não deve simular tal proteção. CI verde de feature branch não dá permissão para merge ou release.
+
+**Riscos residuais:** testes Linux não refletem Windows/console; falta cobertura de fluxo de dados do frontend e analisadores dinâmicos de rede, baseline de desempenho, auditoria antimalware/licenças; preservar todas as pendências anteriores.
