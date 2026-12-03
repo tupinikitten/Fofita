@@ -4,6 +4,10 @@
 #include <SDL2/SDL.h>
 #include "console_registry.h"
 
+/* Preset visual realmente ativo: respeita contraste automatico do wallpaper. */
+typedef enum { UI_PRESET_LIGHT=0, UI_PRESET_DARK=1, UI_PRESET_COLORFUL=2 } UiPreset;
+UiPreset ui_menu_preset_ativo(void);
+
 typedef enum {
     MENU_ACAO_NENHUMA = 0,
     MENU_ACAO_INICIAR_JOGO,   /* iniciar o jogo em foco no console selecionado */

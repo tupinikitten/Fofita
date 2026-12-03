@@ -254,6 +254,8 @@ static SDL_Texture *carregar_textura(const char *caminho, int *w, int *h) {
 
 /* Os presets compartilham a mesma logica e os mesmos nomes-base. */
 static Preset preset_ativo(void) { return contraste_automatico ? auto_preset : manual_preset; }
+/* Fonte unica do tema usado no Dashboard, confirmacoes e Menu Rapido. */
+UiPreset ui_menu_preset_ativo(void) { return (UiPreset)preset_ativo(); }
 static SDL_Color icone_cor(int indice) {
     static const SDL_Color cores[6]={{244,192,89,255},{123,176,249,255},
         {104,215,189,255},{248,128,157,255},{192,144,246,255},{248,168,116,255}};
