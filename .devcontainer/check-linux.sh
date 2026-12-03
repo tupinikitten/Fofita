@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 mapfile -t FLAGS < <(pkg-config --cflags sdl2 SDL2_image | tr ' ' '\n' | grep -v '^$')
 files=(
   cartridge_style.c console_registry.c core_content.c core_paths.c save_manager.c state_store.c image_processor.c input.c input_rules.c input_bindings.c input_latch.c
-  mini_frontend.c game_session.c ui_carousel.c ui_cards.c ui_game_view.c ui_menu.c
+  mini_frontend.c game_session.c ui_carousel.c ui_cards.c ui_game_view.c ui_menu.c ui_quick_menu.c state_thumbnail.c
   ui_text.c ui_theme.c video_audio.c
 )
 for file in "${files[@]}"; do
