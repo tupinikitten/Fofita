@@ -1,9 +1,9 @@
 #include "state_thumbnail.h"
 #include "game_session.h"
 #include "video_audio.h"
+#include "thumbnail_bmp.h"
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -61,15 +61,10 @@ SDL_Texture *state_thumbnail_load(unsigned slot, SDL_Renderer *renderer) {
     if(!renderer || game_session_state_slot_status(slot)!=STATE_IO_OK) return NULL;
     char path[FOFITA_STATE_PATH_MAX];
     if(!game_session_state_thumbnail_path(slot,path,sizeof(path))) return NULL;
-    struct stat st;
-    if(stat(path,&st)!=0 || st.st_size<=0 || st.st_size>1024*1024)
-        return NULL;
-    SDL_Surface *image=SDL_LoadBMP(path);
+    /* Rejeita dimensoes, formato, tamanho e payload truncado ANTES do
+       SDL_LoadBMP_RW; verificacao e decode usam o mesmo arquivo aberto. */
+    SDL_Surface *image=thumbnail_bmp_load_checked(path);
     if(!image) return NULL;
-    if(image->w!=THUMB_W || image->h!=THUMB_H) {
-        SDL_FreeSurface(image);
-        return NULL;
-    }
     SDL_Texture *texture=SDL_CreateTextureFromSurface(renderer,image);
     SDL_FreeSurface(image);
     return texture;
