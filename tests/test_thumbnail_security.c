@@ -26,8 +26,10 @@ SDL_Surface *copiar_frame_jogo_atual(void) {
     if(!give_frame) return NULL;
     SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(
         0,160,144,32,SDL_PIXELFORMAT_ARGB8888);
+    /* Simula frame RGB de emulador convertido para ARGB com alpha=0.
+       Antes do fix os cartões apareciam pretos/transparentes. */
     if(s) SDL_FillRect(s,NULL,
-        SDL_MapRGB(s->format,frame_tone,60,80));
+        SDL_MapRGBA(s->format,frame_tone,60,80,0));
     return s;
 }
 static void put32(unsigned char *p,uint32_t n) {
@@ -55,6 +57,15 @@ int main(int argc, char **argv) {
     SDL_Surface *bitmap=thumbnail_bmp_load_checked(image_path);
     assert(bitmap && bitmap->w==FOFITA_THUMB_W &&
            bitmap->h==FOFITA_THUMB_H);
+    SDL_Surface *rgba=SDL_ConvertSurfaceFormat(
+        bitmap,SDL_PIXELFORMAT_ARGB8888,0);
+    assert(rgba);
+    Uint32 sample=((Uint32*)((Uint8*)rgba->pixels+
+        (size_t)(rgba->h/2)*(size_t)rgba->pitch))[rgba->w/2];
+    Uint8 red=0,green=0,blue=0,alpha=0;
+    SDL_GetRGBA(sample,rgba->format,&red,&green,&blue,&alpha);
+    assert(red==frame_tone && green==60 && blue==80 && alpha==255);
+    SDL_FreeSurface(rgba);
     SDL_FreeSurface(bitmap);
     assert_state_preserved();
 
@@ -133,6 +144,13 @@ int main(int argc, char **argv) {
     assert(state_thumbnail_capture(1));
     bitmap=thumbnail_bmp_load_checked(image_path);
     assert(bitmap);
+    rgba=SDL_ConvertSurfaceFormat(bitmap,SDL_PIXELFORMAT_ARGB8888,0);
+    assert(rgba);
+    sample=((Uint32*)((Uint8*)rgba->pixels+
+        (size_t)(rgba->h/2)*(size_t)rgba->pitch))[rgba->w/2];
+    SDL_GetRGBA(sample,rgba->format,&red,&green,&blue,&alpha);
+    assert(red==155 && green==60 && blue==80 && alpha==255);
+    SDL_FreeSurface(rgba);
     SDL_FreeSurface(bitmap);
     assert_state_preserved();
 

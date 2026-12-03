@@ -11,6 +11,25 @@
 #define THUMB_W 216
 #define THUMB_H 122
 
+/* Alguns cores enviam pixels RGB sem canal alfa. A conversao para
+   ARGB8888 pode preservar alpha=0: SDL_BlitScaled entao desenha so o fundo.
+   Garantir copia nao-blended e alpha opaco antes de persistir o BMP. */
+static bool force_opaque(SDL_Surface *surface) {
+    if(!surface || surface->format->format!=SDL_PIXELFORMAT_ARGB8888 ||
+       surface->w!=THUMB_W || surface->h!=THUMB_H ||
+       surface->pitch<(int)(THUMB_W*sizeof(Uint32)))
+        return false;
+    if(SDL_MUSTLOCK(surface) && SDL_LockSurface(surface)!=0) return false;
+    for(int y=0;y<surface->h;++y) {
+        Uint32 *row=(Uint32*)((Uint8*)surface->pixels+
+                             (size_t)y*(size_t)surface->pitch);
+        for(int x=0;x<surface->w;++x)
+            row[x] |= 0xFF000000u;
+    }
+    if(SDL_MUSTLOCK(surface)) SDL_UnlockSurface(surface);
+    return true;
+}
+
 static bool replace_thumbnail(const char *from,const char *to) {
 #ifdef _WIN32
     return MoveFileExA(from,to,
@@ -44,8 +63,12 @@ bool state_thumbnail_capture(unsigned slot) {
     float s=sx<sy?sx:sy;
     int w=(int)(frame->w*s+0.5f),h=(int)(frame->h*s+0.5f);
     SDL_Rect dst={(THUMB_W-w)/2,(THUMB_H-h)/2,w,h};
-    bool ok=w>0 && h>0 &&
+    /* Sem blending de alpha da origem: os bytes RGB do core sao a
+       referencia visual, nao o alpha que Libretro nao garante. */
+    const bool mode_ok=SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE)==0;
+    bool ok=w>0 && h>0 && mode_ok &&
         SDL_BlitScaled(frame,NULL,preview,&dst)==0 &&
+        force_opaque(preview) &&
         SDL_SaveBMP(preview,temp)==0 &&
         replace_thumbnail(temp,path);
     SDL_FreeSurface(preview);
