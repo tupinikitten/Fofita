@@ -59,7 +59,14 @@ int main(void) {
     assert(console_registry_find_by_extension(".N64")==n64);
     assert(console_registry_find_by_extension(".v64")==n64);
     assert(!console_registry_find_by_extension(".z64.exe"));
-    assert(!find_id("nds")->caminho_core);
+    const ConsoleConfig *nds=find_id("nds");
+    assert(nds && nds->caminho_core);
+    assert(strcmp(nds->caminho_core,"cores/melondsds_libretro.dll")==0);
+    assert(strcmp(nds->pasta_roms,"roms/nds")==0);
+    assert(console_registry_find_by_extension(".nds")==nds);
+    assert(console_registry_find_by_extension(".NDS")==nds);
+    assert(!console_registry_find_by_extension(".nds.exe"));
+    assert(!console_registry_find_by_extension(".dsi"));
 
     const char *sega_ids[]={"sms","gamegear","genesis","dreamcast"};
     for(size_t i=0; i<sizeof(sega_ids)/sizeof(sega_ids[0]); ++i) {
@@ -67,6 +74,6 @@ int main(void) {
         assert(system && system->familia && strcmp(system->familia,"Sega")==0);
     }
     /* Nao exigir a DLL nos testes: o core binario e instalado separadamente. */
-    puts("B1.2: Game Boy/Game Boy Color e registro de consoles OK");
+    puts("B1: registro de consoles Nintendo OK");
     return 0;
 }

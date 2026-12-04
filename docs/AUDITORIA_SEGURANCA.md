@@ -152,3 +152,11 @@ CI B1.4 (2265999) execução 47445396950 concluída com sucesso. B1.3/B1.4 perma
 - AUD-PERF: nenhum novo custo de frame ou memória; JIT, renderização software e desempenho Windows/Switch não medidos.
 - AUD-PRIV: sem rede, novos dados, permissões ou logs; inspeção local sem execução/envio.
 - AUD-GATE: revisão no mesmo commit; CI e testes novos pendentes. Limitação encontrada em input.c (port 0 e oito ações digitais); controles nativos, portas adicionais e opções do core pendentes. Não declarar N64 jogável. Preservar fallback digital, demais sistemas e bloqueio de distribuição.
+
+### Revisao incremental — 04/12/2026 — B1.6 preparação do cadastro Nintendo DS
+
+CI B1.5 (6e0571e) execução 47448587974 concluída com sucesso. B1.3–B1.5 permanecem abertas. Alteração limitada ao caminho constante do melonDS DS e testes .nds/.NDS, rejeição .nds.exe e .dsi. ZIP oficial v1.4.0 reinspecionado localmente (unzip -t, SHA-256, file/objdump e leitura .info); hashes, imports e requisitos documentados no README. Licença declarada GPLv3+, revisão integral de componentes pendente. Sem execução ou antimalware. Não incorporar binário ao Git.
+
+- AUD-PERF: alteração de cadastro sem novo custo de emulação; FPS, RAM e desempenho das duas telas não medidos.
+- AUD-PRIV: nenhuma nova rede, microfone, permissão ou coleta de dados implementada; imports de rede do candidato registrados, comportamento e isolamento pendentes.
+- AUD-GATE: revisão no mesmo commit; testes de registro ampliados; CI nova pendente. Opções, renderização, toque e controles precisam de validação; não declarar DS jogável. Preservar demais sistemas, fallback digital e bloqueio de distribuição pública.
