@@ -136,3 +136,11 @@ Retifica a interpretação do registro anterior: canal oficial Libretro Buildbot
 - AUD-PERF: métricas de execução continuam pendentes.
 - AUD-PRIV: análise local, perfil de teste, sem envio externo de amostras.
 - AUD-GATE: falha de hash ou análise bloqueia execução; manter CI e revisão de licenças, dependências e origem antes de distribuição. Scanner Windows e teste real não executados neste ambiente.
+
+### Revisao incremental — 04/12/2026 — B1.4 preparação do cadastro SNES
+
+B1.3 permanece aberta: análise antimalware e teste real GBA pendentes. Preparação paralela limitada ao caminho constante bsnes e testes de registro .sfc/.SMC e rejeição .sfc.exe; preservar os demais consoles, assets e fallback digital existente. Inspeção estática local do ZIP/DLL bsnes registrada em cores/README.md (hashes, imports diretos, PE, exports). Canal oficial indicado, sem comprovação independente do commit/bytes; GPLv3 principal e obrigações transitivas/distribuição pendentes. Sem scanner disponível; nenhuma DLL adicionada ou executada.
+
+- AUD-PERF: nenhuma mudança de ciclo de emulação ou alocação; FPS/RAM/latência não medidos.
+- AUD-PRIV: sem rede, dados pessoais, logs ou novos privilégios no código; inspeção local sem envio a terceiros.
+- AUD-GATE: testes de registro ampliados, revisão no mesmo commit; CI e execução dos testes novos pendentes. Não declarar SNES funcional nem concluir B1.3. Distribuição pública bloqueada; preservar quality-gate e testes existentes.

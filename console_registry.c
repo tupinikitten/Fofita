@@ -39,7 +39,7 @@ static const ConsoleConfig consoles[] = {
        sao medidos nesse mesmo PNG. A etiqueta do NES ocupa x=298..619, y=31..550.
        Os cantos inferiores do rebaixo tem raio ~6 px (medido no template). */
     {"nes", "Nintendo Entertainment System", ext_nes, sizeof(ext_nes)/sizeof(ext_nes[0]), "roms/nes", "labels/nes", "assets/nes/body/cartridge_base.png", 730,835, 298,31,322,520, CAPA_AUTO, 6, "cores/fceumm_libretro.dll", "ui/consoles/nes_icon.png", NULL},
-    {"snes", "Super Nintendo", ext_snes, sizeof(ext_snes)/sizeof(ext_snes[0]), "roms/snes", "assets/snes", "templates/snes_template.png", 400,400, 40,100,320,220, CAPA_CONTAIN, 0, NULL, NULL, NULL},
+    {"snes", "Super Nintendo", ext_snes, sizeof(ext_snes)/sizeof(ext_snes[0]), "roms/snes", "assets/snes", "templates/snes_template.png", 400,400, 40,100,320,220, CAPA_CONTAIN, 0, "cores/bsnes_libretro.dll", NULL, NULL},
     {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "assets/gb", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", NULL},
     {"gbc", "Game Boy Color", ext_gbc, sizeof(ext_gbc)/sizeof(ext_gbc[0]), "roms/gbc", "assets/gbc", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gbc_icon.png", NULL},
     {"gba", "Game Boy Advance", ext_gba, sizeof(ext_gba)/sizeof(ext_gba[0]), "roms/gba", "assets/gba", "templates/gba_template.png", 400,400, 60,120,280,150, CAPA_CONTAIN, 0, "cores/mgba_libretro.dll", "ui/consoles/gba_icon.png", NULL},

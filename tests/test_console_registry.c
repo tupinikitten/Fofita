@@ -44,7 +44,13 @@ int main(void) {
     assert(console_registry_find_by_extension(".gba")==gba);
     assert(console_registry_find_by_extension(".GBA")==gba);
     assert(!console_registry_find_by_extension(".gba.exe"));
-    assert(!find_id("snes")->caminho_core);
+    const ConsoleConfig *snes=find_id("snes");
+    assert(snes && snes->caminho_core);
+    assert(strcmp(snes->caminho_core,"cores/bsnes_libretro.dll")==0);
+    assert(strcmp(snes->pasta_roms,"roms/snes")==0);
+    assert(console_registry_find_by_extension(".sfc")==snes);
+    assert(console_registry_find_by_extension(".SMC")==snes);
+    assert(!console_registry_find_by_extension(".sfc.exe"));
     assert(!find_id("n64")->caminho_core);
     assert(!find_id("nds")->caminho_core);
 
