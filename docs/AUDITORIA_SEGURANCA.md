@@ -125,3 +125,11 @@ AUD-PERF: uma passada Slang estática, sem histórico, reutiliza cache de quadro
 - AUD-PERF: restaura geometria e foco da prévia do baseline 54e0cf7 (inclui contribuição 530aeb3); mundo, câmera, colisões, animações e escala inteira preservados. GBC usa pipeline existente sem conversão monocromática, sem histórico; custo real não medido.
 - AUD-PRIV: sem novos arquivos pessoais, rede, logs ou dependências; controles anteriores preservados.
 - AUD-GATE: comparação completa 54e0cf7..0d60a02 mostra 15 arquivos alterados, sem exclusões; regressão identificada em duas condições de ui_menu.c. Restauradas ambas e mantidas paletas, IDs, GBC e gate. Teste de regressão de geometria/foco por inspeção estática, CI e inspeção visual pendentes. Regra permanente de preservação de funcionalidades registrada. Não reescrever histórico nem alterar outras branches.
+
+### Revisao incremental — 03/12/2026 — escala das decorações e colisões da prévia
+
+Revisão registrada retroativamente em 04/12/2026, a pedido do mantenedor, pela leitura do diff deste commit (autor do código: tupinikitten; revisão por Claude, sem execução). previa_cena.c desenha as decorações em meia escala (cercas e lago mantêm a escala original), ancoradas no centro da base, e alinha as caixas de colisão à nova escala. Sem mudança de dependências, mídia, rede ou formatos.
+
+- AUD-PERF: recorte() passa a amostrar o atlas com passo d e dimensão ceil(dim/d); o custo por quadro diminui ou fica igual. Leituras do atlas permanecem dentro dos limites (índice máximo j*d ≤ h-1 e w-1-i*d ≥ 0 para d=1 ou 2). Desempenho em execução não medido.
+- AUD-PRIV: sem novos dados, logs, caminhos ou acesso a arquivos.
+- AUD-GATE: risco residual: objeto_divisor usa os índices de tipo 5, 6 e 7 (CERCA_T, CERCA, LAGO) da tabela gerada por tools/gerar_previa_mundo.py; reordenar a tabela quebra essa regra silenciosamente. Sem teste automatizado da geometria. Não compilado nem executado nesta revisão; aparência e colisões precisam de teste manual. Não substitui auditoria de segurança.

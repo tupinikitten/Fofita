@@ -37,6 +37,19 @@ void previa_cena_reset(void) {
 }
 static int limitar(int v,int a,int b) { return v<a?a:v>b?b:v; }
 
+/* Decoracoes em meia escala, ancoradas no centro da base.
+ * Cercas e lago mantem a escala original para preservar o mapa. */
+static int objeto_divisor(const MundoObj *o) {
+    return (o->tipo==5 || o->tipo==6 || o->tipo==7)?1:2;
+}
+static int objeto_dim(int v,int d) { return (v+d-1)/d; }
+static int objeto_x(const MundoObj *o,const MundoTipo *t,int d) {
+    return o->x+(t->w-objeto_dim(t->w,d))/2;
+}
+static int objeto_y(const MundoObj *o,const MundoTipo *t,int d) {
+    return o->y+t->h-objeto_dim(t->h,d);
+}
+
 /* Colisao: caixa de 8x3 nos pes contra limites do mundo e retangulos solidos. */
 static int colide(int x,int y) {
     int a=x-4, b=y-3;
@@ -44,24 +57,32 @@ static int colide(int x,int y) {
     for(int i=0;i<MUNDO_NOBJ;++i) {
         const MundoTipo *t=&mundo_tipos[mundo_objetos[i].tipo];
         if(t->cw<=0) continue;
-        int sx=mundo_objetos[i].x+t->cx, sy=mundo_objetos[i].y+t->cy;
-        if(a<sx+t->cw && a+8>sx && b<sy+t->ch && b+3>sy) return 1;
+        const MundoObj *o=&mundo_objetos[i];
+        int d=objeto_divisor(o);
+        int sx=objeto_x(o,t,d)+t->cx/d, sy=objeto_y(o,t,d)+t->cy/d;
+        int cw=objeto_dim(t->cx+t->cw,d)-t->cx/d;
+        int ch=objeto_dim(t->cy+t->ch,d)-t->cy/d;
+        if(a<sx+cw && a+8>sx && b<sy+ch && b+3>sy) return 1;
     }
     return 0;
 }
 /* Copia um recorte do atlas para a camera. chave: ignora a cor do chao. */
-static void recorte(int sx,int sy,int w,int h,int wx,int wy,int camx,int camy,int espelho,int chave) {
+static void recorte(int sx,int sy,int w,int h,int wx,int wy,int camx,int camy,int espelho,int chave,int d) {
     const Uint32 k=rgb(CHAVE_R,CHAVE_G,CHAVE_B);
-    for(int j=0;j<h;++j) {
+    for(int j=0;j<objeto_dim(h,d);++j) {
         int dy=wy+j-camy; if(dy<0 || dy>=PH) continue;
-        for(int i=0;i<w;++i) {
+        for(int i=0;i<objeto_dim(w,d);++i) {
             int dx=wx+i-camx; if(dx<0 || dx>=PW) continue;
             Uint32 v;
-            memcpy(&v,(const Uint8*)atlas->pixels+(sy+j)*atlas->pitch+(sx+(espelho?w-1-i:i))*4,4);
+            memcpy(&v,(const Uint8*)atlas->pixels+(sy+j*d)*atlas->pitch+(sx+(espelho?w-1-i*d:i*d))*4,4);
             if((v>>24)<128 || (chave && v==k)) continue;
             pixels[dy*PW+dx]=v|0xff000000u;
         }
     }
+}
+static void objeto_desenhar(const MundoObj *o,const MundoTipo *t,int camx,int camy) {
+    int d=objeto_divisor(o);
+    recorte(t->sx,t->sy,t->w,t->h,objeto_x(o,t,d),objeto_y(o,t,d),camx,camy,0,1,d);
 }
 typedef struct { int y, tipo, a, b, c; } Item; /* tipo: 0 objeto, 1 jogador, 2 galinha */
 static int galinha_pos(int i,int *x,int *y,int *dir) {
@@ -78,8 +99,9 @@ static int mundo_desenhar(int andando,int camx,int camy) {
     Item itens[MUNDO_NOBJ+1+NGALINHAS]; int n=0;
     for(int i=0;i<MUNDO_NOBJ;++i) {
         const MundoObj *o=&mundo_objetos[i]; const MundoTipo *t=&mundo_tipos[o->tipo];
-        if(o->x+t->w<=camx || o->x>=camx+PW || o->y+t->h<=camy || o->y>=camy+PH) continue;
-        if(t->chao) recorte(t->sx,t->sy,t->w,t->h,o->x,o->y,camx,camy,0,1);
+        int d=objeto_divisor(o), x=objeto_x(o,t,d), y=objeto_y(o,t,d);
+        if(x+objeto_dim(t->w,d)<=camx || x>=camx+PW || y+objeto_dim(t->h,d)<=camy || y>=camy+PH) continue;
+        if(t->chao) objeto_desenhar(o,t,camx,camy);
         else itens[n++]=(Item){o->y+t->h-2,0,i,0,0};
     }
     for(int i=0;i<NGALINHAS;++i) {
@@ -93,15 +115,15 @@ static int mundo_desenhar(int andando,int camx,int camy) {
         Item *e=&itens[i];
         if(e->tipo==0) {
             const MundoObj *o=&mundo_objetos[e->a]; const MundoTipo *t=&mundo_tipos[o->tipo];
-            recorte(t->sx,t->sy,t->w,t->h,o->x,o->y,camx,camy,0,1);
+            objeto_desenhar(o,t,camx,camy);
         } else if(e->tipo==2) {
             int gx=e->a;
             bloco(gx-5-camx,e->y-1-camy,10,1,sombra);
-            recorte((int)(fase/10%4)*16,192,16,16,gx-8,e->y-16,camx,camy,!e->b,0);
+            recorte((int)(fase/10%4)*16,192,16,16,gx-8,e->y-16,camx,camy,!e->b,0,1);
         } else {
             bloco(px-5-camx,py-1-camy,10,2,sombra);
             int quadro=andando?(int)(fase/7%4):(int)(fase/35%2);
-            recorte(quadro*16,144+direcao*16,16,16,px-8,py-16-alt,camx,camy,0,0);
+            recorte(quadro*16,144+direcao*16,16,16,px-8,py-16-alt,camx,camy,0,0,1);
         }
     }
     SDL_UnlockSurface(atlas);
