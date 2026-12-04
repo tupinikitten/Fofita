@@ -104,3 +104,11 @@ CI anterior (cadastro GBA, aed4c7e): execução 47167142945 concluída com suces
 - AUD-PERF: verificações pontuais na inicialização e callback; não altera ciclo de frames ou formato de saves; FPS/RAM e latência ainda não medidos.
 - AUD-PRIV: remover caminho da ROM em log de SRAM e caminho da DLL em erro de ABI; não adiciona dados, rede ou privilégios. Revisão de demais logs permanece pendente.
 - AUD-GATE: testes negativos de pixel format nulo/inválido e geometria inválida, preservar valor anterior; CI deve confirmar compilação e regressões. Validação de DLL ausente/incompatível, busca de dependências, execução real NES/GB/GBC/GBA e antimalware permanecem pendentes. Nenhum teste novo executado localmente nesta revisão.
+
+### Revisao incremental — 03/12/2026 — menu rápido e diálogos com formas arredondadas
+
+Harmonização visual do overlay do menu rápido (principal, slots, sobrescrita), do diálogo "Jogo em andamento" e do aviso do Dashboard com o estilo arredondado do app. Novo módulo ui_shapes.c/h (retângulos arredondados antialias em cache, teclas, triângulo); ui_quick_menu.c, mini_frontend.c, ui_menu.c (apenas o desenho do aviso) e video_audio.c (libera o cache antes de destruir o renderer) alterados. Não muda a lógica de teclas, savestates, thumbnails, sessão nem formato de arquivos. Sem arquivos novos de mídia, dependências, rede ou permissões.
+
+- AUD-PERF: texturas geradas na CPU só quando uma combinação tamanho/raio/cor ainda não existe; cache limitado a 64 entradas e lados até 2048 px, liberadas ao fechar o vídeo. Quadros do menu fazem poucas cópias de textura além do desenho anterior. Custo por quadro, memória e tempo de abertura não foram medidos; FPS/RAM no Switch pendentes.
+- AUD-PRIV: sem novos dados, logs, caminhos ou acesso a arquivos; textos são os existentes mais rótulos fixos. Sem varredura de fluxo de dados além da triagem estática do gate.
+- AUD-GATE: validado apenas por checagem de sintaxe com cabeçalhos SDL simulados (-Wall -Wextra, sem avisos) para ui_shapes.c e ui_quick_menu.c; mini_frontend.c, ui_menu.c e video_audio.c não foram compilados neste ambiente (sem SDL2), nem executados. Aparência no jogo, três presets (Light, Dark, Colorful), contraste e janelas pequenas ainda sem inspeção visual; CI deve confirmar compilação e regressões. Sem teste automatizado novo para o desenho (exige renderer SDL).

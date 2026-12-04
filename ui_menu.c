@@ -1332,12 +1332,11 @@ void ui_menu_desenhar(void) {
     desenhar_slot(x_area+largura_area/2,titulo_y+31);
 
     if (aviso[0] && SDL_GetTicks() < aviso_ate) {
-        int larg = ui_texto_largura(aviso, 2) + 24;
+        int larg = ui_texto_largura(aviso, 2) + 48;
         SDL_Rect faixa = { x_area + (largura_area - larg) / 2, area.y + 4,
-                           larg, ui_texto_altura(2) + 12 };
-        preencher(faixa, tema->painel);
-        contorno(faixa, 1, tema->aviso);
-        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2, faixa.y + 6, 2,
+                           larg, ui_texto_altura(2) + 20 };
+        desenhar_capsula(faixa, tema->painel, tema->aviso);
+        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2, faixa.y + 10, 2,
                                  tema->aviso, (SDL_Color){ 0, 0, 0, 0 });
     }
 

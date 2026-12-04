@@ -4,6 +4,7 @@
 #include "video_audio.h"
 #include "ui_overlay_palette.h"
 #include "state_thumbnail.h"
+#include "ui_shapes.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -165,6 +166,65 @@ static void rect(SDL_Renderer *r,SDL_Rect b,SDL_Color color,bool fill) {
 static void txt(const char *s,int x,int y,int scale,SDL_Color c) {
     ui_texto_desenhar(s,x,y,scale,c,(SDL_Color){0,0,0,0});
 }
+static void bar(SDL_Renderer *r,int x,int y,int w,int h,SDL_Color c) {
+    rect(r,(SDL_Rect){x,y,w,h},c,true);
+}
+/* Icones de linha desenhados com primitivas: sem arquivos nem dependencias. */
+static void tray(SDL_Renderer *r,int cx,int cy,SDL_Color c) {
+    bar(r,cx-9,cy+9,19,3,c);
+    bar(r,cx-9,cy+4,3,8,c);
+    bar(r,cx+7,cy+4,3,8,c);
+}
+static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
+    switch(kind) {
+    case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
+    case 1:
+        bar(r,cx-1,cy-9,3,12,c);
+        ui_shapes_triangle(r,cx-7,cy,cx+7,cy,cx,cy+8,c);
+        tray(r,cx,cy,c);
+        break;
+    case 2:
+        bar(r,cx-1,cy-1,3,11,c);
+        ui_shapes_triangle(r,cx-7,cy-1,cx+7,cy-1,cx,cy-9,c);
+        tray(r,cx,cy,c);
+        break;
+    default:
+        bar(r,cx-2,cy-1,11,3,c);
+        ui_shapes_triangle(r,cx-9,cy,cx-1,cy-7,cx-1,cy+7,c);
+        bar(r,cx+8,cy-9,3,19,c);
+        break;
+    }
+}
+/* Linha de dicas: tecla + rotulo; devolve o x final. */
+static int hints(SDL_Renderer *r,int x,int y,const char *const items[][2],int n,UiOverlayPalette t) {
+    for(int i=0;i<n;i++) {
+        x+=ui_shapes_keycap(r,items[i][0],x,y,t.tile,t.text)+8;
+        txt(items[i][1],x,y+4,1,t.muted);
+        x+=ui_texto_largura(items[i][1],1)+22;
+    }
+    return x;
+}
+static void panel(SDL_Renderer *r,SDL_Rect b,UiOverlayPalette t) {
+    ui_shapes_rounded(r,(SDL_Rect){b.x-4,b.y+6,b.w+8,b.h+8},29,(SDL_Color){0,0,0,46},0);
+    ui_shapes_rounded(r,(SDL_Rect){b.x-2,b.y+3,b.w+4,b.h+4},27,(SDL_Color){0,0,0,46},0);
+    ui_shapes_rounded(r,b,25,t.panel,0);
+}
+static void pill(SDL_Renderer *r,int right,int y,const char *label,SDL_Color fill,SDL_Color dot,SDL_Color ink) {
+    int w=ui_texto_largura(label,1)+(dot.a?42:28), h=30, x=right-w;
+    ui_shapes_rounded(r,(SDL_Rect){x,y,w,h},h/2,fill,0);
+    if(dot.a) ui_shapes_rounded(r,(SDL_Rect){x+14,y+11,8,8},4,dot,0);
+    ui_texto_desenhar(label,x+(dot.a?30:14),y+(h-ui_texto_altura(1))/2,1,ink,(SDL_Color){0,0,0,0});
+}
+static void dashed(SDL_Renderer *r,SDL_Rect b,SDL_Color c) {
+    for(int x=b.x+10;x+8<b.x+b.w-8;x+=14) {
+        bar(r,x,b.y,8,2,c);
+        bar(r,x,b.y+b.h-2,8,2,c);
+    }
+    for(int y=b.y+10;y+8<b.y+b.h-8;y+=14) {
+        bar(r,b.x,y,2,8,c);
+        bar(r,b.x+b.w-2,y,2,8,c);
+    }
+}
 void ui_quick_menu_draw(SDL_Renderer *r) {
     if(!opened || !r) return;
     UiOverlayPalette theme=ui_overlay_palette();
@@ -172,56 +232,74 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
     SDL_RenderSetLogicalSize(r,FOFITA_UI_W,FOFITA_UI_H);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     rect(r,(SDL_Rect){0,0,FOFITA_UI_W,FOFITA_UI_H},theme.backdrop,true);
-    rect(r,(SDL_Rect){292,91,696,538},theme.panel,true);
-    rect(r,(SDL_Rect){292,91,696,538},theme.border,false);
-    txt("Menu rapido",330,122,3,theme.text);
-    txt("Fofita  |  Jogo pausado",330,165,2,theme.muted);
-    rect(r,(SDL_Rect){330,203,620,2},theme.border,true);
+    const SDL_Rect box={292,91,696,538};
+    panel(r,box,theme);
+    txt(page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),328,120,3,theme.text);
+    txt(page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",330,164,2,theme.muted);
+    pill(r,box.x+box.w-28,126,"Pausado",theme.selected,theme.accent,theme.text);
 
     if(page==QUICK_MAIN) {
         const char *options[]={"Continuar jogando","Salvar estado","Carregar estado","Voltar ao Dashboard"};
         for(int i=0;i<4;i++) {
-            int y=224+i*83;
-            if(i==main_choice) {
-                rect(r,(SDL_Rect){329,y-7,622,66},theme.selected,true);
-                rect(r,(SDL_Rect){329,y-7,622,66},theme.accent,false);
-            }
-            txt(options[i],353,y+7,2,i==main_choice?theme.text:theme.muted);
+            SDL_Rect row={328,214+i*82,624,72};
+            bool on=i==main_choice;
+            ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
+            if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
+            int cy=row.y+row.h/2;
+            ui_shapes_rounded(r,(SDL_Rect){row.x+16,cy-20,40,40},20,on?theme.accent:theme.panel,0);
+            glyph(r,i,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
+            txt(options[i],row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
+            if(on) ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
         }
-        txt("Tab/Y: fechar  |  A: confirmar  |  B: voltar",330,584,1,theme.muted);
+        const char *const keys[][2]={{"Setas","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Y","Fechar"}};
+        hints(r,330,568,keys,4,theme);
     } else {
-        txt(saving?"Salvar estado":"Carregar estado",332,225,2,theme.text);
-        txt("Escolha diretamente o slot desejado:",332,263,1,theme.muted);
         for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
-            int x=332+(int)(i-1)*210;
-            SDL_Rect card={x,299,198,194};
-            rect(r,card,theme.tile,true);
-            rect(r,card,i==chosen_slot?theme.accent:theme.border,false);
-            SDL_Rect image={x+12,313,174,98};
-            rect(r,image,theme.panel,true);
-            if(previews[i-1] && slots[i-1]==STATE_IO_OK)
+            int x=328+(int)(i-1)*220;
+            SDL_Rect card={x,214,200,250};
+            bool on=i==chosen_slot;
+            ui_shapes_rounded(r,card,20,on?theme.selected:theme.tile,0);
+            if(on) ui_shapes_rounded(r,card,20,theme.accent,2);
+            SDL_Rect image={x+10,224,180,101};
+            if(previews[i-1] && slots[i-1]==STATE_IO_OK) {
+                rect(r,image,theme.panel,true);
                 SDL_RenderCopy(r,previews[i-1],NULL,&image);
-            else
-                ui_texto_desenhar_centro(slots[i-1]==STATE_IO_EMPTY ?
-                    "Slot vazio":"Sem miniatura",x+99,350,1,
-                    theme.muted,(SDL_Color){0,0,0,0});
+            } else {
+                ui_shapes_rounded(r,image,12,theme.panel,0);
+                if(slots[i-1]==STATE_IO_EMPTY) {
+                    dashed(r,image,theme.muted);
+                    bar(r,image.x+image.w/2-1,image.y+image.h/2-12,3,25,theme.muted);
+                    bar(r,image.x+image.w/2-12,image.y+image.h/2-1,25,3,theme.muted);
+                } else
+                    ui_texto_desenhar_centro("Sem miniatura",image.x+image.w/2,
+                        image.y+image.h/2-ui_texto_altura(1)/2,1,theme.muted,(SDL_Color){0,0,0,0});
+            }
             char slot_name[32];
             snprintf(slot_name,sizeof(slot_name),"Slot %u",i);
-            txt(slot_name,x+17,422,2,theme.text);
-            txt(status_text(slots[i-1]),x+17,460,1,
-                slots[i-1]==STATE_IO_OK?theme.accent:theme.muted);
+            txt(slot_name,x+16,340,2,theme.text);
+            bool saved=slots[i-1]==STATE_IO_OK;
+            const char *state=status_text(slots[i-1]);
+            int pw=ui_texto_largura(state,1)+28;
+            ui_shapes_rounded(r,(SDL_Rect){x+16,402,pw,28},14,saved?theme.accent:theme.panel,0);
+            ui_texto_desenhar(state,x+30,402+(28-ui_texto_altura(1))/2,1,
+                saved?(SDL_Color){255,255,255,255}:theme.text,(SDL_Color){0,0,0,0});
         }
-        txt("Setas: escolher  |  A/Enter: confirmar",331,510,1,theme.muted);
-        txt("B/Esc: voltar",331,539,1,theme.muted);
+        const char *const keys[][2]={{"Setas","Escolher"},{"A/Enter","Confirmar"},{"B/Esc","Voltar"}};
+        hints(r,330,568,keys,3,theme);
     }
 
     if(page==QUICK_OVERWRITE) {
-        rect(r,(SDL_Rect){315,476,652,96},theme.caution,true);
-        rect(r,(SDL_Rect){315,476,652,96},theme.accent,false);
-        txt("Sobrescrever o estado salvo?",332,494,2,theme.text);
-        txt("A/Enter confirma  |  B/Esc cancela",332,539,1,theme.text);
+        SDL_Rect ask={328,480,624,120};
+        ui_shapes_rounded(r,ask,20,theme.caution,0);
+        ui_shapes_rounded(r,ask,20,theme.accent,2);
+        ui_shapes_rounded(r,(SDL_Rect){ask.x+22,ask.y+22,44,44},22,theme.accent,0);
+        ui_texto_desenhar_centro("!",ask.x+44,ask.y+22+(44-ui_texto_altura(2))/2,2,
+            (SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
+        txt("Sobrescrever o estado salvo?",ask.x+84,ask.y+28,2,theme.text);
+        const char *const keys[][2]={{"A/Enter","Confirmar"},{"B/Esc","Cancelar"}};
+        hints(r,ask.x+22,ask.y+80,keys,2,theme);
     }
-    if(feedback[0]) txt(feedback,330,587,1,theme.accent);
+    if(feedback[0]) txt(feedback,330,602,1,theme.accent);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
     SDL_RenderSetLogicalSize(r,0,0);
     SDL_RenderSetScale(r,1.0f,1.0f);

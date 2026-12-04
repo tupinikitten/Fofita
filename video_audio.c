@@ -1,4 +1,5 @@
 #include "video_audio.h"
+#include "ui_shapes.h"
 #include <SDL2/SDL_image.h>
 #include <stdlib.h>
 #include <string.h>
@@ -121,6 +122,7 @@ void fechar_video_audio(void) {
     if (textura_jogo) {
         SDL_DestroyTexture(textura_jogo);
     }
+    ui_shapes_close();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     IMG_Quit();

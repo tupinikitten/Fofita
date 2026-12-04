@@ -12,6 +12,7 @@
 #include "ui_carousel.h"
 #include "ui_menu.h"
 #include "ui_quick_menu.h"
+#include "ui_shapes.h"
 #include "ui_text.h"
 #include "ui_overlay_palette.h"
 #include "state_thumbnail.h"
@@ -194,39 +195,36 @@ static void confirmar_dialogo(void) {
 static void desenhar_dialogo_dashboard(void) {
     if(dialog_kind==DIALOG_NONE) return;
     UiOverlayPalette theme=ui_overlay_palette();
+    SDL_Color no_shadow={0,0,0,0};
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer,theme.backdrop.r,theme.backdrop.g,
                            theme.backdrop.b,theme.backdrop.a);
     SDL_Rect backdrop={0,0,FOFITA_UI_W,FOFITA_UI_H};
     SDL_RenderFillRect(renderer,&backdrop);
     SDL_Rect panel={320,203,640,300};
-    SDL_SetRenderDrawColor(renderer,theme.panel.r,theme.panel.g,
-                           theme.panel.b,theme.panel.a);
-    SDL_RenderFillRect(renderer,&panel);
-    SDL_SetRenderDrawColor(renderer,theme.border.r,theme.border.g,
-                           theme.border.b,theme.border.a);
-    SDL_RenderDrawRect(renderer,&panel);
-    SDL_Color no_shadow={0,0,0,0};
-    ui_texto_desenhar("Jogo em andamento",352,240,3,theme.text,no_shadow);
+    ui_shapes_rounded(renderer,(SDL_Rect){panel.x-4,panel.y+6,panel.w+8,panel.h+8},29,(SDL_Color){0,0,0,46},0);
+    ui_shapes_rounded(renderer,(SDL_Rect){panel.x-2,panel.y+3,panel.w+4,panel.h+4},27,(SDL_Color){0,0,0,46},0);
+    ui_shapes_rounded(renderer,panel,25,theme.panel,0);
+    /* Icone de alerta: circulo suave com triangulo e exclamacao. */
+    ui_shapes_rounded(renderer,(SDL_Rect){352,236,64,64},32,theme.selected,0);
+    ui_shapes_triangle(renderer,384,250,368,282,400,282,theme.accent);
+    ui_shapes_rounded(renderer,(SDL_Rect){383,260,3,12},1,theme.panel,0);
+    ui_shapes_rounded(renderer,(SDL_Rect){383,275,3,3},1,theme.panel,0);
+    ui_texto_desenhar("Jogo em andamento",434,242,3,theme.text,no_shadow);
     ui_texto_desenhar(dialog_kind==DIALOG_SWITCH ?
         "Fechar o jogo atual para abrir outro?" :
-        "Deseja fechar o jogo atual?",352,311,2,theme.text,no_shadow);
+        "Deseja fechar o jogo atual?",434,290,2,theme.text,no_shadow);
     ui_texto_desenhar("Progresso nao salvo pode ser perdido.",
-                     352,358,1,theme.muted,no_shadow);
-    SDL_Rect cancel={362,413,243,52},accept={654,413,264,52};
-    SDL_Color cancel_color=dialog_yes?theme.tile:theme.selected;
-    SDL_Color accept_color=dialog_yes?theme.selected:theme.tile;
-    SDL_SetRenderDrawColor(renderer,cancel_color.r,cancel_color.g,
-                           cancel_color.b,cancel_color.a);
-    SDL_RenderFillRect(renderer,&cancel);
-    SDL_SetRenderDrawColor(renderer,accept_color.r,accept_color.g,
-                           accept_color.b,accept_color.a);
-    SDL_RenderFillRect(renderer,&accept);
-    ui_texto_desenhar_centro("Cancelar",483,424,2,theme.text,no_shadow);
-    ui_texto_desenhar_centro("Fechar",786,424,2,theme.text,no_shadow);
-    SDL_SetRenderDrawColor(renderer,theme.accent.r,theme.accent.g,
-                           theme.accent.b,theme.accent.a);
-    SDL_RenderDrawRect(renderer,dialog_yes?&accept:&cancel);
+                     352,352,1,theme.muted,no_shadow);
+    /* "Cancelar" e a escolha segura; o destaque segue a selecao atual. */
+    SDL_Rect cancel={352,412,282,56},accept={646,412,282,56};
+    ui_shapes_rounded(renderer,cancel,28,dialog_yes?theme.tile:theme.selected,0);
+    ui_shapes_rounded(renderer,accept,28,dialog_yes?theme.selected:theme.tile,0);
+    ui_shapes_rounded(renderer,dialog_yes?accept:cancel,28,theme.accent,2);
+    ui_texto_desenhar_centro("Cancelar",cancel.x+cancel.w/2,
+        cancel.y+(cancel.h-ui_texto_altura(2))/2,2,theme.text,no_shadow);
+    ui_texto_desenhar_centro("Fechar jogo",accept.x+accept.w/2,
+        accept.y+(accept.h-ui_texto_altura(2))/2,2,theme.text,no_shadow);
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
 }
 
