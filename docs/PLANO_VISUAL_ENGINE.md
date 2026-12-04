@@ -481,3 +481,6 @@ Prévia pausada por decisão da usuária. DMG Verde anterior renomeado Verde sua
 
 ### V2.6c.2 — refinamento inicial GBC
 Paletas DMG mantidas byte a byte conforme decisão da usuária. GBC: contraste mais limpo, cores preservadas, reflexividade moderada, máscara RGB fina com atenuação em escala baixa, sem ghosting. Corrigido teste de IDs persistidos. CI anterior falhou no gate histórico e na sonda Linux; gate preservado, validação pendente. Prévia em pausa.
+
+### Recuperação de regressão — 03/12/2026
+Pausa da evolução da prévia não implica desativação. Restauradas geometria lateral e navegação Tab do baseline 54e0cf7, preservando a fazenda de 530aeb3 e todos os recursos associados; GBC aplicado à prévia sem quantização DMG. Nenhuma mudança nas paletas ou shader GBC. CI e regressão manual pendentes; demais frentes intactas.

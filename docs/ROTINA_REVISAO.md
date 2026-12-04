@@ -36,3 +36,6 @@ Para toda nova dependência ou core, registrar fonte oficial, versão/commit, li
 ## Sondas dinâmicas e proteção de integração (03/12/2026)
 
 A Visual Engine coleta tempo total da suite real com ASan/UBSan em Linux, executada em perfil sintético, rejeitando exposição de seu canário em stdout/stderr. A coleta não impõe limites sem baseline em GPU/hardware real. Exigências para proteger a `main` e checklist de PR em `docs/PROTECAO_MAIN.md`; somente administradores autorizados podem ativar rulesets.
+
+## Preservação de funcionalidades (03/12/2026)
+Aplicar a regra de colaboração do AGENTS.md a cada implementação, independentemente do autor. Comparar HEAD e baseline funcional; preservar interface, entradas, recursos, estados persistidos, testes e mecanismos de segurança. Pausa de roadmap não autoriza desativação de recurso. Revisar diff final e testar comportamentos existentes além da nova função.

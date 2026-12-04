@@ -1333,7 +1333,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         return MENU_ACAO_NENHUMA;
     }
     if(tela_configuracoes==3) {
-        if(tecla==SDLK_TAB && !efeito_dropdown && efeito_previa_foco) { efeito_previa_foco=!efeito_previa_foco; return MENU_ACAO_NENHUMA; }
+        if(tecla==SDLK_TAB && !efeito_dropdown) { efeito_previa_foco=!efeito_previa_foco; return MENU_ACAO_NENHUMA; }
         if(efeito_previa_foco) {
             if(tecla==SDLK_ESCAPE) efeito_previa_foco=0;
             return MENU_ACAO_NENHUMA;
@@ -1585,7 +1585,7 @@ typedef struct { SDL_Rect painel, linha[8], popup[3], esquerda, direita, paleta,
 static EfeitoLayout efeito_layout(int vw,int vh) {
     EfeitoLayout g={0};
     int w=vw-40; if(w>1200) w=1200;
-    int lado=0; /* previa pausada a pedido; preservar implementacao */
+    int lado=w>=780 && vh>=420;
     int h=(efeito_lcd()||lado)?640:250; if(h>vh-32) h=vh-32;
     if(w<240 || h<160) return g;
     g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};

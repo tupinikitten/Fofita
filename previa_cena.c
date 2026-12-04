@@ -170,11 +170,13 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     SDL_Rect destino=area;
     if(area.w>=sw && area.h>=sh) destino=(SDL_Rect){area.x+(area.w-sw)/2,area.y+(area.h-sh)/2,sw,sh};
     const void *out=NULL;
-    if(lcd) {
+    int efeito= lcd || modo==SHADER_GBC_LCD;
+    if(efeito) {
         int antigo=video_shader; DmgAjustes antes=shader_dmg_obter(modo);
-        video_shader=modo; shader_dmg_definir(modo,ajustes);
+        video_shader=modo; if(lcd) shader_dmg_definir(modo,ajustes);
         out=shader_slang_processar(pixels,PW,PH,PW*4,SDL_PIXELFORMAT_RGBA32,sw,sh);
-        shader_dmg_definir(modo,antes); video_shader=antigo;
+        if(lcd) shader_dmg_definir(modo,antes);
+        video_shader=antigo;
     }
     if(!out) {sw=PW;sh=PH;out=pixels;}
     Uint32 fmt; int tw=0,th=0;
@@ -182,5 +184,5 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     if(!tex) {tex=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,sw,sh); if(tex) SDL_SetTextureScaleMode(tex,SDL_ScaleModeNearest);}
     if(!tex || SDL_UpdateTexture(tex,NULL,out,sw*4)!=0) return 0;
     SDL_RenderCopy(r,tex,NULL,&destino);
-    return !lcd || out!=pixels;
+    return !efeito || out!=pixels;
 }
