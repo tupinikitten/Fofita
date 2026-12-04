@@ -34,3 +34,11 @@ Gambatte usa **GPLv2** segundo a documentação oficial. Antes de distribuir a D
 Caminho previsto: `cores/mgba_libretro.dll`; ROMs legais em `roms/gba`. Fonte: https://github.com/mgba-emu/mgba (MPL 2.0 principal); canal de binários: https://buildbot.libretro.com/nightly/windows/x86_64/latest/ . A origem exata, versão/commit, hash independente, dependências e análise antimalware do arquivo recebido ainda precisam ser confirmados. Não incluir a DLL no Git nem executar antes da triagem. O cadastro não equivale a suporte validado. Cards digitais devem permitir uso sem molde físico; validação da UI pendente.
 
 Roadmap aprovado: B1.3 GBA, B1.4 SNES, B1.5 N64, B1.6 DS; depois multiplayer local, comunicação entre consoles e netplay.
+
+### B1.3 — evidência de inspeção do candidato mGBA (04/12/2026)
+
+- Arquivo recebido: mgba_libretro.dll.zip; SHA-256 `6dda031e7ef12cd3fe1e25823894cbbf0f8f3f38e38ead35ab57a57dc25e9c61`.
+- Única entrada: mgba_libretro.dll, 3045973 bytes; SHA-256 `4c05d105568e23fa55b3571ac7716364b7fb0d5017912e551d27b5eb24300992`.
+- Inspeção local sem executar: PE32+ x86-64; imports diretos KERNEL32.dll, msvcrt.dll, ole32.dll, SHELL32.dll, SHLWAPI.dll. Exports retro_api_version, retro_get_system_info e retro_unload_game presentes. Não verifica comportamento, dependências dinâmicas nem valor de retorno da API.
+- Origem declarada: buildbot Libretro nightly; commit, versão exata e vínculo independente entre artefato e código-fonte ainda não comprovados. MPL 2.0 principal; avisos e licenças de componentes pendentes. Sem scanner antimalware disponível no ambiente de inspeção. Não executar ou distribuir este candidato até concluir triagem. Preferir compilação de fonte fixada e inventário verificável caso não se consiga comprovar a origem.
+- CI do cadastro e endurecimento do loader concluídas com sucesso (47167142945 e 47207498492); CI mais recente 47384063538 aprovada, sem comprovar emulação GBA. Validação real de vídeo, áudio, entradas, SRAM, três estados, suspensão, retorno e regressões pendente.

@@ -120,3 +120,11 @@ Substitui os glifos desenhados por nove ícones PNG fornecidos pelo mantenedor (
 - AUD-PERF: cada ícone é carregado uma vez e guardado em cache de no máximo 16 texturas, liberadas em ui_shapes_close; nomes são constantes do código, validados (a-z, 0-9, hífen, até 31 caracteres) antes de montar o caminho fixo ui/icons/quick/. Custo de abertura e memória não medidos.
 - AUD-PRIV: sem rede, sem novos dados do usuário e sem caminhos externos; PNGs são imagens sem metadados pessoais conhecidos (não inspecionados além de formato e canal alfa).
 - AUD-GATE: compilação validada só por checagem de sintaxe com cabeçalhos SDL simulados (ui_shapes.c e ui_quick_menu.c); mini_frontend.c não compilado e nada executado neste ambiente (sem SDL2). Licença Flaticon (atribuição, uso em distribuição pública, plano gratuito) NÃO verificada: pendente antes de publicar qualquer build. Aparência, contraste dos ícones nos três presets e carregamento no executável empacotado ainda sem inspeção.
+
+### Revisao incremental — 04/12/2026 — B1.3 evidência do candidato mGBA
+
+Inspeção local não executável de ZIP/DLL e SHA-256 registrados em cores/README.md; PE e imports diretos examinados via objdump, sem antimalware disponível. Ausência de versão/commit comprovados impede incorporação do binário. CI 47207498492 (512636e) e 47384063538 (2b5346f) concluídas com sucesso. Sem alteração funcional, sem novos assets, dependências ou binários. Preservado trabalho paralelo na branch.
+
+- AUD-PERF: tamanho da DLL medido; FPS, latência e RAM não medidos.
+- AUD-PRIV: inspeção local, sem envio do binário a serviços externos ou dados de usuário nos registros.
+- AUD-GATE: manter bloqueio de incorporação do candidato até procedência/licenças/antimalware; CI anterior não comprova funcionamento do GBA. Distribuição pública e merge não autorizados.
