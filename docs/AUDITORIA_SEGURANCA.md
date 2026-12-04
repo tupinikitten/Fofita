@@ -128,3 +128,11 @@ Inspeção local não executável de ZIP/DLL e SHA-256 registrados em cores/READ
 - AUD-PERF: tamanho da DLL medido; FPS, latência e RAM não medidos.
 - AUD-PRIV: inspeção local, sem envio do binário a serviços externos ou dados de usuário nos registros.
 - AUD-GATE: manter bloqueio de incorporação do candidato até procedência/licenças/antimalware; CI anterior não comprova funcionamento do GBA. Distribuição pública e merge não autorizados.
+
+### Revisao incremental — 04/12/2026 — B1.3 correção de classificação de procedência
+
+Retifica a interpretação do registro anterior: canal oficial Libretro Buildbot informado pela mantenedora, distinto de autenticação independente do arquivo e identificação do commit de compilação. A ausência de commit não obriga recompilação para teste local; triagem antimalware e integridade permanecem pré-requisitos. Protocolo de teste local documentado em cores/README.md, sem incorporar DLL ao Git nem autorizar distribuição. Nenhuma alteração funcional.
+
+- AUD-PERF: métricas de execução continuam pendentes.
+- AUD-PRIV: análise local, perfil de teste, sem envio externo de amostras.
+- AUD-GATE: falha de hash ou análise bloqueia execução; manter CI e revisão de licenças, dependências e origem antes de distribuição. Scanner Windows e teste real não executados neste ambiente.
