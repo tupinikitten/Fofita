@@ -1,6 +1,8 @@
 #include "ui_shapes.h"
 #include "ui_text.h"
+#include <SDL2/SDL_image.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #define SHAPE_CACHE_LIMIT 64
@@ -23,7 +25,49 @@ static float coverage(float px,float py,int w,int h,int radius) {
     float dist=sqrtf(ox*ox+oy*oy)+fminf(fmaxf(dx,dy),0.0f)-radius;
     return clamp01(0.5f-dist);
 }
+#define ICON_CACHE_LIMIT 16
+typedef struct { char name[32]; SDL_Renderer *renderer; SDL_Texture *tex; int tried; } IconEntry;
+static IconEntry icons[ICON_CACHE_LIMIT];
+static int icon_count=0;
+static SDL_Texture *icon_texture(SDL_Renderer *r,const char *name) {
+    for(int i=0;i<icon_count;++i)
+        if(icons[i].renderer==r && strcmp(icons[i].name,name)==0) return icons[i].tex;
+    if(icon_count>=ICON_CACHE_LIMIT || strlen(name)>=sizeof(icons[0].name)) return NULL;
+    for(const char *p=name;*p;++p)
+        if(!((*p>='a' && *p<='z') || (*p>='0' && *p<='9') || *p=='-')) return NULL;
+    char path[96];
+    snprintf(path,sizeof(path),"ui/icons/quick/%s.png",name);
+    SDL_Texture *tex=IMG_LoadTexture(r,path);
+    if(tex) {
+        SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex,SDL_ScaleModeLinear);
+    }
+    IconEntry *e=&icons[icon_count++];
+    snprintf(e->name,sizeof(e->name),"%s",name);
+    e->renderer=r; e->tex=tex; e->tried=1;
+    return tex;
+}
+int ui_shapes_icon(SDL_Renderer *r,const char *name,SDL_Rect area,SDL_Color c) {
+    if(!r || !name || area.w<=0 || area.h<=0) return 0;
+    SDL_Texture *tex=icon_texture(r,name);
+    if(!tex) return 0;
+    SDL_SetTextureColorMod(tex,c.r,c.g,c.b);
+    SDL_SetTextureAlphaMod(tex,c.a);
+    SDL_RenderCopy(r,tex,NULL,&area);
+    return 1;
+}
+int ui_shapes_keycap_icon(SDL_Renderer *r,const char *name,int x,int y,SDL_Color fill,SDL_Color ink) {
+    int w=38, h=ui_texto_altura(1)+8;
+    ui_shapes_rounded(r,(SDL_Rect){x,y,w,h},8,fill,0);
+    if(!ui_shapes_icon(r,name,(SDL_Rect){x+9,y+(h-20)/2,20,20},ink)) return 0;
+    return w;
+}
 void ui_shapes_close(void) {
+    for(int i=0;i<icon_count;++i) {
+        if(icons[i].tex) SDL_DestroyTexture(icons[i].tex);
+        icons[i].tex=NULL;
+    }
+    icon_count=0;
     for(int i=0;i<cache_count;++i) {
         if(cache[i].tex) SDL_DestroyTexture(cache[i].tex);
         cache[i].tex=NULL;

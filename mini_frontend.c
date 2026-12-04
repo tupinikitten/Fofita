@@ -207,9 +207,11 @@ static void desenhar_dialogo_dashboard(void) {
     ui_shapes_rounded(renderer,panel,25,theme.panel,0);
     /* Icone de alerta: circulo suave com triangulo e exclamacao. */
     ui_shapes_rounded(renderer,(SDL_Rect){352,236,64,64},32,theme.selected,0);
-    ui_shapes_triangle(renderer,384,250,368,282,400,282,theme.accent);
-    ui_shapes_rounded(renderer,(SDL_Rect){383,260,3,12},1,theme.panel,0);
-    ui_shapes_rounded(renderer,(SDL_Rect){383,275,3,3},1,theme.panel,0);
+    if(!ui_shapes_icon(renderer,"diamond-exclamation",(SDL_Rect){366,250,36,36},theme.accent)) {
+        ui_shapes_triangle(renderer,384,250,368,282,400,282,theme.accent);
+        ui_shapes_rounded(renderer,(SDL_Rect){383,260,3,12},1,theme.panel,0);
+        ui_shapes_rounded(renderer,(SDL_Rect){383,275,3,3},1,theme.panel,0);
+    }
     ui_texto_desenhar("Jogo em andamento",434,242,3,theme.text,no_shadow);
     ui_texto_desenhar(dialog_kind==DIALOG_SWITCH ?
         "Fechar o jogo atual para abrir outro?" :

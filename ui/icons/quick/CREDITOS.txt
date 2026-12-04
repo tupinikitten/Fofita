@@ -1,0 +1,13 @@
+Icones do menu rapido (convertidos para branco com transparencia, 96x96, para
+serem coloridos pelo tema em tempo de execucao):
+
+- save: "save" - https://www.flaticon.com/free-icon/save_4701190 (Flaticon)
+- download, exit, settings-sliders, diamond-exclamation, angle-small-right,
+  angle-small-left: Uicons by Flaticon - https://www.flaticon.com/uicons
+- arrows-updown, arrows-leftright: "Two arrows icons" created by chehuna -
+  https://www.flaticon.com/free-icons/two-arrows (Flaticon)
+
+Termos de uso do Flaticon (atribuicao obrigatoria no plano gratuito) e a
+compatibilidade com distribuicao publica ainda precisam ser conferidos pelo
+mantenedor antes de publicar uma build; este arquivo nao e aprovacao de licenca.
+settings-sliders esta incluido, mas ainda nao e usado pela interface.

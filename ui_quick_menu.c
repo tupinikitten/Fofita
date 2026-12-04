@@ -176,6 +176,8 @@ static void tray(SDL_Renderer *r,int cx,int cy,SDL_Color c) {
     bar(r,cx+7,cy+4,3,8,c);
 }
 static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
+    static const char *const names[]={NULL,"save","download","exit"};
+    if(kind>0 && kind<4 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
     switch(kind) {
     case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
     case 1:
@@ -198,7 +200,10 @@ static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
 /* Linha de dicas: tecla + rotulo; devolve o x final. */
 static int hints(SDL_Renderer *r,int x,int y,const char *const items[][2],int n,UiOverlayPalette t) {
     for(int i=0;i<n;i++) {
-        x+=ui_shapes_keycap(r,items[i][0],x,y,t.tile,t.text)+8;
+        int kw=0;
+        if(items[i][0][0]=='@') kw=ui_shapes_keycap_icon(r,items[i][0]+1,x,y,t.tile,t.text);
+        if(!kw) kw=ui_shapes_keycap(r,items[i][0][0]=='@'?"Setas":items[i][0],x,y,t.tile,t.text);
+        x+=kw+8;
         txt(items[i][1],x,y+4,1,t.muted);
         x+=ui_texto_largura(items[i][1],1)+22;
     }
@@ -234,8 +239,15 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
     rect(r,(SDL_Rect){0,0,FOFITA_UI_W,FOFITA_UI_H},theme.backdrop,true);
     const SDL_Rect box={292,91,696,538};
     panel(r,box,theme);
-    txt(page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),328,120,3,theme.text);
-    txt(page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",330,164,2,theme.muted);
+    int head_x=328;
+    if(page!=QUICK_MAIN) {
+        ui_shapes_rounded(r,(SDL_Rect){328,126,48,48},24,theme.tile,0);
+        if(!ui_shapes_icon(r,"angle-small-left",(SDL_Rect){336,134,32,32},theme.text))
+            ui_shapes_triangle(r,356,142,356,158,346,150,theme.text);
+        head_x=392;
+    }
+    txt(page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
+    txt(page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
     pill(r,box.x+box.w-28,126,"Pausado",theme.selected,theme.accent,theme.text);
 
     if(page==QUICK_MAIN) {
@@ -249,9 +261,10 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             ui_shapes_rounded(r,(SDL_Rect){row.x+16,cy-20,40,40},20,on?theme.accent:theme.panel,0);
             glyph(r,i,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
             txt(options[i],row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
-            if(on) ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
+            if(on && !ui_shapes_icon(r,"angle-small-right",(SDL_Rect){row.x+row.w-48,cy-16,32,32},theme.accent))
+                ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
         }
-        const char *const keys[][2]={{"Setas","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Y","Fechar"}};
+        const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Y","Fechar"}};
         hints(r,330,568,keys,4,theme);
     } else {
         for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
@@ -284,7 +297,7 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             ui_texto_desenhar(state,x+30,402+(28-ui_texto_altura(1))/2,1,
                 saved?(SDL_Color){255,255,255,255}:theme.text,(SDL_Color){0,0,0,0});
         }
-        const char *const keys[][2]={{"Setas","Escolher"},{"A/Enter","Confirmar"},{"B/Esc","Voltar"}};
+        const char *const keys[][2]={{"@arrows-leftright","Escolher"},{"A/Enter","Confirmar"},{"B/Esc","Voltar"}};
         hints(r,330,568,keys,3,theme);
     }
 
@@ -293,8 +306,9 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         ui_shapes_rounded(r,ask,20,theme.caution,0);
         ui_shapes_rounded(r,ask,20,theme.accent,2);
         ui_shapes_rounded(r,(SDL_Rect){ask.x+22,ask.y+22,44,44},22,theme.accent,0);
-        ui_texto_desenhar_centro("!",ask.x+44,ask.y+22+(44-ui_texto_altura(2))/2,2,
-            (SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
+        if(!ui_shapes_icon(r,"diamond-exclamation",(SDL_Rect){ask.x+32,ask.y+32,24,24},(SDL_Color){255,255,255,255}))
+            ui_texto_desenhar_centro("!",ask.x+44,ask.y+22+(44-ui_texto_altura(2))/2,2,
+                (SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
         txt("Sobrescrever o estado salvo?",ask.x+84,ask.y+28,2,theme.text);
         const char *const keys[][2]={{"A/Enter","Confirmar"},{"B/Esc","Cancelar"}};
         hints(r,ask.x+22,ask.y+80,keys,2,theme);
