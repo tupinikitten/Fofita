@@ -133,3 +133,11 @@ Revisão registrada retroativamente em 04/12/2026, a pedido do mantenedor, pela 
 - AUD-PERF: recorte() passa a amostrar o atlas com passo d e dimensão ceil(dim/d); o custo por quadro diminui ou fica igual. Leituras do atlas permanecem dentro dos limites (índice máximo j*d ≤ h-1 e w-1-i*d ≥ 0 para d=1 ou 2). Desempenho em execução não medido.
 - AUD-PRIV: sem novos dados, logs, caminhos ou acesso a arquivos.
 - AUD-GATE: risco residual: objeto_divisor usa os índices de tipo 5, 6 e 7 (CERCA_T, CERCA, LAGO) da tabela gerada por tools/gerar_previa_mundo.py; reordenar a tabela quebra essa regra silenciosamente. Sem teste automatizado da geometria. Não compilado nem executado nesta revisão; aparência e colisões precisam de teste manual. Não substitui auditoria de segurança.
+
+### Revisao incremental — 04/12/2026 — V2.6c.3 translucidez do LCD GBC
+
+Refinamento do shader shaders/fofita_gbc/gbc.slang (patch fornecido pelo mantenedor, aplicado sobre 0f24c40): base reflexiva do painel de 0.81/0.82/0.78 para 0.74/0.76/0.72, translucidez dependente da luminância (smoothstep 0.40–1.0, máximo 28%, preserva contornos escuros), intensidade da máscara RGB de 0.63 para 0.42 (base 0.88) e grade horizontal de 0.12 para 0.08. Mantém passada única, sem histórico (ghosting desativado), sem granulação, saturação de 85% e nitidez. Nenhuma paleta DMG, editor, prévia, dependência ou outra branch alterados; funcionalidades existentes preservadas.
+
+- AUD-PERF: acréscimo de uma mistura e um smoothstep por fragmento, sem novas texturas, amostras ou passadas; custo de GPU não medido.
+- AUD-PRIV: sem novos dados, logs, rede ou acesso a arquivos.
+- AUD-GATE: nenhum teste existente referencia as constantes alteradas; shader não compilado nem executado neste ambiente (sem validador GLSL, SDL2 ou GPU) e a aparência não foi inspecionada. Os valores são experimentais e precisam de avaliação visual no Zelda DX (nuvens, fundo claro e contornos do logo). O CI valida o build, os testes e o gate, mas não a qualidade visual nem substitui auditoria de segurança.
