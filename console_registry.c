@@ -43,7 +43,7 @@ static const ConsoleConfig consoles[] = {
     {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "assets/gb", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", NULL},
     {"gbc", "Game Boy Color", ext_gbc, sizeof(ext_gbc)/sizeof(ext_gbc[0]), "roms/gbc", "assets/gbc", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gbc_icon.png", NULL},
     {"gba", "Game Boy Advance", ext_gba, sizeof(ext_gba)/sizeof(ext_gba[0]), "roms/gba", "assets/gba", "templates/gba_template.png", 400,400, 60,120,280,150, CAPA_CONTAIN, 0, "cores/mgba_libretro.dll", "ui/consoles/gba_icon.png", NULL},
-    {"n64", "Nintendo 64", ext_n64, sizeof(ext_n64)/sizeof(ext_n64[0]), "roms/n64", "assets/n64", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, NULL},
+    {"n64", "Nintendo 64", ext_n64, sizeof(ext_n64)/sizeof(ext_n64[0]), "roms/n64", "assets/n64", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/n64emu_libretro.dll", NULL, NULL},
     {"nds", "Nintendo DS", ext_ds, sizeof(ext_ds)/sizeof(ext_ds[0]), "roms/nds", "assets/nds", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, "ui/consoles/ds_icon.png", NULL},
     {"sms", "Master System", ext_sms, sizeof(ext_sms)/sizeof(ext_sms[0]), "roms/sms", "assets/sms", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},
     {"gamegear", "Game Gear", ext_gamegear, sizeof(ext_gamegear)/sizeof(ext_gamegear[0]), "roms/gamegear", "assets/gamegear", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},

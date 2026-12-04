@@ -51,7 +51,14 @@ int main(void) {
     assert(console_registry_find_by_extension(".sfc")==snes);
     assert(console_registry_find_by_extension(".SMC")==snes);
     assert(!console_registry_find_by_extension(".sfc.exe"));
-    assert(!find_id("n64")->caminho_core);
+    const ConsoleConfig *n64=find_id("n64");
+    assert(n64 && n64->caminho_core);
+    assert(strcmp(n64->caminho_core,"cores/n64emu_libretro.dll")==0);
+    assert(strcmp(n64->pasta_roms,"roms/n64")==0);
+    assert(console_registry_find_by_extension(".z64")==n64);
+    assert(console_registry_find_by_extension(".N64")==n64);
+    assert(console_registry_find_by_extension(".v64")==n64);
+    assert(!console_registry_find_by_extension(".z64.exe"));
     assert(!find_id("nds")->caminho_core);
 
     const char *sega_ids[]={"sms","gamegear","genesis","dreamcast"};

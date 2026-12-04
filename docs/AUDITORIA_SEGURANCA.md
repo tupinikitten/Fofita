@@ -144,3 +144,11 @@ B1.3 permanece aberta: análise antimalware e teste real GBA pendentes. Prepara�
 - AUD-PERF: nenhuma mudança de ciclo de emulação ou alocação; FPS/RAM/latência não medidos.
 - AUD-PRIV: sem rede, dados pessoais, logs ou novos privilégios no código; inspeção local sem envio a terceiros.
 - AUD-GATE: testes de registro ampliados, revisão no mesmo commit; CI e execução dos testes novos pendentes. Não declarar SNES funcional nem concluir B1.3. Distribuição pública bloqueada; preservar quality-gate e testes existentes.
+
+### Revisao incremental — 04/12/2026 — B1.5 preparação do cadastro N64
+
+CI B1.4 (2265999) execução 47445396950 concluída com sucesso. B1.3/B1.4 permanecem abertas por triagem antimalware e execução real. Alteração limitada ao caminho constante n64emu, testes das três extensões já previstas e rejeição de extensão inválida. Inspeção local file/objdump e SHA-256 da DLL recebida registrados em cores/README.md. LICENSE/README/info upstream revisados: BSD 3-Clause principal; base de dados MiSTer GPL-3.0 e componentes derivados requerem análise específica do snapshot. Nenhuma DLL adicionada, nenhuma licença de distribuição aprovada.
+
+- AUD-PERF: nenhum novo custo de frame ou memória; JIT, renderização software e desempenho Windows/Switch não medidos.
+- AUD-PRIV: sem rede, novos dados, permissões ou logs; inspeção local sem execução/envio.
+- AUD-GATE: revisão no mesmo commit; CI e testes novos pendentes. Limitação encontrada em input.c (port 0 e oito ações digitais); controles nativos, portas adicionais e opções do core pendentes. Não declarar N64 jogável. Preservar fallback digital, demais sistemas e bloqueio de distribuição.
