@@ -1373,9 +1373,18 @@ void ui_menu_desenhar(void) {
         int altura_linha=controls?40:(custom?50:45);
         static const char *const labels[INPUT_BIND_COUNT]={
             "Cima", "Baixo", "Esquerda", "Direita", "Botao A", "Botao B",
-            "Start", "Select"
+            "Start", "Select", "Botao X", "Botao Y", "Botao L", "Botao R"
         };
-        for(int i=0;i<n;++i) {
+        int first=0, last=n;
+        if(controls) {
+            int visible=(ph-88)/altura_linha;
+            if(visible<1) visible=1;
+            if(visible>n) visible=n;
+            first=opcao_controles-visible+1;
+            if(first<0) first=0;
+            last=first+visible;
+        }
+        for(int i=first;i<last;++i) {
             char nome[150];
             if(controls) {
                 if(i<INPUT_BIND_COUNT) {
@@ -1414,7 +1423,7 @@ void ui_menu_desenhar(void) {
                          i==0?"Restaurar consoles ocultos":
                          i==1?"Remapear controles":"Voltar");
             }
-            SDL_Rect linha={painel.x+11,painel.y+59+i*altura_linha,painel.w-22,altura_linha-6};
+            SDL_Rect linha={painel.x+11,painel.y+59+(i-first)*altura_linha,painel.w-22,altura_linha-6};
             if((controls?opcao_controles:
                  custom?opcao_aparencia:opcao_configuracoes)==i) {
                 /* Sem camada escura atras da legenda selecionada. */

@@ -11,25 +11,31 @@
 
 static const SDL_Scancode default_keys[INPUT_BIND_COUNT] = {
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
-    SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT
+    SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT,
+    SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_Q, SDL_SCANCODE_W
 };
 
 static const SDL_GameControllerButton default_buttons[INPUT_BIND_COUNT] = {
     SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
     SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
     SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
-    SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK
+    SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK,
+    SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
+    SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER
 };
 
 static SDL_Scancode keys[INPUT_BIND_COUNT] = {
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
-    SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT
+    SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT,
+    SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_Q, SDL_SCANCODE_W
 };
 static SDL_GameControllerButton buttons[INPUT_BIND_COUNT] = {
     SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
     SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
     SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
-    SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK
+    SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK,
+    SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
+    SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER
 };
 
 static bool valid_action(InputBindAction a) {
@@ -125,6 +131,37 @@ bool input_bindings_load_file(const char *path) {
         }
     }
     if(ferror(f)) goto end;
+    /* Migrar somente mapas antigos completos, preservando as oito acoes.
+       Defaults ocupados recebem outro valor livre, sem trocar acoes antigas. */
+    const unsigned legacy_mask=(1u<<INPUT_BIND_X)-1;
+    if(seen_keys==legacy_mask && seen_buttons==legacy_mask) {
+        for(int i=0;i<INPUT_BIND_X;++i) {
+            if(!valid_keyboard(read_keys[i]) || !valid_gamepad(read_buttons[i])) goto end;
+            for(int j=0;j<i;++j)
+                if(read_keys[i]==read_keys[j] || read_buttons[i]==read_buttons[j]) goto end;
+        }
+        for(int i=INPUT_BIND_X;i<INPUT_BIND_COUNT;++i) {
+            bool found=false;
+            for(int pass=-1;pass<SDL_NUM_SCANCODES;++pass) {
+                SDL_Scancode candidate=pass<0?default_keys[i]:(SDL_Scancode)pass;
+                if(!valid_keyboard(candidate)) continue;
+                bool used=false;
+                for(int j=0;j<i;++j) if(read_keys[j]==candidate) used=true;
+                if(!used) { read_keys[i]=candidate; found=true; break; }
+            }
+            if(!found) goto end;
+            found=false;
+            for(int pass=-1;pass<SDL_CONTROLLER_BUTTON_MAX;++pass) {
+                SDL_GameControllerButton candidate=pass<0?default_buttons[i]:(SDL_GameControllerButton)pass;
+                if(!valid_gamepad(candidate)) continue;
+                bool used=false;
+                for(int j=0;j<i;++j) if(read_buttons[j]==candidate) used=true;
+                if(!used) { read_buttons[i]=candidate; found=true; break; }
+            }
+            if(!found) goto end;
+        }
+        seen_keys=seen_buttons=(1u<<INPUT_BIND_COUNT)-1;
+    }
     if(seen_keys != (1u<<INPUT_BIND_COUNT)-1 ||
        seen_buttons != (1u<<INPUT_BIND_COUNT)-1 ||
        !valid_map(read_keys,read_buttons))

@@ -160,3 +160,11 @@ CI B1.5 (6e0571e) execução 47448587974 concluída com sucesso. B1.3–B1.5 per
 - AUD-PERF: alteração de cadastro sem novo custo de emulação; FPS, RAM e desempenho das duas telas não medidos.
 - AUD-PRIV: nenhuma nova rede, microfone, permissão ou coleta de dados implementada; imports de rede do candidato registrados, comportamento e isolamento pendentes.
 - AUD-GATE: revisão no mesmo commit; testes de registro ampliados; CI nova pendente. Opções, renderização, toque e controles precisam de validação; não declarar DS jogável. Preservar demais sistemas, fallback digital e bloqueio de distribuição pública.
+
+### Revisao incremental — 04/12/2026 — expansão digital X/Y/L/R
+
+CI B1.6 (9502d0a) execução 47450567602 concluída com sucesso. Acrescentar quatro ações ao final do enum, preservar índices 0–7, defaults antigos e atalhos reservados. Arquivos antigos completos são migrados em memória; colisões com defaults novos recebem valores livres sem alterar ações antigas. Arquivos incompletos ou duplicados permanecem rejeitados; gravação mantém formato indexado e substituição existente. Painel de controles mostra janela de linhas seguindo a seleção, sem mudar navegação geral. Defaults novos teclado S/A/Q/W, gamepad X/Y/LB/RB. Testes novos de migração, colisão e roundtrip. Ainda sem execução local ou CI deste commit. Analógicos nativos, N64 específico, toque e multiplayer pendentes.
+
+- AUD-PERF: quatro entradas adicionais e busca de migração limitada a enums SDL; custo por quadro não medido.
+- AUD-PRIV: mesmo arquivo local de controles, sem novos logs pessoais, rede ou permissões.
+- AUD-GATE: revisão no mesmo commit, preservar testes; CI e inspeção visual do submenu em diferentes resoluções pendentes. Nenhum binário externo publicado ou executado; distribuição bloqueada.

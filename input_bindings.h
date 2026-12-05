@@ -15,6 +15,10 @@ typedef enum {
     INPUT_BIND_B,
     INPUT_BIND_START,
     INPUT_BIND_SELECT,
+    INPUT_BIND_X,
+    INPUT_BIND_Y,
+    INPUT_BIND_L,
+    INPUT_BIND_R,
     INPUT_BIND_COUNT
 } InputBindAction;
 
