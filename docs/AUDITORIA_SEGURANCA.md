@@ -272,3 +272,11 @@ CI anterior 47542469131 aprovada. Corrigir navegação vertical da grade compact
 - AUD-PERF: no máximo oito índices na pilha por evento, sem alocação ou I/O adicional.
 - AUD-PRIV: nenhuma alteração em armazenamento, rede, dados pessoais ou permissões.
 - AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada; distribuição pública bloqueada.
+
+### Revisao incremental — 05/12/2026 — preparação do pacote de validação B1
+
+CI 47544600472 aprovada. Workflow antes criava somente roms/nes, gb, gbc; acrescentar gba, snes, n64, nds com LEIA-ME e verificação de presença, anexar roteiro B1_VALIDACAO_WINDOWS.md ao pacote. Nenhuma DLL/ROM/BIOS nova; sem alterar runtime. Matriz inicialmente pendente, triagem e execução real requerem Windows e candidatos autorizados. CI nova pendente.
+
+- AUD-PERF: quatro arquivos texto e roteiro, sem alteração de execução; medições reais pendentes.
+- AUD-PRIV: instruções sem dados pessoais; não enviar amostras externas, usar perfil de teste.
+- AUD-GATE: revisão no mesmo commit do workflow, manter testes e gate existentes, distribuição pública bloqueada.
