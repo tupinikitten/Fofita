@@ -27,14 +27,13 @@ float coverage(float x,float width,float a,float b) {
 }
 void main(){
     vec3 raw=texture(Source,uv).rgb;
-    // Matriz propria (estimativa experimental): linhas somam 1, preserva brancos e cinzas.
-    // Em 100% a mistura entre canais do painel e forte; em 0% a cor original passa direto.
-    vec3 lcd=vec3(dot(raw,vec3(0.72,0.18,0.10)),
-                  dot(raw,vec3(0.12,0.70,0.18)),
-                  dot(raw,vec3(0.08,0.20,0.72)));
-    vec3 c=mix(raw,lcd,params.fofita_cor);
-    float lc=dot(c,vec3(0.299,0.587,0.114));
-    c=clamp(mix(vec3(lc),c,1.0-0.18*params.fofita_cor),0.0,1.0);
+    // Matriz ajustada por minimos quadrados sobre a captura do titulo do Zelda DX e uma
+    // foto de GBC (5 cores medidas; linhas somam 1, brancos e cinzas preservados).
+    // Em 75% (padrao) reproduz a medida; 100% exagera em cerca de um terco; 0% desliga.
+    vec3 lcd=vec3(dot(raw,vec3(0.976,0.029,-0.005)),
+                  dot(raw,vec3(0.020,0.956,0.024)),
+                  dot(raw,vec3(0.118,0.023,0.859)));
+    vec3 c=clamp(mix(raw,lcd,params.fofita_cor/0.75),0.0,1.0);
     float l=dot(c,vec3(0.299,0.587,0.114));
     // Base reflexiva do painel LCD; luz ambiente ajusta claros e escuros.
     vec3 panelDark = vec3(0.035,0.040,0.038)*(0.5+1.0*params.fofita_luz);
