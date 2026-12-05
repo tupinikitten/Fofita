@@ -240,3 +240,11 @@ CI anterior 47537933757 aprovada. Reutilizar SDL_GetPrefPath via core_paths, dir
 - AUD-PERF: leitura limitada a 16 bytes na inicialização, gravação somente por alteração explícita; sem I/O por frame.
 - AUD-PRIV: arquivo contém somente índice de layout, não ROM, nome, caminho, rede ou microfone; sem logs pessoais.
 - AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada ou publicada; manter distribuição bloqueada.
+
+### Revisao incremental — 05/12/2026 — corrigir gravação DS no Windows
+
+CI 47541015832: quality-gate aprovado, Windows falhou em tests/test_core_paths.c:34, core_paths_ds_layout_save(2). Hipótese principal: CRT MinGW/MSVCRT não aceita fopen wbx; log não identifica chamada interna. Substituir apenas criação/escrita temporária Windows por CreateFileA CREATE_NEW, WriteFile, FlushFileBuffers e CloseHandle, mantendo MoveFileExA e a proteção de arquivo preexistente. Preservar teste de falha e todos os demais testes. CI nova necessária para confirmar causa e correção; submenu adiado até aprovação.
+
+- AUD-PERF: escrita de 12 bytes somente na alteração explícita, sem I/O por frame.
+- AUD-PRIV: nenhum dado novo, caminho pessoal ou log; sem rede.
+- AUD-GATE: não contornar teste, registrar falha e corrigir; distribuição bloqueada, nenhuma DLL externa executada.

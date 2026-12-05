@@ -94,11 +94,25 @@ bool core_paths_ds_layout_save(unsigned index) {
     if(index>7 || !ds_config_file(path,sizeof(path),"") ||
        !ds_config_file(tmp,sizeof(tmp),".tmp")) return false;
     /* Exclusivo: nunca seguir um arquivo temporario preexistente. */
+#ifdef _WIN32
+    /* CRT MinGW/MSVCRT pode nao aceitar o modo C11 "x". */
+    HANDLE file=CreateFileA(tmp,GENERIC_WRITE,0,NULL,CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL,NULL);
+    if(file==INVALID_HANDLE_VALUE) return false;
+    char bytes[]="v1\nlayout=0\n";
+    bytes[10]=(char)('0'+index);
+    DWORD written=0;
+    bool ok=WriteFile(file,bytes,(DWORD)(sizeof(bytes)-1),&written,NULL)!=0 &&
+            written==(DWORD)(sizeof(bytes)-1);
+    if(ok && !FlushFileBuffers(file)) ok=false;
+    if(!CloseHandle(file)) ok=false;
+#else
     FILE *f=fopen(tmp,"wbx");
     if(!f) return false;
     bool ok=fprintf(f,"v1\nlayout=%u\n",index)==12;
     if(ok && fflush(f)!=0) ok=false;
     if(fclose(f)!=0) ok=false;
+#endif
     if(ok) {
 #ifdef _WIN32
         ok=MoveFileExA(tmp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
