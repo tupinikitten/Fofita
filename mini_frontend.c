@@ -4,6 +4,7 @@
 #include <SDL2/SDL.h>
 #include "video_audio.h"
 #include "game_session.h"
+#include "libretro_core.h"
 #include "input.h"
 #include "input_rules.h"
 #include "input_bindings.h"
@@ -254,6 +255,8 @@ int main(int argc, char *argv[]) {
         controle=SDL_GameControllerOpen(0);
     ui_menu_controle_conectado(controle!=NULL);
 
+    double deadline=0.0, previous_fps=0.0;
+    const double clock_hz=(double)SDL_GetPerformanceFrequency();
     while (rodando) {
         while (SDL_PollEvent(&event)) {
             if(!em_menu && !ui_quick_menu_is_open()) input_latch_event(&event);
@@ -447,6 +450,12 @@ int main(int argc, char *argv[]) {
             iniciar_jogo_atual();
         }
 
+        bool playing=game_session_state()==GAME_SESSION_PLAYING && !em_menu;
+        double fps=playing?core_frame_rate():60.0;
+        double now=(double)SDL_GetPerformanceCounter()/clock_hz;
+        if(!playing || fps!=previous_fps || deadline==0.0 || now-deadline>0.1)
+            deadline=now;
+        previous_fps=playing?fps:0.0;
         /* O fundo preto tambem preenche as barras do video em letterbox. */
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -461,7 +470,14 @@ int main(int argc, char *argv[]) {
         }
 
         SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        deadline+=1.0/fps;
+        now=(double)SDL_GetPerformanceCounter()/clock_hz;
+        while(deadline>now) {
+            double ms=(deadline-now)*1000.0;
+            if(ms>=2.0) SDL_Delay((Uint32)(ms-1.0));
+            else SDL_Delay(0);
+            now=(double)SDL_GetPerformanceCounter()/clock_hz;
+        }
     }
 
     if (controle) SDL_GameControllerClose(controle);

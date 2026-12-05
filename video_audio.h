@@ -27,6 +27,7 @@ void obter_tamanho_ui(int *w, int *h);
 bool game_video_rect(SDL_Rect *out);
 
 bool init_video_audio(void);
+bool configurar_audio_core(int rate);
 void fechar_video_audio(void);
 /* Chamadas ao voltar ao menu: o proximo jogo pode ter outro tamanho/formato de video. */
 void descartar_textura_jogo(void);

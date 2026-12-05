@@ -33,6 +33,22 @@ static bool precisa_caminho_completo = false;
 static bool core_inicializado = false;
 static void (*api_get_system_info)(struct retro_system_info*) = NULL;
 static int jogo_carregado = 0;
+static void (*api_get_av_info)(struct retro_system_av_info*) = NULL;
+static double core_fps=60.0;
+double core_frame_rate(void) { return core_fps; }
+static bool configure_av(const struct retro_system_av_info *av) {
+    if(!av || !isfinite(av->timing.fps) || av->timing.fps<10.0 ||
+       av->timing.fps>240.0 || !isfinite(av->timing.sample_rate) ||
+       av->timing.sample_rate<8000.0 || av->timing.sample_rate>192000.0 ||
+       !av->geometry.base_width || !av->geometry.base_height ||
+       !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f)
+        return false;
+    if(!configurar_audio_core((int)(av->timing.sample_rate+0.5))) return false;
+    core_fps=av->timing.fps;
+    proporcao_video=av->geometry.aspect_ratio>0.0f?av->geometry.aspect_ratio:
+        (float)av->geometry.base_width/av->geometry.base_height;
+    return true;
+}
 /* Funcoes opcionais: nao tornam invalido um core que nao as exporta.
    Os recursos reais sao consultados somente depois de carregar o jogo. */
 static size_t (*api_serialize_size)(void) = NULL;
@@ -398,6 +414,8 @@ bool retro_environment_cb(unsigned cmd, void *data) {
         *(const char**)data=dir;
         return true;
     }
+    if(cmd==RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO)
+        return jogo_carregado && configure_av(data);
     if (cmd == RETRO_ENVIRONMENT_SET_GEOMETRY) {
         const struct retro_game_geometry *geometria =
             (const struct retro_game_geometry *)data;
@@ -464,12 +482,13 @@ bool init_core(const char* core_path) {
     api_get_system_info = (void (*)(struct retro_system_info*))GetProcAddress(
         core_dll, "retro_get_system_info");
 
+    api_get_av_info=(void (*)(struct retro_system_av_info*))GetProcAddress(core_dll,"retro_get_system_av_info");
     unsigned (*api_version)(void) = (unsigned (*)(void))GetProcAddress(
         core_dll, "retro_api_version");
     if (!api_version || api_version() != RETRO_API_VERSION ||
         !core_unload_game || !core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
         !core_set_input_poll || !core_set_input_state || !core_init || !core_load_game ||
-        !core_run_ptr || !core_deinit || !api_get_system_info) {
+        !core_run_ptr || !core_deinit || !api_get_system_info || !api_get_av_info) {
         fprintf(stderr,"Erro: nucleo Libretro invalido ou ABI incompativel.\n");
         FreeLibrary(core_dll);
         core_dll = NULL;
@@ -570,6 +589,14 @@ bool load_game(const char* game_path) {
     }
 
     jogo_carregado = 1;
+    struct retro_system_av_info av={0};
+    api_get_av_info(&av);
+    if(!configure_av(&av)) {
+        fprintf(stderr,"Erro: temporizacao AV invalida ou audio indisponivel.\n");
+        unload_game();
+        return false;
+    }
+    printf("Core AV: %.3f fps, %.3f Hz\n",av.timing.fps,av.timing.sample_rate);
     if(!ds_policy_ready()) { unload_game(); return false; }
     atualizar_capacidades();
     estado_tem_quadro=false;
@@ -701,6 +728,8 @@ void close_core(void) {
     caminho_core_atual[0]='\0';
     precisa_caminho_completo = false;
     api_get_system_info = NULL;
+    api_get_av_info = NULL;
+    core_fps=60.0;
     core_paths_clear();
     core_run_ptr = NULL;
     core_deinit = NULL;

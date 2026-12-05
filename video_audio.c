@@ -9,6 +9,8 @@ SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
 SDL_Texture *textura_jogo = NULL;
 SDL_AudioDeviceID dispositivo_audio;
+static int audio_rate;
+static bool audio_paused=true;
 
 int formato_de_cor = SDL_PIXELFORMAT_RGB555;
 float proporcao_video = 0.0f;
@@ -100,25 +102,37 @@ bool init_video_audio(void) {
     /* Suaviza o reescalonamento de PNGs e demais texturas da UI. */
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
 
-    SDL_AudioSpec esp_audio = {0};
-    esp_audio.freq = 44100;
-    esp_audio.format = AUDIO_S16SYS;
-    esp_audio.channels = 2;
-    esp_audio.samples = 1024;
-
-    dispositivo_audio = SDL_OpenAudioDevice(NULL, 0, &esp_audio, NULL, 0);
-    SDL_PauseAudioDevice(dispositivo_audio, 0);
+    /* O dispositivo sera aberto na frequencia negociada pelo core. */
 
     window = SDL_CreateWindow("Fofita", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                   1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer) return false;
     configurar_video_menu();
     return true;
 }
 
+bool configurar_audio_core(int rate) {
+    if(rate<8000 || rate>192000) return false;
+    if(dispositivo_audio && audio_rate==rate) return true;
+    SDL_AudioSpec spec={0};
+    spec.freq=rate;
+    spec.format=AUDIO_S16SYS;
+    spec.channels=2;
+    spec.samples=1024;
+    if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
+    dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    audio_rate=dispositivo_audio?rate:0;
+    if(!dispositivo_audio) return false;
+    SDL_PauseAudioDevice(dispositivo_audio,audio_paused?1:0);
+    return true;
+}
+
 void fechar_video_audio(void) {
+    if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
+    dispositivo_audio=0;
+    audio_rate=0;
     limpar_frame_armazenado();
     if (textura_jogo) {
         SDL_DestroyTexture(textura_jogo);
@@ -143,6 +157,7 @@ void limpar_audio(void) {
 }
 
 void pausar_audio(bool pausado) {
+    audio_paused=pausado;
     if (dispositivo_audio)
         SDL_PauseAudioDevice(dispositivo_audio,pausado ? 1 : 0);
 }
@@ -168,12 +183,18 @@ void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, s
 
 void retro_audio_sample_cb(int16_t left, int16_t right) {
     int16_t frame[2] = {left, right};
-    SDL_QueueAudio(dispositivo_audio, frame, sizeof(frame));
+    retro_audio_sample_batch_cb(frame,1);
 }
 
 size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames) {
-    SDL_QueueAudio(dispositivo_audio, data, frames * 2 * sizeof(int16_t));
-    return frames;
+    if(!data || !frames || frames>192000u) return 0;
+    if(!dispositivo_audio || audio_paused) return frames;
+    /* Limite de 250 ms; descartar excesso em vez de acumular atraso. */
+    Uint32 cap=(Uint32)audio_rate;
+    Uint32 queued=SDL_GetQueuedAudioSize(dispositivo_audio);
+    size_t bytes=frames*2*sizeof(int16_t);
+    if(queued>=cap || bytes>cap-queued) return frames;
+    return SDL_QueueAudio(dispositivo_audio,data,(Uint32)bytes)==0?frames:0;
 }
 bool game_video_rect(SDL_Rect *out) {
     if(!out || !renderer || !textura_jogo) return false;

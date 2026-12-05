@@ -15,6 +15,7 @@ extern bool retro_environment_cb(unsigned cmd, void *data);
 /* Substitutos das callbacks SDL usadas por libretro_core.c. */
 float proporcao_video = 0.0f;
 int formato_de_cor = SDL_PIXELFORMAT_RGB555;
+bool configurar_audio_core(int rate) { return rate>=8000 && rate<=192000; }
 
 void retro_video_refresh_cb(const void *data, unsigned width,
                             unsigned height, size_t pitch) {
@@ -39,6 +40,8 @@ int16_t retro_input_state_cb(unsigned port, unsigned device,
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
+    assert(core_frame_rate()==60.0);
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,NULL));
     bool can_dupe = false;
     /* O Gambatte so aceita carregar ROMs quando esta consulta retorna
        true e preenche a variavel booleana com true. */

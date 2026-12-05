@@ -19,6 +19,7 @@ const CoreCapabilities *core_get_capabilities(void);
 bool init_core(const char* core_path);
 bool load_game(const char* game_path);
 void run_core(void);
+double core_frame_rate(void);
 /* B2.2: chamadas somente na thread de emulacao, apos o primeiro quadro.
    Nunca alteram o jogo quando nao ha slot valido. */
 StateIOResult core_save_state(unsigned slot);

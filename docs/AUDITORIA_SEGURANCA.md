@@ -280,3 +280,11 @@ CI 47544600472 aprovada. Workflow antes criava somente roms/nes, gb, gbc; acresc
 - AUD-PERF: quatro arquivos texto e roteiro, sem alteração de execução; medições reais pendentes.
 - AUD-PRIV: instruções sem dados pessoais; não enviar amostras externas, usar perfil de teste.
 - AUD-GATE: revisão no mesmo commit do workflow, manter testes e gate existentes, distribuição pública bloqueada.
+
+### Revisao incremental — 05/12/2026 — sincronização AV inicial
+
+Relato manual da mantenedora no build beac5e4: SNES/GBA/N64 abrem ROMs mas áudio/vídeo atrasados (N64 pior); N64 direcionais indisponíveis; DS não abre. Priorizar infraestrutura comum. Remover VSync do renderer e espera fixa, usar relógio de alta resolução e FPS anunciado pelo retro_get_system_av_info após load; validar 10–240 fps e 8–192 kHz, geometria básica, reabrir SDL na taxa arredondada do core, aceitar SET_SYSTEM_AV_INFO durante jogo. Limitar fila a 250 ms, descartar excesso e evitar overflow. Falha de áudio bloqueia load nesta etapa; troca dinâmica de taxa pode perder dispositivo se falhar, requer teste. Sem resampling fracionário, controle adaptativo de drift, frame skipping ou métricas reais; CPU lenta ainda pode atrasar. Teste de callback fora de sessão e default, CI nova pendente; teste manual de todos os cores obrigatório. N64 input e DS init serão tratados separadamente.
+
+- AUD-PERF: temporização por deadline, sem VSync redundante; fila limitada, espera final pode consumir CPU, medir em Windows.
+- AUD-PRIV: log apenas FPS/Hz, sem ROM, caminhos, rede ou dados pessoais.
+- AUD-GATE: revisão no mesmo commit, preservar testes; distribuição bloqueada, nenhum core externo executado nesta rodada.
