@@ -23,4 +23,7 @@ bool input_gamepad_exit_combo(bool in_game,
 /* Guide ja e reservado pelo remapeamento; Y pertence ao jogo. */
 bool input_gamepad_quick_menu(bool in_game, SDL_GameControllerButton button);
 
+/* Navegacao em grade de layouts anunciados (bits 0..7), -1 se vazia. */
+int input_layout_grid_move(unsigned mask,int current,SDL_Keycode key);
+
 #endif

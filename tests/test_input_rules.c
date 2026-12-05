@@ -56,6 +56,21 @@ int main(int argc, char **argv) {
     assert(input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_BACK,true,true));
     assert(!input_gamepad_exit_combo(false,SDL_CONTROLLER_BUTTON_START,true,true));
 
+    assert(input_layout_grid_move(0,0,SDLK_RIGHT)==-1);
+    assert(input_layout_grid_move(0x100,0,SDLK_RIGHT)==-1);
+    assert(input_layout_grid_move(0xff,0,SDLK_DOWN)==2);
+    assert(input_layout_grid_move(0xff,1,SDLK_UP)==7);
+    assert(input_layout_grid_move(0xff,7,SDLK_DOWN)==1);
+    assert(input_layout_grid_move(0xff,0,SDLK_LEFT)==7);
+    assert(input_layout_grid_move(0xff,7,SDLK_RIGHT)==0);
+    assert(input_layout_grid_move(0x95,0,SDLK_DOWN)==4);
+    assert(input_layout_grid_move(0x95,2,SDLK_DOWN)==7);
+    assert(input_layout_grid_move(0x15,4,SDLK_DOWN)==0);
+    assert(input_layout_grid_move(0x15,2,SDLK_DOWN)==2);
+    assert(input_layout_grid_move(0x15,7,SDLK_RETURN)==0);
+    assert(input_layout_grid_move(0x80,7,SDLK_UP)==7);
+    assert(input_layout_grid_move(0xff,3,SDLK_RETURN)==3);
+
     puts("B2.1: gamepad (B, Back+Start, analogico) OK");
     return 0;
 }

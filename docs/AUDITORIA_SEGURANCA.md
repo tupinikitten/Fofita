@@ -264,3 +264,11 @@ CI anterior 47542183698 aprovada. Acrescentar diagramas estáticos numerados (1 
 - AUD-PERF: até 24 retângulos de tela por quadro de overlay, sem novas texturas ou I/O; custo real não medido.
 - AUD-PRIV: diagramas não contêm ROM, screenshots, dados pessoais ou rede.
 - AUD-GATE: revisão no mesmo commit, testes existentes preservados; distribuição pública bloqueada.
+
+### Revisao incremental — 05/12/2026 — navegação da grade DS
+
+CI anterior 47542469131 aprovada. Corrigir navegação vertical da grade compacta de duas colunas: cima/baixo preservam coluna, esquerda/direita percorrem alternativas anunciadas com retorno circular. Extrair regra pura para input_rules e testar máscara vazia, bits desconhecidos, grade completa/parcial, coluna incompleta, índice inválido, tecla sem movimento. Menu usa a mesma regra, não aplica automaticamente ao recuperar seleção inválida. Confirmar/voltar continuam no fluxo existente; teste automatizado cobre regra de movimento, não fluxo SDL completo nem gravação real por evento. CI nova e validação visual/ROM pendentes.
+
+- AUD-PERF: no máximo oito índices na pilha por evento, sem alocação ou I/O adicional.
+- AUD-PRIV: nenhuma alteração em armazenamento, rede, dados pessoais ou permissões.
+- AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada; distribuição pública bloqueada.

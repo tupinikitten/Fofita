@@ -1,6 +1,7 @@
 #include "ui_quick_menu.h"
 #include "game_session.h"
 #include "libretro_core.h"
+#include "input_rules.h"
 #include "ui_text.h"
 #include "video_audio.h"
 #include "ui_overlay_palette.h"
@@ -158,13 +159,13 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
     if(page==QUICK_CONSOLE) {
         unsigned mask=core_ds_layout_mask();
         if(!mask) { page=QUICK_MAIN; main_choice=0; say("Layouts indisponiveis"); return UI_QUICK_NONE; }
-        int step=(key==SDLK_LEFT || key==SDLK_UP)?-1:(key==SDLK_RIGHT || key==SDLK_DOWN)?1:0;
-        if(step) {
-            for(int i=0;i<8;++i) {
-                layout_choice=(layout_choice+8+step)%8;
-                if(mask&(1u<<layout_choice)) break;
-            }
+        int next=input_layout_grid_move(mask,layout_choice,key);
+        if(next<0) return UI_QUICK_NONE;
+        if(next!=layout_choice) {
+            layout_choice=next;
             say("");
+            /* Uma selecao recuperada nao deve ser aplicada por acidente. */
+            if(accept) return UI_QUICK_NONE;
         }
         if(accept) {
             if(core_ds_layout_set((unsigned)layout_choice))

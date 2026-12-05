@@ -45,3 +45,31 @@ bool input_pointer_axis(int pixel, int origin, int extent, Sint16 *out) {
 bool input_gamepad_quick_menu(bool in_game, SDL_GameControllerButton button) {
     return in_game && button==SDL_CONTROLLER_BUTTON_GUIDE;
 }
+
+/* Grade compacta de duas colunas: indices ausentes nao ocupam tiles. */
+int input_layout_grid_move(unsigned mask,int current,SDL_Keycode key) {
+    int items[8],count=0,pos=-1;
+    for(int i=0;i<8;++i) if(mask&(1u<<i)) {
+        if(i==current) pos=count;
+        items[count++]=i;
+    }
+    if(!count) return -1;
+    if(pos<0) return items[0];
+    int next=pos;
+    switch(key) {
+    case SDLK_LEFT: next=(pos+count-1)%count; break;
+    case SDLK_RIGHT: next=(pos+1)%count; break;
+    case SDLK_UP:
+        if(pos>=2) next=pos-2;
+        else {
+            next=pos;
+            while(next+2<count) next+=2;
+        }
+        break;
+    case SDLK_DOWN:
+        next=pos+2<count?pos+2:pos%2;
+        break;
+    default: break;
+    }
+    return items[next];
+}
