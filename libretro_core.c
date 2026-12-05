@@ -112,6 +112,21 @@ static CoreOptionDefault option_pending[CORE_OPTION_LIMIT];
 static size_t option_count;
 static bool ds_options_profile;
 static bool ds_policy_failed;
+static bool options_changed;
+static unsigned ds_layout_index;
+static unsigned ds_layout_mask, ds_layout_pending;
+static const char *const ds_layouts[]={
+    "top-bottom","bottom-top","left-right","right-left",
+    "top","bottom","hybrid-top","hybrid-bottom"
+};
+#define DS_LAYOUT_COUNT (sizeof(ds_layouts)/sizeof(ds_layouts[0]))
+#define DS_LAYOUT_KEY "melonds_screen_layout1"
+static unsigned layout_bit(const char *value,size_t len) {
+    for(unsigned i=0;i<DS_LAYOUT_COUNT;++i)
+        if(strlen(ds_layouts[i])==len && !memcmp(value,ds_layouts[i],len))
+            return 1u<<i;
+    return 0;
+}
 static const struct { const char *key; const char *value; } ds_policy[]={
     {"melonds_network_mode","disabled"},
     {"melonds_mic_input","silence"},
@@ -123,8 +138,13 @@ static const struct { const char *key; const char *value; } ds_policy[]={
 void core_options_select_profile(bool ds) {
     ds_options_profile=ds;
     ds_policy_failed=false;
+    ds_layout_index=0;
+    ds_layout_mask=ds_layout_pending=0;
+    options_changed=false;
 }
 static const char *policy_value(const char *key) {
+    if(ds_options_profile && strcmp(key,DS_LAYOUT_KEY)==0)
+        return ds_layouts[ds_layout_index];
     if(ds_options_profile)
         for(size_t i=0;i<sizeof(ds_policy)/sizeof(ds_policy[0]);++i)
             if(strcmp(key,ds_policy[i].key)==0) return ds_policy[i].value;
@@ -137,7 +157,7 @@ static bool ds_policy_ready(void) {
         bool found=false;
         for(size_t i=0;i<option_count;++i)
             if(strcmp(option_defaults[i].key,ds_policy[j].key)==0 &&
-               strcmp(option_defaults[i].value,ds_policy[j].value)==0) found=true;
+               strcmp(option_defaults[i].value,policy_value(ds_policy[j].key))==0) found=true;
         if(!found) return false;
     }
     return true;
@@ -161,11 +181,14 @@ static bool valid_option_key(const char *s,size_t len) {
 }
 static void clear_option_defaults(void) {
     option_count=0;
+    ds_layout_mask=ds_layout_pending=0;
+    options_changed=false;
     memset(option_defaults,0,sizeof(option_defaults));
     memset(option_pending,0,sizeof(option_pending));
 }
 static bool register_legacy_options(const struct retro_variable *vars) {
     if(!vars) { clear_option_defaults(); return true; }
+    ds_layout_pending=0;
     size_t count=0;
     for(;count<CORE_OPTION_LIMIT;++count) {
         const struct retro_variable *var=&vars[count];
@@ -174,6 +197,7 @@ static bool register_legacy_options(const struct retro_variable *vars) {
             if(option_count && count!=option_count) return false;
             memcpy(option_defaults,option_pending,count*sizeof(option_defaults[0]));
             option_count=count;
+            ds_layout_mask=ds_layout_pending;
             return true;
         }
         size_t key_len=bounded_length(var->key,CORE_OPTION_KEY_CAP);
@@ -206,6 +230,8 @@ static bool register_legacy_options(const struct retro_variable *vars) {
             const char *begin=first;
             for(size_t i=0;i<=remaining;++i) {
                 if(i==remaining || first[i]=='|') {
+                    if(strcmp(var->key,DS_LAYOUT_KEY)==0)
+                        ds_layout_pending |= layout_bit(begin,(size_t)(first+i-begin));
                     if((size_t)(first+i-begin)==required_len &&
                        memcmp(begin,required,required_len)==0) found=true;
                     if(i<remaining) begin=first+i+1;
@@ -237,6 +263,8 @@ static bool stage_modern_option(size_t i,const char *key,
         if(!value) break;
         size_t len=bounded_length(value,CORE_OPTION_VALUE_CAP);
         if(!len || len>=CORE_OPTION_VALUE_CAP) return false;
+        if(ds_options_profile && strcmp(key,DS_LAYOUT_KEY)==0)
+            ds_layout_pending |= layout_bit(value,len);
         if(strcmp(value,def)==0) found=true;
     }
     if(!found) return false;
@@ -257,10 +285,12 @@ static bool commit_modern_options(size_t count) {
     if(option_count && count!=option_count) return false;
     memcpy(option_defaults,option_pending,count*sizeof(option_defaults[0]));
     option_count=count;
+    ds_layout_mask=ds_layout_pending;
     return true;
 }
 static bool register_v1_options(const struct retro_core_option_definition *defs) {
     if(!defs) { clear_option_defaults(); return true; }
+    ds_layout_pending=0;
     for(size_t i=0;i<CORE_OPTION_LIMIT;++i) {
         if(!defs[i].key) return commit_modern_options(i);
         if(!stage_modern_option(i,defs[i].key,defs[i].values,defs[i].default_value))
@@ -272,10 +302,32 @@ static bool register_v2_options(const struct retro_core_options_v2 *opts) {
     if(!opts) { clear_option_defaults(); return true; }
     if(!opts->definitions) return false;
     const struct retro_core_option_v2_definition *defs=opts->definitions;
+    ds_layout_pending=0;
     for(size_t i=0;i<CORE_OPTION_LIMIT;++i) {
         if(!defs[i].key) return commit_modern_options(i);
         if(!stage_modern_option(i,defs[i].key,defs[i].values,defs[i].default_value))
             return false;
+    }
+    return false;
+}
+/* API estreita para o Menu Rapido: somente layouts anunciados pelo DS.
+   Chamar na thread de emulacao, entre frames. */
+unsigned core_ds_layout_mask(void) {
+    return ds_policy_ready() && ds_options_profile ? ds_layout_mask : 0;
+}
+int core_ds_layout_current(void) {
+    return core_ds_layout_mask() ? (int)ds_layout_index : -1;
+}
+bool core_ds_layout_set(unsigned index) {
+    if(index>=DS_LAYOUT_COUNT || !(core_ds_layout_mask() & (1u<<index)))
+        return false;
+    if(index==ds_layout_index) return true;
+    for(size_t i=0;i<option_count;++i) {
+        if(strcmp(option_defaults[i].key,DS_LAYOUT_KEY)!=0) continue;
+        strcpy(option_defaults[i].value,ds_layouts[index]);
+        ds_layout_index=index;
+        options_changed=true;
+        return true;
     }
     return false;
 }
@@ -318,7 +370,8 @@ bool retro_environment_cb(unsigned cmd, void *data) {
     }
     if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
         if(!data) return false;
-        *(bool*)data=false; /* somente defaults; sem alteracao pelo usuario */
+        *(bool*)data=options_changed;
+        options_changed=false;
         return true;
     }
     /* Gambatte exige confirmar que o frontend aceita reutilizar o quadro

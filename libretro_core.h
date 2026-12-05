@@ -27,6 +27,12 @@ StateIOResult core_load_state(unsigned slot);
    Usada pelo menu visual ao abrir a lista de slots. */
 StateIOResult core_state_slot_status(unsigned slot);
 bool core_state_thumbnail_path(unsigned slot, char *out, size_t cap);
+/* Layouts DS: bits 0..7 = vertical, invertido, horizontal, horizontal
+   invertido, superior, inferior, hibrido superior, hibrido inferior.
+   Mascara zero / indice -1 indicam indisponibilidade. Thread de emulacao. */
+unsigned core_ds_layout_mask(void);
+int core_ds_layout_current(void);
+bool core_ds_layout_set(unsigned index);
 void unload_game(void);
 void close_core(void);
 

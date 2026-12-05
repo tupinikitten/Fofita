@@ -224,3 +224,11 @@ CI anterior 47527089330 aprovada. Perfil melondsds_libretro.dll selecionado ante
 - AUD-PERF: cinco buscas limitadas por frame, custo não medido; sem nova alocação.
 - AUD-PRIV: restringir rede emulada e microfone por opções, sem garantia de isolamento OS; sem novos logs pessoais ou permissões.
 - AUD-GATE: falha de negociação bloqueia execução do jogo; revisão no mesmo commit, CI pendente; nenhuma DLL externa executada ou publicada.
+
+### Revisao incremental — 05/12/2026 — alteração dinâmica de layout DS
+
+CI anterior 47528905481 aprovada. API estreita core_ds_layout_mask/current/set para futuro submenu no Menu Rápido existente (ui_quick_menu.c/.h), sem duplicar interface; permitir oito layouts selecionados entre alternativas efetivamente anunciadas, conforme upstream v1.4.0. Máscara acompanha registro transacional v0/v1/v2, seleção preservada em registro válido, sinal GET_VARIABLE_UPDATE consumido uma vez. Política de rede, microfone, software e ponteiro permanece fixa; layout passa a ser valor selecionado, inicialmente top-bottom. Testes v0 de máscara, limites, mudança, sinal, repetição, registro e isolamento. Sem persistência, UI, validação de reação do core real, ou teste v2 específico de layout nesta etapa. CI pendente.
+
+- AUD-PERF: máscara de bits e strings limitadas; sem alocação adicional; latência não medida.
+- AUD-PRIV: sem arquivos, rede, dados pessoais ou permissões adicionais; configuração offline não é sandbox.
+- AUD-GATE: revisão e testes no mesmo commit, preservar demais consoles; nenhuma DLL externa executada ou publicada.

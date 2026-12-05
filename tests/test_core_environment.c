@@ -6,6 +6,7 @@
 #include <string.h>
 extern void core_options_select_profile(bool ds);
 #include "../libretro.h"
+#include "../libretro_core.h"
 #include "../video_audio.h"
 
 /* Testa a callback real do loader sem depender de uma ROM ou DLL externa. */
@@ -127,6 +128,22 @@ int main(int argc, char **argv) {
         assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
         assert(strcmp(query.value,expected[i])==0);
     }
+    assert(core_ds_layout_mask()==((1u<<0)|(1u<<2)));
+    assert(core_ds_layout_current()==0);
+    assert(!core_ds_layout_set(99));
+    assert(!core_ds_layout_set(4));
+    assert(core_ds_layout_set(2));
+    assert(core_ds_layout_current()==2);
+    query.key="melonds_screen_layout1";
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(strcmp(query.value,"left-right")==0);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,&updated) && updated);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,&updated) && !updated);
+    assert(core_ds_layout_set(2));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,&updated) && !updated);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    assert(core_ds_layout_current()==2);
+    assert(core_ds_layout_set(0));
     ds[0].value="Network; indirect|direct";
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
     query.key=ds[0].key;
@@ -134,6 +151,9 @@ int main(int argc, char **argv) {
     assert(strcmp(query.value,"disabled")==0);
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,NULL));
     core_options_select_profile(false);
+    assert(core_ds_layout_mask()==0);
+    assert(core_ds_layout_current()==-1);
+    assert(!core_ds_layout_set(2));
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
     assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
     assert(strcmp(query.value,"indirect")==0);
