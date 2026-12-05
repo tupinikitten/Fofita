@@ -194,16 +194,15 @@ int slang_cadeia_quadro(uint32_t entrada, int ew, int eh,
                     "renderizacao do shader", erro, n);
 }
 
-int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n) {
-    const int valores[]={ghost,grade,sombra};
-    const char *const nomes[]={"bb_ghost_strength","bb_strength","bb_drop_opacity"};
+static int definir_percentuais(const int *valores,const char *const *nomes,int n_par,
+                               const char *rotulo,char *erro,size_t n) {
     if(!cadeia || !api.chain_set_param || !api.chain_get_param) {
-        SDL_snprintf(erro,n,"API de parametros DMG indisponivel"); return 0;
+        SDL_snprintf(erro,n,"API de parametros %s indisponivel",rotulo); return 0;
     }
-    for(int i=0;i<3;++i) if(valores[i]<0 || valores[i]>100) {
-        SDL_snprintf(erro,n,"parametro DMG fora do intervalo"); return 0;
+    for(int i=0;i<n_par;++i) if(valores[i]<0 || valores[i]>100) {
+        SDL_snprintf(erro,n,"parametro %s fora do intervalo",rotulo); return 0;
     }
-    for(int i=0;i<3;++i) {
+    for(int i=0;i<n_par;++i) {
         float v=valores[i]/100.0f, lido=0.0f;
         if(!conferir(api.chain_set_param(&cadeia,nomes[i],v),nomes[i],erro,n) ||
            !conferir(api.chain_get_param(&cadeia,nomes[i],&lido),nomes[i],erro,n)) return 0;
@@ -212,6 +211,16 @@ int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n) {
         }
     }
     return 1;
+}
+int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n) {
+    const int valores[]={ghost,grade,sombra};
+    const char *const nomes[]={"bb_ghost_strength","bb_strength","bb_drop_opacity"};
+    return definir_percentuais(valores,nomes,3,"DMG",erro,n);
+}
+int slang_cadeia_gbc(int luz,int cor,int grade,int transl,char *erro,size_t n) {
+    const int valores[]={luz,cor,grade,transl};
+    const char *const nomes[]={"fofita_luz","fofita_cor","fofita_grade","fofita_transl"};
+    return definir_percentuais(valores,nomes,4,"GBC",erro,n);
 }
 void slang_cadeia_destruir(void) {
     if (cadeia && api.lib) {

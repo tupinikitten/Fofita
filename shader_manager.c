@@ -47,6 +47,16 @@ DmgAjustes shader_dmg_obter(int modo) {
     return dmg_desejado[modo-SHADER_DMG_ORIGINAL];
 }
 
+static GbcAjustes gbc_desejado={50,75,50,50};
+static GbcAjustes gbc_aplicado;
+static int gbc_aplicado_valido;
+int shader_gbc_definir(GbcAjustes a) {
+    if(!video_gbc_validos(a)) return 0;
+    gbc_desejado=a;
+    return 1;
+}
+GbcAjustes shader_gbc_obter(void) { return gbc_desejado; }
+
 static SDL_Window *win;
 static SDL_GLContext ctx;
 static GLuint program, input, output, fbo;
@@ -246,7 +256,7 @@ void shader_fechar(void){
     ctx=NULL;win=NULL;program=input=output=fbo=0;
     in_w=in_h=out_w=out_h=0;
     free(rgba);free(result);rgba=result=NULL;capacity_rgba=capacity_result=0;
-    modo_ativo=0;contador_quadros=0;soma_ms=0;medidas=0;dmg_aplicado_valido=0;
+    modo_ativo=0;contador_quadros=0;soma_ms=0;medidas=0;dmg_aplicado_valido=0;gbc_aplicado_valido=0;
 }
 
 static int preparar(int modo) {
@@ -374,6 +384,21 @@ const void *shader_slang_processar(const void *data,int w,int h,int pitch,
                          video_shader,a.ghost,a.grade,a.sombra);
             registrar(msg);
             soma_ms=0; medidas=0;
+        }
+    }
+    if(video_shader==SHADER_GBC_LCD) {
+        GbcAjustes a=shader_gbc_obter();
+        if(!gbc_aplicado_valido || a.luz!=gbc_aplicado.luz || a.cor!=gbc_aplicado.cor ||
+           a.grade!=gbc_aplicado.grade || a.transl!=gbc_aplicado.transl) {
+            char erro_param[900]="";
+            if(!slang_cadeia_gbc(a.luz,a.cor,a.grade,a.transl,erro_param,sizeof(erro_param))) {
+                definir_erro(erro_param); goto fail;
+            }
+            gbc_aplicado=a; gbc_aplicado_valido=1;
+            char msg[160];
+            SDL_snprintf(msg,sizeof(msg),"GBC: luz=%d cor=%d grade=%d transl=%d",
+                         a.luz,a.cor,a.grade,a.transl);
+            registrar(msg);
         }
     }
     size_t entrada=(size_t)w*h*4, saida=(size_t)saida_w*saida_h*4;

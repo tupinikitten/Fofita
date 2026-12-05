@@ -18,5 +18,7 @@ int slang_cadeia_quadro(uint32_t textura_entrada, int ew, int eh,
                         char *erro, size_t n);
 /* Somente parametros DMG conhecidos, percentuais 0..100. */
 int slang_cadeia_dmg(int ghost,int grade,int sombra,char *erro,size_t n);
+/* Parametros GBC (fofita_*), percentuais 0..100: luz, cor, grade, translucidez. */
+int slang_cadeia_gbc(int luz,int cor,int grade,int transl,char *erro,size_t n);
 void slang_cadeia_destruir(void);
 #endif

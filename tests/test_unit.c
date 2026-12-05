@@ -167,6 +167,55 @@ static void testar_config(const char *dir) {
                   gravado.dmg[i].sombra==lido.dmg[i].sombra,"persistencia variante %d",i);
 }
 
+static void testar_gbc_config(const char *dir) {
+    VideoPrefs p;
+    video_config_padroes(&p);
+    VERIFICAR(p.gbc_variante==0 && p.gbc[0].luz==50 && p.gbc[0].cor==75 &&
+              p.gbc[1].grade==30 && p.gbc[2].luz==80,"defaults GBC de arquivo antigo");
+    VERIFICAR(video_config_ler_linha(&p,"video_gbc_variante=2\n") && p.gbc_variante==2,"variante GBC");
+    video_config_ler_linha(&p,"video_gbc_variante=3\n");
+    video_config_ler_linha(&p,"video_gbc_variante=-1\n");
+    VERIFICAR(p.gbc_variante==2,"variante GBC invalida ignorada");
+    video_config_ler_linha(&p,"video_gbc1_luz=0\n");
+    video_config_ler_linha(&p,"video_gbc1_cor=101\n");
+    video_config_ler_linha(&p,"video_gbc1_grade=-5\n");
+    video_config_ler_linha(&p,"video_gbc1_transl=abc\n");
+    video_config_ler_linha(&p,"video_gbc1_transl=99999999999999999999\n");
+    VERIFICAR(p.gbc[1].luz==0 && p.gbc[1].cor==50 && p.gbc[1].grade==30 && p.gbc[1].transl==30,
+              "limites e parser GBC");
+    VERIFICAR(p.gbc[0].luz==50 && p.gbc[2].luz==80,"isolamento entre variantes GBC");
+    VERIFICAR(!video_config_ler_linha(&p,"video_gbc9_luz=50\n"),"indice GBC invalido");
+    video_config_ler_linha(&p,"video_gbc2_transl=100\r\n");
+    VERIFICAR(p.gbc[2].transl==100,"limite superior e CRLF GBC");
+    VERIFICAR(!video_gbc_validos((GbcAjustes){0,0,101,0}) && video_gbc_validos((GbcAjustes){0,100,0,100}),
+              "validacao GBC");
+    video_gbc_padroes(p.gbc);
+    VERIFICAR(p.gbc[2].luz==80 && p.gbc[0].transl==50,"reset GBC");
+
+    VideoPrefs gravado, lido;
+    video_config_padroes(&gravado);
+    gravado.gbc_variante=1; gravado.gbc[0]=(GbcAjustes){10,20,30,40};
+    gravado.gbc[2]=(GbcAjustes){100,0,7,93};
+    char caminho[1024];
+    snprintf(caminho,sizeof(caminho),"%s/cfg_gbc.cfg",dir);
+    FILE *f=fopen(caminho,"w");
+    VERIFICAR(f!=NULL,"criar %s",caminho);
+    if(!f) return;
+    VERIFICAR(video_config_gravar(f,&gravado)==0,"gravar GBC");
+    fclose(f);
+    video_config_padroes(&lido);
+    f=fopen(caminho,"r");
+    char linha[256];
+    while(f && fgets(linha,sizeof(linha),f)) video_config_ler_linha(&lido,linha);
+    if(f) fclose(f);
+    remove(caminho);
+    VERIFICAR(lido.gbc_variante==1,"persistencia da variante GBC");
+    for(int i=0;i<GBC_VARIANTES;++i)
+        VERIFICAR(lido.gbc[i].luz==gravado.gbc[i].luz && lido.gbc[i].cor==gravado.gbc[i].cor &&
+                  lido.gbc[i].grade==gravado.gbc[i].grade && lido.gbc[i].transl==gravado.gbc[i].transl,
+                  "persistencia GBC variante %d",i);
+}
+
 static void testar_pixels(void) {
     /* Vermelho, verde, azul, branco; pitch com folga (lixo no fim). */
     const unsigned char esperado[16] = {255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,255,255};
@@ -248,6 +297,7 @@ int main(int argc, char **argv) {
     testar_relogio();
     testar_proporcao();
     testar_config(argv[1]);
+    testar_gbc_config(argv[1]);
     testar_pixels();
     testar_falhas(argv[1], argv[2], argv[3]);
     shader_slang_definir_caminhos(NULL, NULL);

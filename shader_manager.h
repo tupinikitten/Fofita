@@ -21,6 +21,9 @@ static inline int shader_temporal(int modo) { return modo >= SHADER_DMG_ORIGINAL
 /* Configuracao validada, aplicada no contexto GL na proxima renderizacao. */
 int shader_dmg_definir(int modo, DmgAjustes ajustes);
 DmgAjustes shader_dmg_obter(int modo);
+/* Ajustes do LCD GBC (variante escolhida), aplicados como parametros do shader. */
+int shader_gbc_definir(GbcAjustes ajustes);
+GbcAjustes shader_gbc_obter(void);
 extern int video_shader; /* ShaderModo escolhido nas Configuracoes de video */
 
 /* Passthrough offscreen, na resolucao do jogo. Retorna NULL se desativado ou

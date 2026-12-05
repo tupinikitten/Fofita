@@ -1,6 +1,13 @@
 #version 450
 // Fofita: modelo visual original de LCD reflexivo, sem historico.
-layout(push_constant) uniform Push { vec4 SourceSize; vec4 OutputSize; } params;
+#pragma parameter fofita_luz "Luz ambiente" 0.50 0.0 1.0 0.01
+#pragma parameter fofita_cor "Correcao de cor" 0.75 0.0 1.0 0.01
+#pragma parameter fofita_grade "Grade LCD" 0.50 0.0 1.0 0.01
+#pragma parameter fofita_transl "Translucidez" 0.50 0.0 1.0 0.01
+layout(push_constant) uniform Push {
+    vec4 SourceSize; vec4 OutputSize;
+    float fofita_luz; float fofita_cor; float fofita_grade; float fofita_transl;
+} params;
 layout(std140,set=0,binding=0) uniform UBO { mat4 MVP; } global;
 #pragma stage vertex
 layout(location=0) in vec4 Position;
@@ -19,17 +26,21 @@ float coverage(float x,float width,float a,float b) {
     return clamp((integral(p+width*0.5,a,b)-integral(p-width*0.5,a,b))/width,0.0,1.0);
 }
 void main(){
-    vec3 c=texture(Source,uv).rgb;
+    vec3 raw=texture(Source,uv).rgb;
+    // Matriz propria (estimativa experimental): linhas somam 1, preserva brancos e cinzas.
+    vec3 lcd=vec3(dot(raw,vec3(0.84,0.10,0.06)),
+                  dot(raw,vec3(0.07,0.86,0.07)),
+                  dot(raw,vec3(0.05,0.12,0.83)));
+    vec3 c=clamp(mix(raw,lcd,params.fofita_cor),0.0,1.0);
     float l=dot(c,vec3(0.299,0.587,0.114));
-    // Base reflexiva do painel LCD.
-    vec3 panelDark = vec3(0.035,0.040,0.038);
-    vec3 panelLight = vec3(0.74,0.76,0.72);
+    // Base reflexiva do painel LCD; luz ambiente ajusta claros e escuros.
+    vec3 panelDark = vec3(0.035,0.040,0.038)*(0.7+0.6*params.fofita_luz);
+    vec3 panelLight = clamp(vec3(0.74,0.76,0.72)*(0.8+0.4*params.fofita_luz),0.0,1.0);
     vec3 toned = mix(vec3(l),c,0.85);
     vec3 reflective = mix(panelDark,panelLight,toned);
 
-    // Translucidez dependente da luminancia.
-    // Preserva os contornos escuros.
-    float translucency = smoothstep(0.40,1.0,l)*0.28;
+    // Translucidez dependente da luminancia; preserva os contornos escuros.
+    float translucency = smoothstep(0.40,1.0,l)*params.fofita_transl*0.56;
     vec3 ambient = mix(panelDark,panelLight,l);
     reflective = mix(reflective,ambient,translucency);
 
@@ -40,8 +51,10 @@ void main(){
                       coverage(p.x,w.x,0.69,0.975));
     // Integrar cobertura evita cintilacao quando subpixels nao sao resolvidos.
     float fade=smoothstep(2.0,6.0,1.0/w.x);
-    // Media aproximadamente unitaria por canal; contraste fino, sem escurecer toda a cena.
-    vec3 mask=mix(vec3(1.0),vec3(0.88)+0.42*stripes,fade);
-    float row=1.0-0.08*smoothstep(2.0,4.0,1.0/w.y)*coverage(p.y,w.y,0.90,1.0);
+    // Grade 0.5 equivale ao ajuste anterior (amplitude 0.42, linha 0.08).
+    float amp=0.84*params.fofita_grade;
+    float row_amp=0.16*params.fofita_grade;
+    vec3 mask=mix(vec3(1.0),vec3(1.0-0.285*amp)+amp*stripes,fade);
+    float row=1.0-row_amp*smoothstep(2.0,4.0,1.0/w.y)*coverage(p.y,w.y,0.90,1.0);
     FragColor=vec4(clamp(reflective*mask*row,0.0,1.0),1.0);
 }

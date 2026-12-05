@@ -13,6 +13,7 @@ static Uint32 pixels[PW*PH];
 static SDL_Texture *tex;
 static SDL_Surface *pet, *atlas;
 static int tentou;
+static int teste;
 /* Jogador: px = centro, py = base dos pes no mundo; alt = altura do pulo. */
 static int px, py, alt, vel, direcao, lado, acumulado, pulo_anterior;
 static Uint32 anterior, fase;
@@ -32,6 +33,7 @@ void previa_cena_fechar(void) {
 }
 void previa_cena_reset(void) {
     previa_cena_fechar();
+    teste=0;
     px=80; py=130; alt=vel=acumulado=pulo_anterior=0; lado=2; direcao=0;
     anterior=SDL_GetTicks(); fase=0;
 }
@@ -145,7 +147,48 @@ static void cena_reserva(int camx,int camy) {
         bloco(bx+4,by+8,2,2,rgb(47,49,48)); bloco(bx+10,by+8,2,2,rgb(47,49,48));
     }
 }
-int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes,int foco) {
+int previa_cena_teste_ativa(void) { return teste; }
+void previa_cena_teste_alternar(void) { teste=!teste; }
+/* Cena de teste fixa: rampas, cores saturadas, linhas finas, xadrez, areas
+ * lisas e contornos sobre fundo claro e escuro, para avaliar o filtro. */
+static void cena_teste(void) {
+    bloco(0,0,PW,PH,rgb(0,0,0));
+    for(int i=0;i<16;++i) { unsigned g=255-(unsigned)i*17; bloco(i*10,0,10,16,rgb(g,g,g)); }
+    static const unsigned cores[8][3]={{224,40,40},{40,200,64},{48,72,224},{240,224,48},
+                                       {48,216,224},{224,56,208},{240,144,40},{248,176,192}};
+    for(int i=0;i<8;++i) bloco(i*20,16,20,16,rgb(cores[i][0],cores[i][1],cores[i][2]));
+    bloco(0,32,80,40,rgb(232,240,208));
+    bloco(80,32,80,40,rgb(32,40,56));
+    for(int i=0;i<6;++i) {
+        bloco(4,36+i*6,72,1,rgb(40,48,32));
+        bloco(84,36+i*6,72,1,rgb(216,224,200));
+    }
+    for(int i=0;i<8;++i) {
+        bloco(6+i*9,38,1,28,rgb(24,32,24));
+        bloco(86+i*9,38,1,28,rgb(232,240,224));
+    }
+    for(int j=0;j<24;++j) for(int i=0;i<40;++i) {
+        bloco(i,72+j,1,1,((i+j)&1)?rgb(255,255,255):rgb(0,0,0));
+        bloco(40+i,72+j,1,1,(((i>>1)+(j>>1))&1)?rgb(255,255,255):rgb(0,0,0));
+    }
+    bloco(80,72,27,24,rgb(240,240,240));
+    bloco(107,72,26,24,rgb(128,128,128));
+    bloco(133,72,27,24,rgb(24,24,24));
+    for(int i=0;i<PW;++i) {
+        unsigned g=(unsigned)(i*255/(PW-1));
+        bloco(i,96,1,12,rgb(g,g,g));
+        bloco(i,108,1,12,rgb(g,255-g,128));
+    }
+    bloco(0,120,PW,24,rgb(200,232,248));
+    bloco(10,126,44,14,rgb(24,24,32));
+    bloco(11,127,42,12,rgb(248,248,248));
+    bloco(70,126,36,14,rgb(248,248,248));
+    bloco(70,126,36,1,rgb(24,24,32)); bloco(70,139,36,1,rgb(24,24,32));
+    bloco(70,126,1,14,rgb(24,24,32)); bloco(105,126,1,14,rgb(24,24,32));
+    bloco(120,126,28,14,rgb(24,24,32));
+    bloco(122,128,24,10,rgb(224,56,48));
+}
+int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajustes,GbcAjustes gbc,int foco) {
     if(!r || area.w<1 || area.h<1) return 0;
     if(!tentou) {
         tentou=1;
@@ -179,7 +222,8 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
         if(vel || alt) { alt+=vel; vel--; if(alt<=0){alt=0;vel=0;} }
     }
     int camx=limitar(px-PW/2,0,MUNDO_W-PW), camy=limitar(py-8-PH/2,0,MUNDO_H-PH);
-    if(!mundo_desenhar(andando,camx,camy)) cena_reserva(camx,camy);
+    if(teste) cena_teste();
+    else if(!mundo_desenhar(andando,camx,camy)) cena_reserva(camx,camy);
     int lcd=shader_temporal(modo);
     if(lcd) for(int i=0;i<PW*PH;i++) {
         Uint32 v=pixels[i]; unsigned l=((v&255)*77+((v>>8)&255)*150+((v>>16)&255)*29)>>8;
@@ -195,9 +239,13 @@ int previa_cena_desenhar(SDL_Renderer *r,SDL_Rect area,int modo,DmgAjustes ajust
     int efeito= lcd || modo==SHADER_GBC_LCD;
     if(efeito) {
         int antigo=video_shader; DmgAjustes antes=shader_dmg_obter(modo);
-        video_shader=modo; if(lcd) shader_dmg_definir(modo,ajustes);
+        GbcAjustes gbc_antes=shader_gbc_obter();
+        video_shader=modo;
+        if(lcd) shader_dmg_definir(modo,ajustes);
+        else shader_gbc_definir(gbc);
         out=shader_slang_processar(pixels,PW,PH,PW*4,SDL_PIXELFORMAT_RGBA32,sw,sh);
         if(lcd) shader_dmg_definir(modo,antes);
+        else shader_gbc_definir(gbc_antes);
         video_shader=antigo;
     }
     if(!out) {sw=PW;sh=PH;out=pixels;}
