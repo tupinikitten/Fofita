@@ -6,7 +6,9 @@
 #include "input_bindings.h"
 #include "input_latch.h"
 
-extern bool em_menu; 
+extern bool em_menu;
+static bool n64_profile;
+void input_set_n64_profile(bool enabled) { n64_profile=enabled; } 
 
 void retro_input_poll_cb(void) {
     SDL_PumpEvents();
@@ -44,6 +46,27 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
     }
     if(device!=RETRO_DEVICE_JOYPAD || index!=0) return 0;
 
+    if(n64_profile) {
+        SDL_GameController *pad=first_gamepad();
+        switch(id) {
+        case RETRO_DEVICE_ID_JOYPAD_X:
+        case RETRO_DEVICE_ID_JOYPAD_A:
+        case RETRO_DEVICE_ID_JOYPAD_L:
+        case RETRO_DEVICE_ID_JOYPAD_R:
+            if(!pad) return 0;
+            return input_n64_cbutton(id,
+                SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX),
+                SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY));
+        case RETRO_DEVICE_ID_JOYPAD_L2:
+            return pad && input_stick_direction(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_TRIGGERLEFT),true);
+        case RETRO_DEVICE_ID_JOYPAD_B: id=RETRO_DEVICE_ID_JOYPAD_A; break;
+        case RETRO_DEVICE_ID_JOYPAD_Y: id=RETRO_DEVICE_ID_JOYPAD_B; break;
+        case RETRO_DEVICE_ID_JOYPAD_SELECT: id=RETRO_DEVICE_ID_JOYPAD_L; break;
+        case RETRO_DEVICE_ID_JOYPAD_R2: id=RETRO_DEVICE_ID_JOYPAD_R; break;
+        default: break;
+        }
+    }
+
     /* O mesmo mapa e usado para qualquer core: NES, GB/GBC e futuros.
        O remapeamento nao interfere com foco/atalhos do dashboard. */
     static const unsigned ids[INPUT_BIND_COUNT]={
@@ -72,6 +95,8 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
        (SDL_GameControllerGetButton(pad,button) ||
         input_latch_button(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)),button)))
         return 1;
+
+    if(n64_profile) return 0; /* stick esquerdo nao duplica o D-pad */
 
     /* Analógico esquerdo permanece um segundo direcional, independente
        do botao fisico escolhido para UP/DOWN/LEFT/RIGHT. */

@@ -1,4 +1,5 @@
 #include "input_rules.h"
+#include "libretro.h"
 #include <stdint.h>
 
 Sint16 input_analog_axis(Sint16 axis) {
@@ -21,4 +22,14 @@ bool input_gamepad_exit_combo(bool in_game,
     if(!in_game || !start_held || !back_held) return false;
     return just_pressed == SDL_CONTROLLER_BUTTON_START ||
            just_pressed == SDL_CONTROLLER_BUTTON_BACK;
+}
+
+bool input_n64_cbutton(unsigned id, Sint16 x, Sint16 y) {
+    switch(id) {
+    case RETRO_DEVICE_ID_JOYPAD_X: return input_stick_direction(y,false);
+    case RETRO_DEVICE_ID_JOYPAD_A: return input_stick_direction(y,true);
+    case RETRO_DEVICE_ID_JOYPAD_L: return input_stick_direction(x,false);
+    case RETRO_DEVICE_ID_JOYPAD_R: return input_stick_direction(x,true);
+    default: return false;
+    }
 }

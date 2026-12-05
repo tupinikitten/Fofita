@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "../input_rules.h"
+#include "../libretro.h"
 
 int main(int argc, char **argv) {
     (void)argc;
@@ -23,6 +24,13 @@ int main(int argc, char **argv) {
     assert(input_analog_axis(-32768)==-32768);
     assert(input_analog_axis(16000)>0 && input_analog_axis(16000)<16000);
     assert(input_analog_axis(-16000)<0 && input_analog_axis(-16000)>-16000);
+
+    assert(input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_X,0,-20000));
+    assert(input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_A,0,20000));
+    assert(input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_L,-20000,0));
+    assert(input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_R,20000,0));
+    assert(!input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_X,0,0));
+    assert(!input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_B,32767,32767));
 
     /* B nunca fecha o jogo, mesmo quando os modificadores estao ativos. */
     assert(!input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_B,false,false));

@@ -8,6 +8,7 @@
    Todas as direcoes em jogos continuam disponiveis pelo D-pad fisico. */
 #define FOFITA_STICK_DEADZONE 16000
 bool input_stick_direction(Sint16 axis, bool positive);
+bool input_n64_cbutton(unsigned id, Sint16 x, Sint16 y);
 /* Deadzone independente do D-pad virtual; preserva alcance int16 completo. */
 #define FOFITA_ANALOG_DEADZONE 4096
 Sint16 input_analog_axis(Sint16 axis);

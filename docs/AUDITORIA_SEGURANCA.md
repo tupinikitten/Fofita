@@ -176,3 +176,11 @@ Adicionar leitura RETRO_DEVICE_ANALOG para os eixos X/Y dos sticks esquerdo/dire
 - AUD-PERF: operação inteira limitada e busca de controle já usada pelo digital; custo por quadro não medido.
 - AUD-PRIV: sem coleta, rede, logs ou permissões adicionais.
 - AUD-GATE: revisão no mesmo commit, preservar testes e quality-gate; não declarar controle N64 validado nem emulação aprovada. Nenhum binário externo executado ou publicado.
+
+### Revisao incremental — 04/12/2026 — perfil inicial n64emu
+
+Mapeamento consultado em mlcodewerks/n64emu src/core/input.c (main, não comprovado como snapshot do binário). Perfil por basename exato, restaurado ao fechar core. A/B e L/R usam remapeamentos existentes; C usa stick direito, Z usa LT; D-pad não duplica stick esquerdo. Testes de quatro direções C, centro e ID inválido. Sem teclado C/Z ou analógico, sem opções próprias de remapeamento ou multiplayer; CI e hardware pendentes.
+
+- AUD-PERF: consultas SDL por callback, sem alocação nova; custo não medido.
+- AUD-PRIV: sem novos dados, rede, logs ou privilégios.
+- AUD-GATE: revisão no mesmo commit, testes e stub do loader atualizados; não declarar emulação validada; nenhum binário externo executado ou publicado.

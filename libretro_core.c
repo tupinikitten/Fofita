@@ -1,4 +1,6 @@
 #include "libretro_core.h"
+#include "input.h"
+#include <string.h>
 #include "video_audio.h" // Usamos isto para ligar o áudio e o vídeo
 #include "libretro.h"
 #include "core_content.h"
@@ -226,6 +228,10 @@ bool init_core(const char* core_path) {
     core_set_audio(retro_audio_sample_cb);
     core_set_audio_batch(retro_audio_sample_batch_cb);
     core_set_input_poll(retro_input_poll_cb);
+    const char *input_basename=core_path;
+    for(const char *p=core_path; *p; ++p)
+        if(*p=='/' || *p=='\\') input_basename=p+1;
+    input_set_n64_profile(strcmp(input_basename,"n64emu_libretro.dll")==0);
     core_set_input_state(retro_input_state_cb);
 
     core_init();
@@ -400,6 +406,7 @@ void close_core(void) {
     core_set_audio_batch = NULL;
     core_set_input_poll = NULL;
     core_set_input_state = NULL;
+    input_set_n64_profile(false);
     api_serialize_size = NULL;
     api_serialize = NULL;
     api_unserialize = NULL;
