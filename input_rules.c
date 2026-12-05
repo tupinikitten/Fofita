@@ -41,3 +41,7 @@ bool input_pointer_axis(int pixel, int origin, int extent, Sint16 *out) {
     *out=(Sint16)(offset*65534/(extent-1)-32767);
     return true;
 }
+
+bool input_gamepad_quick_menu(bool in_game, SDL_GameControllerButton button) {
+    return in_game && button==SDL_CONTROLLER_BUTTON_GUIDE;
+}

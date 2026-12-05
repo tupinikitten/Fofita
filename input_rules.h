@@ -20,4 +20,7 @@ bool input_gamepad_exit_combo(bool in_game,
                               SDL_GameControllerButton just_pressed,
                               bool start_held, bool back_held);
 
+/* Guide ja e reservado pelo remapeamento; Y pertence ao jogo. */
+bool input_gamepad_quick_menu(bool in_game, SDL_GameControllerButton button);
+
 #endif

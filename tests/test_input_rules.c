@@ -41,6 +41,12 @@ int main(int argc, char **argv) {
     assert(!input_pointer_axis(100,100,1,&pos));
     assert(!input_pointer_axis(100,100,257,NULL));
 
+    assert(input_gamepad_quick_menu(true,SDL_CONTROLLER_BUTTON_GUIDE));
+    assert(!input_gamepad_quick_menu(false,SDL_CONTROLLER_BUTTON_GUIDE));
+    assert(!input_gamepad_quick_menu(true,SDL_CONTROLLER_BUTTON_Y));
+    assert(!input_gamepad_quick_menu(true,SDL_CONTROLLER_BUTTON_X));
+    assert(!input_gamepad_quick_menu(true,SDL_CONTROLLER_BUTTON_START));
+
     /* B nunca fecha o jogo, mesmo quando os modificadores estao ativos. */
     assert(!input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_B,false,false));
     assert(!input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_B,true,true));

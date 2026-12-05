@@ -333,7 +333,7 @@ int main(int argc, char *argv[]) {
                 if(!em_menu && ui_quick_menu_is_open()) {
                     /* O overlay consome A/B e direcional, sem enviar ao core. */
                 } else if(!em_menu) {
-                    if(event.cbutton.button==SDL_CONTROLLER_BUTTON_Y) {
+                    if(input_gamepad_quick_menu(true,(SDL_GameControllerButton)event.cbutton.button)) {
                         abrir_menu_rapido();
                         continue;
                     }
@@ -356,7 +356,8 @@ int main(int argc, char *argv[]) {
                 case SDL_CONTROLLER_BUTTON_A: tecla=SDLK_RETURN; break;
                 case SDL_CONTROLLER_BUTTON_B: tecla=SDLK_ESCAPE; break;
                 case SDL_CONTROLLER_BUTTON_START: tecla=SDLK_TAB; break;
-                case SDL_CONTROLLER_BUTTON_Y: tecla=ui_quick_menu_is_open()?SDLK_TAB:SDLK_DELETE; break;
+                case SDL_CONTROLLER_BUTTON_GUIDE: if(ui_quick_menu_is_open()) tecla=SDLK_TAB; break;
+                case SDL_CONTROLLER_BUTTON_Y: if(em_menu) tecla=SDLK_DELETE; break;
                 default: break;
                 }
             } else if(event.type==SDL_CONTROLLERAXISMOTION &&

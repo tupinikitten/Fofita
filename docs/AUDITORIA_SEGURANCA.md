@@ -192,3 +192,11 @@ CI perfil N64 47457232784 aprovada. Consultado upstream melonDS DS v1.4.0 src/li
 - AUD-PERF: cálculo pequeno por consulta, sem alocação; latência não medida.
 - AUD-PRIV: posição local apenas durante jogo, sem armazenamento, rede ou microfone.
 - AUD-GATE: revisão no mesmo commit, testes negativos e stub atualizados; verificar regressão de proporção em outros consoles e toque após pausa. Nenhuma DLL externa executada ou publicada.
+
+### Revisao incremental — 04/12/2026 — conflito Y/menu rápido
+
+CI anterior 47457889642 aprovada. Remover abertura do menu rápido por Y durante jogo; usar Guide (já reservado em input_bindings.c), manter Tab no teclado, Back+Start para Dashboard e Y para fechar jogo suspenso no Dashboard. Overlay continua fechável por Start/Guide/Tab; legenda atualizada. Não alterar carrossel, assets, remapeamentos ou Visual Engine. Guide pode ser capturado pelo SO ou não existir no controle; Tab permanece alternativa, solução gamepad-only universal pendente. Tab é atualmente permitido no remapeamento, conflito de teclado preexistente não resolvido nesta mudança para preservar configurações. Testes de política de abertura/negação adicionados; CI e teste físico pendentes.
+
+- AUD-PERF: comparação constante por evento, sem alocação.
+- AUD-PRIV: sem novos dados, rede ou logs.
+- AUD-GATE: revisão no mesmo commit; testar Y em jogo, Guide/Tab, retorno e regressões. Nenhum core externo executado ou publicado.

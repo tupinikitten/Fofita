@@ -264,7 +264,7 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             if(on && !ui_shapes_icon(r,"angle-small-right",(SDL_Rect){row.x+row.w-48,cy-16,32,32},theme.accent))
                 ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
         }
-        const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Y","Fechar"}};
+        const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Guide","Fechar"}};
         hints(r,330,568,keys,4,theme);
     } else {
         for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
