@@ -27,17 +27,18 @@ float coverage(float x,float width,float a,float b) {
 }
 void main(){
     vec3 raw=texture(Source,uv).rgb;
-    // Matriz ajustada por minimos quadrados sobre a captura do titulo do Zelda DX e uma
-    // foto de GBC (5 cores medidas; linhas somam 1, brancos e cinzas preservados).
-    // Em 75% (padrao) reproduz a medida; 100% exagera em cerca de um terco; 0% desliga.
-    vec3 lcd=vec3(dot(raw,vec3(0.976,0.029,-0.005)),
-                  dot(raw,vec3(0.020,0.956,0.024)),
-                  dot(raw,vec3(0.118,0.023,0.859)));
+    // Ajuste por minimos quadrados nao negativos sobre a captura do titulo do Zelda DX
+    // (referencia aprovada pelo mantenedor, 5 cores medidas): mistura de canais mais
+    // elevacao dos pretos (maior no azul). Em 75% (padrao) reproduz a medida;
+    // 100% exagera em cerca de um terco; 0% desliga.
+    vec3 lcd=vec3(dot(raw,vec3(0.94,0.00,0.00))+0.06,
+                  dot(raw,vec3(0.20,0.49,0.20))+0.11,
+                  dot(raw,vec3(0.01,0.00,0.84))+0.15);
     vec3 c=clamp(mix(raw,lcd,params.fofita_cor/0.75),0.0,1.0);
     float l=dot(c,vec3(0.299,0.587,0.114));
     // Base reflexiva do painel LCD; luz ambiente ajusta claros e escuros.
     vec3 panelDark = vec3(0.035,0.040,0.038)*(0.5+1.0*params.fofita_luz);
-    vec3 panelLight = clamp(vec3(0.74,0.76,0.72)*(0.55+0.9*params.fofita_luz),0.0,1.0);
+    vec3 panelLight = clamp(vec3(0.71,0.70,0.71)*(0.55+0.9*params.fofita_luz),0.0,1.0);
     vec3 toned = mix(vec3(l),c,0.85);
     vec3 reflective = mix(panelDark,panelLight,toned);
 
@@ -52,6 +53,8 @@ void main(){
     vec3 stripes=vec3(coverage(p.x,w.x,0.025,0.31),
                       coverage(p.x,w.x,0.355,0.645),
                       coverage(p.x,w.x,0.69,0.975));
+    // Reduz parte do croma da grade para nao tingir fundos claros.
+    stripes=mix(stripes,vec3((stripes.r+stripes.g+stripes.b)/3.0),0.35);
     // Integrar cobertura evita cintilacao quando subpixels nao sao resolvidos.
     float fade=smoothstep(2.0,6.0,1.0/w.x);
     // Grade 0.5 equivale ao ajuste anterior (amplitude 0.42, linha 0.08).
