@@ -168,3 +168,11 @@ CI B1.6 (9502d0a) execução 47450567602 concluída com sucesso. Acrescentar qua
 - AUD-PERF: quatro entradas adicionais e busca de migração limitada a enums SDL; custo por quadro não medido.
 - AUD-PRIV: mesmo arquivo local de controles, sem novos logs pessoais, rede ou permissões.
 - AUD-GATE: revisão no mesmo commit, preservar testes; CI e inspeção visual do submenu em diferentes resoluções pendentes. Nenhum binário externo publicado ou executado; distribuição bloqueada.
+
+### Revisao incremental — 04/12/2026 — eixos analógicos nativos
+
+Adicionar leitura RETRO_DEVICE_ANALOG para os eixos X/Y dos sticks esquerdo/direito na porta 0. Rejeitar índices/IDs não suportados e manter zero em menu ou sem controle. Deadzone axial 4096 com reescala inteira para os extremos assinados; intermediários int32_t dentro do limite. Preservar D-pad virtual anterior e remapeamentos digitais; a coexistência de D-pad virtual e eixo nativo deve ser avaliada por core antes de perfil N64 definitivo. Sem mudança de arquivos de configuração ou UI. Testes de centro, limiar, extremos e sinal adicionados ao teste existente. CI anterior 47451881864 estava em andamento na consulta; CI deste commit e teste real com gamepad pendentes. Sem teclado analógico, novas portas ou toque nesta etapa.
+
+- AUD-PERF: operação inteira limitada e busca de controle já usada pelo digital; custo por quadro não medido.
+- AUD-PRIV: sem coleta, rede, logs ou permissões adicionais.
+- AUD-GATE: revisão no mesmo commit, preservar testes e quality-gate; não declarar controle N64 validado nem emulação aprovada. Nenhum binário externo executado ou publicado.

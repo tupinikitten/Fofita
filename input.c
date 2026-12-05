@@ -15,9 +15,34 @@ void retro_input_poll_cb(void) {
     input_latch_begin_frame();
 }
 
+static SDL_GameController *first_gamepad(void) {
+    SDL_GameController *pad=NULL;
+    for(int j=0;j<SDL_NumJoysticks();++j) {
+        if(SDL_IsGameController(j)) {
+            pad=SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(j));
+            if(pad) break;
+        }
+    }
+    return pad;
+}
+
 int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if(em_menu || port!=0 || device!=RETRO_DEVICE_JOYPAD || index!=0)
-        return 0;
+    if(em_menu || port!=0) return 0;
+    if(device==RETRO_DEVICE_ANALOG) {
+        if((index!=RETRO_DEVICE_INDEX_ANALOG_LEFT &&
+            index!=RETRO_DEVICE_INDEX_ANALOG_RIGHT) ||
+           (id!=RETRO_DEVICE_ID_ANALOG_X && id!=RETRO_DEVICE_ID_ANALOG_Y))
+            return 0;
+        SDL_GameController *pad=first_gamepad();
+        if(!pad) return 0;
+        SDL_GameControllerAxis axis;
+        if(index==RETRO_DEVICE_INDEX_ANALOG_LEFT)
+            axis=id==RETRO_DEVICE_ID_ANALOG_X?SDL_CONTROLLER_AXIS_LEFTX:SDL_CONTROLLER_AXIS_LEFTY;
+        else
+            axis=id==RETRO_DEVICE_ID_ANALOG_X?SDL_CONTROLLER_AXIS_RIGHTX:SDL_CONTROLLER_AXIS_RIGHTY;
+        return input_analog_axis(SDL_GameControllerGetAxis(pad,axis));
+    }
+    if(device!=RETRO_DEVICE_JOYPAD || index!=0) return 0;
 
     /* O mesmo mapa e usado para qualquer core: NES, GB/GBC e futuros.
        O remapeamento nao interfere com foco/atalhos do dashboard. */
@@ -40,13 +65,7 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
        keyboard[scancode]) return 1;
     if(input_latch_key(scancode)) return 1;
 
-    SDL_GameController *pad=NULL;
-    for(int j=0;j<SDL_NumJoysticks();++j) {
-        if(SDL_IsGameController(j)) {
-            pad=SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(j));
-            if(pad) break;
-        }
-    }
+    SDL_GameController *pad=first_gamepad();
     if(!pad) return 0;
     SDL_GameControllerButton button=input_bindings_gamepad((InputBindAction)action);
     if(button!=SDL_CONTROLLER_BUTTON_INVALID &&

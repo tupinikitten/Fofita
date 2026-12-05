@@ -1,4 +1,14 @@
 #include "input_rules.h"
+#include <stdint.h>
+
+Sint16 input_analog_axis(Sint16 axis) {
+    int32_t value=axis;
+    int32_t magnitude=value<0?-value:value;
+    int32_t limit=value<0?32768:32767;
+    if(magnitude<=FOFITA_ANALOG_DEADZONE) return 0;
+    int32_t scaled=(magnitude-FOFITA_ANALOG_DEADZONE)*limit/(limit-FOFITA_ANALOG_DEADZONE);
+    return (Sint16)(value<0?-scaled:scaled);
+}
 
 bool input_stick_direction(Sint16 axis, bool positive) {
     return positive ? axis >= FOFITA_STICK_DEADZONE
