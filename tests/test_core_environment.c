@@ -44,6 +44,36 @@ int main(int argc, char **argv) {
     assert(can_dupe);
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_CAN_DUPE, NULL));
 
+    unsigned version=99;
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,&version));
+    assert(version==0);
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,NULL));
+    char default_text[]="Scale; 1|2|3";
+    struct retro_variable options[]={{"test_scale",default_text},{"test_mode","Mode; safe|fast"},{NULL,NULL}};
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,options));
+    default_text[7]='9'; /* frontend must own its copy */
+    struct retro_variable query={"test_scale",NULL};
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value && query.value[0]=='1' && query.value[1]=='\0');
+    struct retro_variable duplicate[]={{"test_scale","Scale; 9"},{"test_scale","Mode; safe"},{NULL,NULL}};
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,duplicate));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='1');
+    struct retro_variable malformed[]={{"test_scale","Scale; 2||3"},{NULL,NULL}};
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,malformed));
+    query.key="unknown";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(!query.value);
+    bool updated=true;
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,&updated));
+    assert(!updated);
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,NULL));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,NULL));
+    query.key="test_scale";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(!query.value);
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2,NULL));
+
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_RGB565;
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
                                 &format));

@@ -97,7 +97,108 @@ static void atualizar_capacidades(void) {
 extern void retro_input_poll_cb(void);
 extern int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id);
 
+/* Primeira etapa de negociacao: defaults do protocolo legado (v0).
+   Copiar strings, nunca guardar ponteiros pertencentes ao core. */
+#define CORE_OPTION_LIMIT 256u
+#define CORE_OPTION_KEY_CAP 128u
+#define CORE_OPTION_VALUE_CAP 256u
+#define CORE_OPTION_LEGACY_CAP 16384u
+typedef struct {
+    char key[CORE_OPTION_KEY_CAP];
+    char value[CORE_OPTION_VALUE_CAP];
+} CoreOptionDefault;
+static CoreOptionDefault option_defaults[CORE_OPTION_LIMIT];
+static CoreOptionDefault option_pending[CORE_OPTION_LIMIT];
+static size_t option_count;
+
+static size_t bounded_length(const char *s,size_t cap) {
+    size_t n=0;
+    if(!s) return cap;
+    while(n<cap && s[n]) ++n;
+    return n;
+}
+static bool valid_option_key(const char *s,size_t len) {
+    if(!len || len>=CORE_OPTION_KEY_CAP) return false;
+    for(size_t i=0;i<len;++i) {
+        unsigned char ch=(unsigned char)s[i];
+        if(!((ch>='a' && ch<='z') || (ch>='A' && ch<='Z') ||
+             (ch>='0' && ch<='9') || ch=='_' || ch=='-'))
+            return false;
+    }
+    return true;
+}
+static void clear_option_defaults(void) {
+    option_count=0;
+    memset(option_defaults,0,sizeof(option_defaults));
+    memset(option_pending,0,sizeof(option_pending));
+}
+static bool register_legacy_options(const struct retro_variable *vars) {
+    if(!vars) { clear_option_defaults(); return true; }
+    size_t count=0;
+    for(;count<CORE_OPTION_LIMIT;++count) {
+        const struct retro_variable *var=&vars[count];
+        if(!var->key) {
+            if(var->value) return false;
+            if(option_count && count!=option_count) return false;
+            memcpy(option_defaults,option_pending,count*sizeof(option_defaults[0]));
+            option_count=count;
+            return true;
+        }
+        size_t key_len=bounded_length(var->key,CORE_OPTION_KEY_CAP);
+        if(!valid_option_key(var->key,key_len) || !var->value) return false;
+        for(size_t j=0;j<count;++j)
+            if(strcmp(option_pending[j].key,var->key)==0) return false;
+        size_t len=bounded_length(var->value,CORE_OPTION_LEGACY_CAP);
+        if(!len || len>=CORE_OPTION_LEGACY_CAP) return false;
+        const char *sep=memchr(var->value,';',len);
+        if(!sep || sep==var->value) return false;
+        const char *first=sep+1;
+        if(first<var->value+len && *first==' ') ++first;
+        size_t remaining=(size_t)(var->value+len-first);
+        const char *pipe=memchr(first,'|',remaining);
+        size_t n=pipe?(size_t)(pipe-first):remaining;
+        if(!n || n>=CORE_OPTION_VALUE_CAP) return false;
+        /* Validar tambem as alternativas antes de aceitar a declaracao. */
+        size_t part=0;
+        for(size_t i=0;i<remaining;++i) {
+            if(first[i]=='|') {
+                if(!part) return false;
+                part=0;
+            } else if(++part>=CORE_OPTION_VALUE_CAP) return false;
+        }
+        if(!part) return false;
+        memcpy(option_pending[count].key,var->key,key_len+1);
+        memcpy(option_pending[count].value,first,n);
+        option_pending[count].value[n]='\0';
+    }
+    return false; /* lista sem terminador dentro do limite */
+}
 bool retro_environment_cb(unsigned cmd, void *data) {
+    if(cmd==RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
+        if(!data) return false;
+        *(unsigned*)data=0; /* nao anunciar v1/v2 antes de implementar */
+        return true;
+    }
+    if(cmd==RETRO_ENVIRONMENT_SET_VARIABLES)
+        return register_legacy_options((const struct retro_variable*)data);
+    if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *var=(struct retro_variable*)data;
+        if(!var) return false;
+        var->value=NULL;
+        size_t n=bounded_length(var->key,CORE_OPTION_KEY_CAP);
+        if(!valid_option_key(var->key,n)) return false;
+        for(size_t i=0;i<option_count;++i)
+            if(strcmp(option_defaults[i].key,var->key)==0) {
+                var->value=option_defaults[i].value;
+                return true;
+            }
+        return false;
+    }
+    if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
+        if(!data) return false;
+        *(bool*)data=false; /* somente defaults; sem alteracao pelo usuario */
+        return true;
+    }
     /* Gambatte exige confirmar que o frontend aceita reutilizar o quadro
        anterior. video_audio.c ja preserva a textura quando data == NULL.
        Sem esta resposta o Gambatte rejeita TODAS as ROMs na inicializacao. */
@@ -148,6 +249,7 @@ bool retro_environment_cb(unsigned cmd, void *data) {
 bool init_core(const char* core_path) {
     if(!core_path || !core_path[0]) return false;
     if(core_dll) close_core();
+    clear_option_defaults();
     capacidades = (CoreCapabilities){0};
     precisa_caminho_completo = false;
     core_inicializado = false;
@@ -390,6 +492,7 @@ void close_core(void) {
     if (core_inicializado && core_deinit && core_dll) core_deinit();
     if (core_dll) FreeLibrary(core_dll);
     core_dll = NULL;
+    clear_option_defaults();
     core_inicializado = false;
     nome_core_atual[0]='\0';
     caminho_core_atual[0]='\0';

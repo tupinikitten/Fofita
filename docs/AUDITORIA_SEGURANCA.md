@@ -200,3 +200,11 @@ CI anterior 47457889642 aprovada. Remover abertura do menu rápido por Y durante
 - AUD-PERF: comparação constante por evento, sem alocação.
 - AUD-PRIV: sem novos dados, rede ou logs.
 - AUD-GATE: revisão no mesmo commit; testar Y em jogo, Guide/Tab, retorno e regressões. Nenhum core externo executado ou publicado.
+
+### Revisao incremental — 04/12/2026 — opções Libretro, protocolo legado
+
+CI anterior (a024a2b) execução 47460227911 concluída com sucesso. Implementar somente negociação v0: SET_VARIABLES, GET_VARIABLE, GET_VARIABLE_UPDATE e GET_CORE_OPTIONS_VERSION=0. Copiar chaves/defaults em tabelas estáticas com limite de 255 opções mais terminador, chaves <128 bytes, valores <256 bytes e declaração <16 KiB. Rejeitar duplicatas, alternativas vazias, chaves inválidas, contagem alterada e lista sem terminador no limite; registro inválido preserva defaults ativos. Limpar ao iniciar/fechar core. Nenhum suporte v1/v2, interface de edição, persistência ou alteração dinâmica nesta etapa. O core nativo continua dentro do processo; limites não protegem contra ponteiros arbitrários maliciosos. Revisado libretro.h e upstream melonDS DS v1.4.0: rede indireta é default em builds com networking; não executar DS até negociar e confirmar configuração offline, software e demais requisitos. Nenhuma política de isolamento de rede implementada.
+
+- AUD-PERF: duas tabelas estáticas limitadas a cerca de 192 KiB no total; consulta linear, sem nova alocação; custo real não medido.
+- AUD-PRIV: sem persistência de opções, novos logs ou interfaces de rede; defaults de cores não garantem privacidade, validação offline pendente.
+- AUD-GATE: testes de negociação, cópia, duplicata, formato, ausência, reset e versão não suportada adicionados; CI e execução local pendentes. Nenhuma DLL externa incorporada ou executada; manter distribuição bloqueada.
