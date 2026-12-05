@@ -32,6 +32,15 @@ int main(int argc, char **argv) {
     assert(!input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_X,0,0));
     assert(!input_n64_cbutton(RETRO_DEVICE_ID_JOYPAD_B,32767,32767));
 
+    Sint16 pos=0;
+    assert(input_pointer_axis(100,100,257,&pos) && pos==-32767);
+    assert(input_pointer_axis(228,100,257,&pos) && pos==0);
+    assert(input_pointer_axis(356,100,257,&pos) && pos==32767);
+    assert(!input_pointer_axis(99,100,257,&pos));
+    assert(!input_pointer_axis(357,100,257,&pos));
+    assert(!input_pointer_axis(100,100,1,&pos));
+    assert(!input_pointer_axis(100,100,257,NULL));
+
     /* B nunca fecha o jogo, mesmo quando os modificadores estao ativos. */
     assert(!input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_B,false,false));
     assert(!input_gamepad_exit_combo(true,SDL_CONTROLLER_BUTTON_B,true,true));

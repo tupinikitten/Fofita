@@ -5,9 +5,11 @@
 #include "input_rules.h"
 #include "input_bindings.h"
 #include "input_latch.h"
+#include "video_audio.h"
 
 extern bool em_menu;
-static bool n64_profile;
+static bool n64_profile, ds_profile;
+void input_set_ds_profile(bool enabled) { ds_profile=enabled; }
 void input_set_n64_profile(bool enabled) { n64_profile=enabled; } 
 
 void retro_input_poll_cb(void) {
@@ -30,6 +32,26 @@ static SDL_GameController *first_gamepad(void) {
 
 int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if(em_menu || port!=0) return 0;
+    if(device==RETRO_DEVICE_POINTER) {
+        if(!ds_profile || index!=0 || !window || SDL_GetMouseFocus()!=window)
+            return 0;
+        SDL_Rect rect;
+        int mx,my,ww=0,wh=0,rw=0,rh=0;
+        Uint32 buttons=SDL_GetMouseState(&mx,&my);
+        SDL_GetWindowSize(window,&ww,&wh);
+        if(ww<=0 || wh<=0 || mx<0 || my<0 || mx>=ww || my>=wh ||
+           !game_video_rect(&rect) ||
+           SDL_GetRendererOutputSize(renderer,&rw,&rh)!=0 || rw<=0 || rh<=0) return 0;
+        Sint16 x,y;
+        if(!input_pointer_axis((int)((int64_t)mx*rw/ww),rect.x,rect.w,&x) ||
+           !input_pointer_axis((int)((int64_t)my*rh/wh),rect.y,rect.h,&y)) return 0;
+        switch(id) {
+        case RETRO_DEVICE_ID_POINTER_X: return x;
+        case RETRO_DEVICE_ID_POINTER_Y: return y;
+        case RETRO_DEVICE_ID_POINTER_PRESSED: return (buttons & SDL_BUTTON_LMASK)!=0;
+        default: return 0;
+        }
+    }
     if(device==RETRO_DEVICE_ANALOG) {
         if((index!=RETRO_DEVICE_INDEX_ANALOG_LEFT &&
             index!=RETRO_DEVICE_INDEX_ANALOG_RIGHT) ||

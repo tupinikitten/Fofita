@@ -72,31 +72,8 @@ static void aviso_savestate(const char *texto) {
 static void desenhar_jogo_com_proporcao(void) {
     if (!textura_jogo) return;
 
-    int janela_w = 0, janela_h = 0;
-    int jogo_w = 0, jogo_h = 0;
-    SDL_GetRendererOutputSize(renderer, &janela_w, &janela_h);
-    SDL_QueryTexture(textura_jogo, NULL, NULL, &jogo_w, &jogo_h);
-
-    if (janela_w <= 0 || janela_h <= 0 || jogo_w <= 0 || jogo_h <= 0)
-        return;
-
-    float proporcao = proporcao_video > 0.0f
-        ? proporcao_video
-        : (float)jogo_w / (float)jogo_h;
-    int destino_w = janela_w;
-    int destino_h = (int)(destino_w / proporcao + 0.5f);
-
-    if (destino_h > janela_h) {
-        destino_h = janela_h;
-        destino_w = (int)(destino_h * proporcao + 0.5f);
-    }
-    SDL_Rect destino = {
-        (janela_w - destino_w) / 2,
-        (janela_h - destino_h) / 2,
-        destino_w,
-        destino_h
-    };
-
+    SDL_Rect destino;
+    if(!game_video_rect(&destino)) return;
     SDL_RenderCopy(renderer, textura_jogo, NULL, &destino);
 }
 

@@ -232,6 +232,7 @@ bool init_core(const char* core_path) {
     for(const char *p=core_path; *p; ++p)
         if(*p=='/' || *p=='\\') input_basename=p+1;
     input_set_n64_profile(strcmp(input_basename,"n64emu_libretro.dll")==0);
+    input_set_ds_profile(strcmp(input_basename,"melondsds_libretro.dll")==0);
     core_set_input_state(retro_input_state_cb);
 
     core_init();
@@ -407,6 +408,7 @@ void close_core(void) {
     core_set_input_poll = NULL;
     core_set_input_state = NULL;
     input_set_n64_profile(false);
+    input_set_ds_profile(false);
     api_serialize_size = NULL;
     api_serialize = NULL;
     api_unserialize = NULL;

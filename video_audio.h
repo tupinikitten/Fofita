@@ -24,6 +24,7 @@ void configurar_video_menu(void);
 void configurar_video_jogo(void);
 void atualizar_video_redimensionado(void);
 void obter_tamanho_ui(int *w, int *h);
+bool game_video_rect(SDL_Rect *out);
 
 bool init_video_audio(void);
 void fechar_video_audio(void);

@@ -184,3 +184,11 @@ Mapeamento consultado em mlcodewerks/n64emu src/core/input.c (main, não comprov
 - AUD-PERF: consultas SDL por callback, sem alocação nova; custo não medido.
 - AUD-PRIV: sem novos dados, rede, logs ou privilégios.
 - AUD-GATE: revisão no mesmo commit, testes e stub do loader atualizados; não declarar emulação validada; nenhum binário externo executado ou publicado.
+
+### Revisao incremental — 04/12/2026 — ponteiro inicial DS
+
+CI perfil N64 47457232784 aprovada. Consultado upstream melonDS DS v1.4.0 src/libretro/input/pointer.cpp: modo Pointer/Auto usa posição normalizada e estado pressionado. Implementar ponteiro de mouse na porta 0 apenas para basename melondsds_libretro.dll, desativado ao fechar; mesma área de renderização para desenhar e converter coordenadas, compensando escala janela/renderer. Ignorar barras, foco externo e índices inválidos; conversão inteira 64 bits para [-32767,32767]. O core decide qual tela aceita toque; não assumir divisão fixa. Sem suporte dedicado a dedo, layout configurável ou opção de toque negociada ainda. Testes de limites e centro adicionados; CI e interação real pendentes. Detectado conflito preexistente Y físico/menu rápido, a tratar separadamente.
+
+- AUD-PERF: cálculo pequeno por consulta, sem alocação; latência não medida.
+- AUD-PRIV: posição local apenas durante jogo, sem armazenamento, rede ou microfone.
+- AUD-GATE: revisão no mesmo commit, testes negativos e stub atualizados; verificar regressão de proporção em outros consoles e toque após pausa. Nenhuma DLL externa executada ou publicada.

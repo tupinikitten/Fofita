@@ -3,6 +3,7 @@
 #include <SDL2/SDL_image.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -173,4 +174,19 @@ void retro_audio_sample_cb(int16_t left, int16_t right) {
 size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames) {
     SDL_QueueAudio(dispositivo_audio, data, frames * 2 * sizeof(int16_t));
     return frames;
+}
+bool game_video_rect(SDL_Rect *out) {
+    if(!out || !renderer || !textura_jogo) return false;
+    int w=0,h=0,tw=0,th=0;
+    if(SDL_GetRendererOutputSize(renderer,&w,&h)!=0 ||
+       SDL_QueryTexture(textura_jogo,NULL,NULL,&tw,&th)!=0 ||
+       w<=0 || h<=0 || tw<=0 || th<=0) return false;
+    double aspect=proporcao_video>0 && isfinite(proporcao_video)?
+        proporcao_video:(double)tw/th;
+    int dw=w,dh=h;
+    if((double)w/h>aspect) dw=(int)(h*aspect+0.5);
+    else dh=(int)(w/aspect+0.5);
+    if(dw<1 || dh<1 || dw>w || dh>h) return false;
+    *out=(SDL_Rect){(w-dw)/2,(h-dh)/2,dw,dh};
+    return true;
 }

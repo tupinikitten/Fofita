@@ -26,6 +26,7 @@ size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames) {
 }
 void retro_input_poll_cb(void) {}
 void input_set_n64_profile(bool enabled) { (void)enabled; }
+void input_set_ds_profile(bool enabled) { (void)enabled; }
 int16_t retro_input_state_cb(unsigned port, unsigned device,
                              unsigned index, unsigned id) {
     (void)port; (void)device; (void)index; (void)id;

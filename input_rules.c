@@ -33,3 +33,11 @@ bool input_n64_cbutton(unsigned id, Sint16 x, Sint16 y) {
     default: return false;
     }
 }
+
+bool input_pointer_axis(int pixel, int origin, int extent, Sint16 *out) {
+    if(!out || extent<2) return false;
+    int64_t offset=(int64_t)pixel-origin;
+    if(offset<0 || offset>=extent) return false;
+    *out=(Sint16)(offset*65534/(extent-1)-32767);
+    return true;
+}
