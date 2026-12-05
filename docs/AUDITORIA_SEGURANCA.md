@@ -155,3 +155,9 @@ Apenas o rótulo da primeira variante GBC no editor muda de "GBC fiel" para "GBC
 - AUD-PERF: sem alteração de runtime além de uma constante de texto.
 - AUD-PRIV: sem novos dados, logs, rede ou acesso a arquivos.
 - AUD-GATE: mudança de texto, não compilada nem executada neste ambiente; CI pendente. Persiste a pendência de validação visual dos controles GBC relatada na revisão anterior: o mantenedor reportou que os sliders e variantes não alteram a imagem, causa ainda não confirmada.
+
+### Revisao incremental — 05/12/2026 — sensibilidade dos controles GBC
+Após teste do mantenedor com todos os controles em 100% (efeito visível, porém fraco) e correção de cor considerada imprecisa, shaders/fofita_gbc/gbc.slang ampliou os extremos: luz ambiente 0.55–1.45 (claros) e 0.5–1.5 (escuros); translucidez com curva (0.5 mantém 28%, 1.0 ≈ 79%); grade com curva (0.5 inalterado, 1.0 ≈ 1.33x); matriz de cor própria mais forte em 100% (linhas somam 1) com leve dessaturação proporcional. Padrões 0.50/0.50/0.50 permanecem equivalentes ao ajuste anterior; correção de cor padrão (0.75) muda por usar matriz mais forte.
+- AUD-PERF: mesma passada única; acréscimo de uma mistura e duas funções `pow`/aritmética por fragmento; custo de GPU não medido.
+- AUD-PRIV: sem novos dados, logs, rede ou acesso a arquivos.
+- AUD-GATE: shader não compilado nem executado aqui (sem validador GLSL ou GPU) e aparência não inspecionada; valores e matriz experimentais, sem calibração contra captura de hardware real. O CI não valida qualidade visual nem substitui auditoria de segurança.
