@@ -1,5 +1,6 @@
 #include "ui_quick_menu.h"
 #include "game_session.h"
+#include "libretro_core.h"
 #include "ui_text.h"
 #include "video_audio.h"
 #include "ui_overlay_palette.h"
@@ -8,7 +9,10 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE };
+enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE, QUICK_CONSOLE };
+static int layout_choice;
+static const char *const layout_labels[]={"Vertical","Vertical invertido","Horizontal","Horizontal invertido","Tela superior","Tela inferior","Hibrido superior","Hibrido inferior"};
+static int main_count(void) { return core_ds_layout_mask()?5:4; }
 static bool opened=false;
 static int page=QUICK_MAIN;
 static int main_choice=0;
@@ -114,20 +118,29 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
     bool accept=key==SDLK_RETURN || key==SDLK_KP_ENTER || key==SDLK_x || key==SDLK_SPACE;
     if(key==SDLK_ESCAPE || key==SDLK_BACKSPACE) {
         if(page==QUICK_OVERWRITE) page=QUICK_SLOTS;
-        else if(page==QUICK_SLOTS) page=QUICK_MAIN;
+        else if(page==QUICK_SLOTS || page==QUICK_CONSOLE) page=QUICK_MAIN;
         else { ui_quick_menu_close(); return UI_QUICK_RESUME; }
         say("");
         return UI_QUICK_NONE;
     }
     if(page==QUICK_MAIN) {
-        if(key==SDLK_UP) main_choice=(main_choice+3)%4;
-        if(key==SDLK_DOWN) main_choice=(main_choice+1)%4;
+        int count=main_count();
+        if(main_choice>=count) main_choice=count-1;
+        if(key==SDLK_UP) main_choice=(main_choice+count-1)%count;
+        if(key==SDLK_DOWN) main_choice=(main_choice+1)%count;
         if(!accept) return UI_QUICK_NONE;
         if(main_choice==0) {
             ui_quick_menu_close();
             return UI_QUICK_RESUME;
         }
-        if(main_choice==3) {
+        if(main_choice==3 && count==5) {
+            layout_choice=core_ds_layout_current();
+            if(layout_choice<0 || layout_choice>=8) { say("Layouts indisponiveis"); return UI_QUICK_NONE; }
+            page=QUICK_CONSOLE;
+            say("");
+            return UI_QUICK_NONE;
+        }
+        if(main_choice==count-1) {
             ui_quick_menu_close();
             return UI_QUICK_DASHBOARD;
         }
@@ -140,6 +153,24 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
         page=QUICK_SLOTS;
         scan_slots();
         say("");
+        return UI_QUICK_NONE;
+    }
+    if(page==QUICK_CONSOLE) {
+        unsigned mask=core_ds_layout_mask();
+        if(!mask) { page=QUICK_MAIN; main_choice=0; say("Layouts indisponiveis"); return UI_QUICK_NONE; }
+        int step=(key==SDLK_LEFT || key==SDLK_UP)?-1:(key==SDLK_RIGHT || key==SDLK_DOWN)?1:0;
+        if(step) {
+            for(int i=0;i<8;++i) {
+                layout_choice=(layout_choice+8+step)%8;
+                if(mask&(1u<<layout_choice)) break;
+            }
+            say("");
+        }
+        if(accept) {
+            if(core_ds_layout_set((unsigned)layout_choice))
+                say("Layout salvo; aplicado ao continuar");
+            else say("Nao foi possivel salvar o layout");
+        }
         return UI_QUICK_NONE;
     }
     if(page==QUICK_SLOTS) {
@@ -176,8 +207,8 @@ static void tray(SDL_Renderer *r,int cx,int cy,SDL_Color c) {
     bar(r,cx+7,cy+4,3,8,c);
 }
 static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
-    static const char *const names[]={NULL,"save","download","exit"};
-    if(kind>0 && kind<4 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
+    static const char *const names[]={NULL,"save","download","exit","settings-sliders"};
+    if(kind>0 && kind<5 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
     switch(kind) {
     case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
     case 1:
@@ -189,6 +220,12 @@ static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
         bar(r,cx-1,cy-1,3,11,c);
         ui_shapes_triangle(r,cx-7,cy-1,cx+7,cy-1,cx,cy-9,c);
         tray(r,cx,cy,c);
+        break;
+    case 4:
+        for(int k=-1;k<=1;++k) {
+            bar(r,cx-10,cy+k*7,21,2,c);
+            bar(r,cx+k*5-1,cy+k*7-3,4,8,c);
+        }
         break;
     default:
         bar(r,cx-2,cy-1,11,3,c);
@@ -246,26 +283,45 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             ui_shapes_triangle(r,356,142,356,158,346,150,theme.text);
         head_x=392;
     }
-    txt(page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
-    txt(page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
+    txt(page==QUICK_CONSOLE?"Configuracoes":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
+    txt(page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
     pill(r,box.x+box.w-28,126,"Pausado",theme.selected,theme.accent,theme.text);
 
     if(page==QUICK_MAIN) {
-        const char *options[]={"Continuar jogando","Salvar estado","Carregar estado","Voltar ao Dashboard"};
-        for(int i=0;i<4;i++) {
-            SDL_Rect row={328,214+i*82,624,72};
+        const char *options[]={"Continuar jogando","Salvar estado","Carregar estado","Configuracoes do console","Voltar ao Dashboard"};
+        int count=main_count();
+        for(int i=0;i<count;i++) {
+            SDL_Rect row={328,214+i*(count==5?66:82),624,count==5?58:72};
+            int kind=(i==count-1)?3:(i==3?4:i);
             bool on=i==main_choice;
             ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
             if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
             int cy=row.y+row.h/2;
             ui_shapes_rounded(r,(SDL_Rect){row.x+16,cy-20,40,40},20,on?theme.accent:theme.panel,0);
-            glyph(r,i,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
-            txt(options[i],row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
+            glyph(r,kind,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
+            txt(options[(i==count-1)?4:i],row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
             if(on && !ui_shapes_icon(r,"angle-small-right",(SDL_Rect){row.x+row.w-48,cy-16,32,32},theme.accent))
                 ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
         }
         const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Guide","Fechar"}};
         hints(r,330,568,keys,4,theme);
+    } else if(page==QUICK_CONSOLE) {
+        unsigned mask=core_ds_layout_mask();
+        int current=core_ds_layout_current();
+        int shown=0;
+        for(int i=0;i<8;++i) {
+            if(!(mask&(1u<<i))) continue;
+            SDL_Rect tile={328+(shown%2)*318,214+(shown/2)*82,306,72};
+            ++shown;
+            bool on=i==layout_choice;
+            ui_shapes_rounded(r,tile,18,on?theme.selected:theme.tile,0);
+            if(on) ui_shapes_rounded(r,tile,18,theme.accent,2);
+            txt(layout_labels[i],tile.x+14,tile.y+12,2,theme.text);
+            if(i==current) txt("Atual",tile.x+14,tile.y+44,1,theme.accent);
+        }
+        if(!shown) txt("Layouts indisponiveis",328,240,2,theme.muted);
+        const char *const keys[][2]={{"@arrows-leftright","Escolher"},{"A/Enter","Aplicar"},{"B/Esc","Voltar"}};
+        hints(r,330,568,keys,3,theme);
     } else {
         for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
             int x=328+(int)(i-1)*220;

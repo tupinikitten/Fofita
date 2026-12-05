@@ -248,3 +248,11 @@ CI 47541015832: quality-gate aprovado, Windows falhou em tests/test_core_paths.c
 - AUD-PERF: escrita de 12 bytes somente na alteração explícita, sem I/O por frame.
 - AUD-PRIV: nenhum dado novo, caminho pessoal ou log; sem rede.
 - AUD-GATE: não contornar teste, registrar falha e corrigir; distribuição bloqueada, nenhuma DLL externa executada.
+
+### Revisao incremental — 05/12/2026 — configurações no Menu Rápido existente
+
+CI correção persistência 47541371764 aprovada. Ampliar ui_quick_menu.c existente, mantendo quatro itens e geometria nos demais cores; quinto item Configuracoes do console somente quando API DS anuncia layout. Submenu usa paleta adaptativa, ícone existente settings-sliders e até oito tiles textuais; navegação circular somente por alternativas aceitas, confirmação chama API persistente, B/Esc retorna, feedback de falha sem alterar layout. Aplicação pelo core ao retomar, sem executar frames durante pausa. Savestates e Dashboard preservados. Não adicionar assets nem alterar Visual Engine. CI nova e teste visual/manual pendentes; não há teste automatizado específico da navegação nesta rodada. Prévia gráfica dos layouts é etapa posterior.
+
+- AUD-PERF: até oito tiles, sem novas texturas ou I/O por frame; latência não medida.
+- AUD-PRIV: somente preferência local já existente; sem rede ou microfone.
+- AUD-GATE: revisão no mesmo commit, preservar testes e bloqueio de distribuição; nenhuma DLL externa executada.
