@@ -28,7 +28,33 @@ int main(void) {
     assert(strcmp(saves,"b1-test-dirs/saves")==0);
     assert(strcmp(states,"b1-test-dirs/states")==0);
     assert(core_paths_init(root)); /* repetir nao apaga os diretorios */
+    unsigned layout=99;
+    assert(!core_paths_ds_layout_load(&layout) && layout==99);
+    assert(!core_paths_ds_layout_save(8));
+    assert(core_paths_ds_layout_save(2));
+    assert(core_paths_ds_layout_load(&layout) && layout==2);
+    assert(core_paths_ds_layout_save(7));
+    assert(core_paths_ds_layout_load(&layout) && layout==7);
+    const char *cfg="b1-test-dirs/console_configs/melondsds.cfg";
+    const char *tmp="b1-test-dirs/console_configs/melondsds.cfg.tmp";
+    FILE *f=fopen(tmp,"wb");
+    assert(f && fclose(f)==0);
+    assert(!core_paths_ds_layout_save(1));
+    assert(core_paths_ds_layout_load(&layout) && layout==7);
+    assert(remove(tmp)==0);
+    f=fopen(cfg,"wb");
+    assert(f);
+    assert(fputs("v1\nlayout=9\n",f)>=0 && fclose(f)==0);
+    assert(!core_paths_ds_layout_load(&layout) && layout==7);
+    f=fopen(cfg,"wb");
+    assert(f);
+    assert(fputs("v1\nlayout=2\nextra",f)>=0 && fclose(f)==0);
+    assert(!core_paths_ds_layout_load(&layout));
+    assert(remove(cfg)==0);
+    assert(TEST_RMDIR("b1-test-dirs/console_configs")==0);
     core_paths_clear();
+    assert(!core_paths_ds_layout_save(0));
+    assert(!core_paths_ds_layout_load(&layout));
     assert(!core_paths_system_dir() && !core_paths_save_dir() &&
            !core_paths_state_dir());
     assert(!core_paths_init(NULL));

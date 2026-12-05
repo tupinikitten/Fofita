@@ -10,5 +10,8 @@ const char *core_paths_system_dir(void);
 const char *core_paths_save_dir(void);
 const char *core_paths_state_dir(void);
 void core_paths_clear(void);
+/* Preferencia local DS, indice estavel 0..7; saida intacta em falha. */
+bool core_paths_ds_layout_load(unsigned *index);
+bool core_paths_ds_layout_save(unsigned index);
 
 #endif

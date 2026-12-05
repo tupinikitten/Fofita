@@ -324,6 +324,8 @@ bool core_ds_layout_set(unsigned index) {
     if(index==ds_layout_index) return true;
     for(size_t i=0;i<option_count;++i) {
         if(strcmp(option_defaults[i].key,DS_LAYOUT_KEY)!=0) continue;
+        /* Se houver sessao real, gravar antes de alterar valor ativo. */
+        if(core_dll && !core_paths_ds_layout_save(index)) return false;
         strcpy(option_defaults[i].value,ds_layouts[index]);
         ds_layout_index=index;
         options_changed=true;
@@ -505,6 +507,19 @@ bool init_core(const char* core_path) {
         if(*p=='/' || *p=='\\') profile_name=p+1;
     core_options_select_profile(_stricmp(profile_name,"melondsds_libretro.dll")==0);
     core_set_environment(retro_environment_cb);
+    /* Preferencia so aplicada apos negociar alternativas e antes do init.
+       Arquivo invalido/incompativel nunca impede o layout padrao. */
+    unsigned stored_layout;
+    if(ds_options_profile && core_paths_ds_layout_load(&stored_layout) &&
+       (core_ds_layout_mask() & (1u<<stored_layout))) {
+        for(size_t i=0;i<option_count;++i)
+            if(strcmp(option_defaults[i].key,DS_LAYOUT_KEY)==0) {
+                strcpy(option_defaults[i].value,ds_layouts[stored_layout]);
+                ds_layout_index=stored_layout;
+                options_changed=true;
+                break;
+            }
+    }
     if(!ds_policy_ready()) {
         fprintf(stderr,"Erro: opcoes obrigatorias do DS nao negociadas.\n");
         close_core();

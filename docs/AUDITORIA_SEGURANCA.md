@@ -232,3 +232,11 @@ CI anterior 47528905481 aprovada. API estreita core_ds_layout_mask/current/set p
 - AUD-PERF: máscara de bits e strings limitadas; sem alocação adicional; latência não medida.
 - AUD-PRIV: sem arquivos, rede, dados pessoais ou permissões adicionais; configuração offline não é sandbox.
 - AUD-GATE: revisão e testes no mesmo commit, preservar demais consoles; nenhuma DLL externa executada ou publicada.
+
+### Revisao incremental — 05/12/2026 — persistência de layout DS
+
+CI anterior 47537933757 aprovada. Reutilizar SDL_GetPrefPath via core_paths, diretório opcional console_configs, arquivo melondsds.cfg com formato v1 estrito de 12 bytes e índice estável 0..7. Gravação temporária exclusiva e substituição por MoveFileExA/rename; falha preserva configuração ativa e anterior. Carregar após negociação e antes de retro_init, somente se máscara permite; inválido/ausente/incompatível mantém vertical sem regravar. Testes de ida/volta, substituição, temporário ocupado, formato inválido, dados extras, ausência e limpeza; teste integrado com DLL real e CI pendentes. Não alterar menu nesta etapa. Diretório local confiável do usuário, sem garantia contra manipulação de diretórios por outro processo com mesmas permissões; temporário órfão bloqueia gravação até triagem.
+
+- AUD-PERF: leitura limitada a 16 bytes na inicialização, gravação somente por alteração explícita; sem I/O por frame.
+- AUD-PRIV: arquivo contém somente índice de layout, não ROM, nome, caminho, rede ou microfone; sem logs pessoais.
+- AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada ou publicada; manter distribuição bloqueada.
