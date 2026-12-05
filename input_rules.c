@@ -73,3 +73,11 @@ int input_layout_grid_move(unsigned mask,int current,SDL_Keycode key) {
     }
     return items[next];
 }
+
+/* Teclado digital em eixo nativo; teclas opostas neutralizam o eixo. */
+Sint16 input_keyboard_analog(bool negative,bool positive,Sint16 physical) {
+    if(negative && positive) return 0;
+    if(negative) return -32768;
+    if(positive) return 32767;
+    return physical;
+}

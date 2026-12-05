@@ -30,6 +30,14 @@ static SDL_GameController *first_gamepad(void) {
     return pad;
 }
 
+static bool keyboard_action(InputBindAction action) {
+    if(!window || SDL_GetKeyboardFocus()!=window) return false;
+    const Uint8 *keyboard=SDL_GetKeyboardState(NULL);
+    SDL_Scancode scancode=input_bindings_keyboard(action);
+    if(scancode<=SDL_SCANCODE_UNKNOWN || scancode>=SDL_NUM_SCANCODES) return false;
+    return (keyboard && keyboard[scancode]) || input_latch_key(scancode);
+}
+
 int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if(em_menu || port!=0) return 0;
     if(device==RETRO_DEVICE_POINTER) {
@@ -58,13 +66,19 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
            (id!=RETRO_DEVICE_ID_ANALOG_X && id!=RETRO_DEVICE_ID_ANALOG_Y))
             return 0;
         SDL_GameController *pad=first_gamepad();
-        if(!pad) return 0;
         SDL_GameControllerAxis axis;
         if(index==RETRO_DEVICE_INDEX_ANALOG_LEFT)
             axis=id==RETRO_DEVICE_ID_ANALOG_X?SDL_CONTROLLER_AXIS_LEFTX:SDL_CONTROLLER_AXIS_LEFTY;
         else
             axis=id==RETRO_DEVICE_ID_ANALOG_X?SDL_CONTROLLER_AXIS_RIGHTX:SDL_CONTROLLER_AXIS_RIGHTY;
-        return input_analog_axis(SDL_GameControllerGetAxis(pad,axis));
+        Sint16 physical=pad?input_analog_axis(SDL_GameControllerGetAxis(pad,axis)):0;
+        if(n64_profile && index==RETRO_DEVICE_INDEX_ANALOG_LEFT) {
+            bool horizontal=id==RETRO_DEVICE_ID_ANALOG_X;
+            bool negative=keyboard_action(horizontal?INPUT_BIND_LEFT:INPUT_BIND_UP);
+            bool positive=keyboard_action(horizontal?INPUT_BIND_RIGHT:INPUT_BIND_DOWN);
+            return input_keyboard_analog(negative,positive,physical);
+        }
+        return physical;
     }
     if(device!=RETRO_DEVICE_JOYPAD || index!=0) return 0;
 
@@ -104,11 +118,10 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
         if(id==ids[a]) { action=a; break; }
     if(action<0) return 0;
 
-    const Uint8 *keyboard=SDL_GetKeyboardState(NULL);
-    SDL_Scancode scancode=input_bindings_keyboard((InputBindAction)action);
-    if(keyboard && scancode>SDL_SCANCODE_UNKNOWN && scancode<SDL_NUM_SCANCODES &&
-       keyboard[scancode]) return 1;
-    if(input_latch_key(scancode)) return 1;
+    /* No N64 as setas do teclado representam o stick; o D-pad fisico
+       continua independente. Nao enviar os mesmos eventos duas vezes. */
+    if(!(n64_profile && action>=INPUT_BIND_UP && action<=INPUT_BIND_RIGHT) &&
+       keyboard_action((InputBindAction)action)) return 1;
 
     SDL_GameController *pad=first_gamepad();
     if(!pad) return 0;

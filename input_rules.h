@@ -13,6 +13,7 @@ bool input_pointer_axis(int pixel, int origin, int extent, Sint16 *out);
 /* Deadzone independente do D-pad virtual; preserva alcance int16 completo. */
 #define FOFITA_ANALOG_DEADZONE 4096
 Sint16 input_analog_axis(Sint16 axis);
+Sint16 input_keyboard_analog(bool negative,bool positive,Sint16 physical);
 
 /* B e um botao do JOGO, nao atalho do dashboard. Sair usando Back+Start.
    O teclado preserva ESC/Espaco como atalhos de retorno. */

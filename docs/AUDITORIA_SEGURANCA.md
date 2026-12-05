@@ -288,3 +288,11 @@ Relato manual da mantenedora no build beac5e4: SNES/GBA/N64 abrem ROMs mas áudi
 - AUD-PERF: temporização por deadline, sem VSync redundante; fila limitada, espera final pode consumir CPU, medir em Windows.
 - AUD-PRIV: log apenas FPS/Hz, sem ROM, caminhos, rede ou dados pessoais.
 - AUD-GATE: revisão no mesmo commit, preservar testes; distribuição bloqueada, nenhum core externo executado nesta rodada.
+
+### Revisao incremental — 05/12/2026 — teclado analógico N64
+
+CI AV 47564947066 aprovada. Relato de direcionais N64 sem movimento: callback ANALOG retornava zero sem controle físico. Converter ações direcionais remapeadas do teclado em eixos do stick esquerdo somente no perfil N64; respeitar latch e foco SDL, teclas opostas neutralizam, teclado ativo tem prioridade sobre eixo físico. D-pad físico independente, não duplicar setas no D-pad virtual N64. Demais perfis preservam mapeamento digital; leitura de teclado agora exige foco. Oito asserts da regra pura, CI pendente. Teste físico e jogo real pendentes; não há teclado dedicado ao D-pad N64 ou C/Z nesta etapa. DS init permanece separado.
+
+- AUD-PERF: consultas limitadas a duas ações por eixo, sem alocação ou I/O; latência real não medida.
+- AUD-PRIV: entradas locais apenas, sem registro, rede ou privilégios adicionais.
+- AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada ou publicada, distribuição bloqueada.

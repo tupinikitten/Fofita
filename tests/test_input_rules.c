@@ -15,6 +15,14 @@ int main(int argc, char **argv) {
     assert(!input_stick_direction(-20000,true));
     assert(!input_stick_direction(20000,false));
 
+    assert(input_keyboard_analog(false,false,0)==0);
+    assert(input_keyboard_analog(false,false,12345)==12345);
+    assert(input_keyboard_analog(false,false,-12345)==-12345);
+    assert(input_keyboard_analog(true,false,0)==-32768);
+    assert(input_keyboard_analog(false,true,0)==32767);
+    assert(input_keyboard_analog(true,true,12345)==0);
+    assert(input_keyboard_analog(true,false,32767)==-32768);
+    assert(input_keyboard_analog(false,true,-32768)==32767);
     assert(input_analog_axis(0)==0);
     assert(input_analog_axis(4096)==0);
     assert(input_analog_axis(-4096)==0);
