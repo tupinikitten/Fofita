@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
+extern void core_options_select_profile(bool ds);
 #include "../libretro.h"
 #include "../video_audio.h"
 
@@ -108,6 +110,34 @@ int main(int argc, char **argv) {
     assert(query.value[0]=='a');
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2,NULL));
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+
+    core_options_select_profile(true);
+    struct retro_variable ds[]={
+        {"melonds_network_mode","Network; indirect|disabled"},
+        {"melonds_mic_input","Mic; microphone|silence"},
+        {"melonds_render_mode","Render; opengl|software"},
+        {"melonds_touch_mode","Touch; auto|touch"},
+        {"melonds_screen_layout1","Layout; left-right|top-bottom"},
+        {NULL,NULL}
+    };
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    const char *expected[]={"disabled","silence","software","touch","top-bottom"};
+    for(int i=0;i<5;++i) {
+        query.key=ds[i].key;
+        assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+        assert(strcmp(query.value,expected[i])==0);
+    }
+    ds[0].value="Network; indirect|direct";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    query.key=ds[0].key;
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(strcmp(query.value,"disabled")==0);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,NULL));
+    core_options_select_profile(false);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(strcmp(query.value,"indirect")==0);
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,NULL));
 
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_RGB565;
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,

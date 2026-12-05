@@ -110,6 +110,38 @@ typedef struct {
 static CoreOptionDefault option_defaults[CORE_OPTION_LIMIT];
 static CoreOptionDefault option_pending[CORE_OPTION_LIMIT];
 static size_t option_count;
+static bool ds_options_profile;
+static bool ds_policy_failed;
+static const struct { const char *key; const char *value; } ds_policy[]={
+    {"melonds_network_mode","disabled"},
+    {"melonds_mic_input","silence"},
+    {"melonds_render_mode","software"},
+    {"melonds_touch_mode","touch"},
+    {"melonds_screen_layout1","top-bottom"}
+};
+/* Chamado antes de retro_set_environment, nunca inferir pelo nome da ROM. */
+void core_options_select_profile(bool ds) {
+    ds_options_profile=ds;
+    ds_policy_failed=false;
+}
+static const char *policy_value(const char *key) {
+    if(ds_options_profile)
+        for(size_t i=0;i<sizeof(ds_policy)/sizeof(ds_policy[0]);++i)
+            if(strcmp(key,ds_policy[i].key)==0) return ds_policy[i].value;
+    return NULL;
+}
+static bool ds_policy_ready(void) {
+    if(!ds_options_profile) return true;
+    if(ds_policy_failed) return false;
+    for(size_t j=0;j<sizeof(ds_policy)/sizeof(ds_policy[0]);++j) {
+        bool found=false;
+        for(size_t i=0;i<option_count;++i)
+            if(strcmp(option_defaults[i].key,ds_policy[j].key)==0 &&
+               strcmp(option_defaults[i].value,ds_policy[j].value)==0) found=true;
+        if(!found) return false;
+    }
+    return true;
+}
 
 static size_t bounded_length(const char *s,size_t cap) {
     size_t n=0;
@@ -167,6 +199,22 @@ static bool register_legacy_options(const struct retro_variable *vars) {
             } else if(++part>=CORE_OPTION_VALUE_CAP) return false;
         }
         if(!part) return false;
+        const char *required=policy_value(var->key);
+        if(required) {
+            bool found=false;
+            size_t required_len=strlen(required);
+            const char *begin=first;
+            for(size_t i=0;i<=remaining;++i) {
+                if(i==remaining || first[i]=='|') {
+                    if((size_t)(first+i-begin)==required_len &&
+                       memcmp(begin,required,required_len)==0) found=true;
+                    if(i<remaining) begin=first+i+1;
+                }
+            }
+            if(!found) { ds_policy_failed=true; return false; }
+            first=required;
+            n=required_len;
+        }
         memcpy(option_pending[count].key,var->key,key_len+1);
         memcpy(option_pending[count].value,first,n);
         option_pending[count].value[n]='\0';
@@ -192,6 +240,15 @@ static bool stage_modern_option(size_t i,const char *key,
         if(strcmp(value,def)==0) found=true;
     }
     if(!found) return false;
+    const char *required=policy_value(key);
+    if(required) {
+        found=false;
+        for(size_t j=0;j<RETRO_NUM_CORE_OPTION_VALUES_MAX && values[j].value;++j)
+            if(strcmp(values[j].value,required)==0) found=true;
+        if(!found) { ds_policy_failed=true; return false; }
+        def=required;
+        n=strlen(required);
+    }
     memcpy(option_pending[i].key,key,k+1);
     memcpy(option_pending[i].value,def,n+1);
     return true;
@@ -390,7 +447,16 @@ bool init_core(const char* core_path) {
     api_cheat_reset = (void (*)(void))GetProcAddress(core_dll,"retro_cheat_reset");
     api_cheat_set = (void (*)(unsigned,bool,const char*))GetProcAddress(core_dll,"retro_cheat_set");
 
+    const char *profile_name=core_path;
+    for(const char *p=core_path; *p; ++p)
+        if(*p=='/' || *p=='\\') profile_name=p+1;
+    core_options_select_profile(_stricmp(profile_name,"melondsds_libretro.dll")==0);
     core_set_environment(retro_environment_cb);
+    if(!ds_policy_ready()) {
+        fprintf(stderr,"Erro: opcoes obrigatorias do DS nao negociadas.\n");
+        close_core();
+        return false;
+    }
     core_set_video(retro_video_refresh_cb);
     core_set_audio(retro_audio_sample_cb);
     core_set_audio_batch(retro_audio_sample_batch_cb);
@@ -404,6 +470,7 @@ bool init_core(const char* core_path) {
 
     core_init();
     core_inicializado = true;
+    if(!ds_policy_ready()) { close_core(); return false; }
     /* Para isolar saves por implementacao, nao por versao da DLL. */
     const char *basename=core_path;
     for(const char *p=core_path; *p; ++p)
@@ -418,6 +485,7 @@ bool load_game(const char* game_path) {
        jogo_carregado || !game_path || !game_path[0])
         return false;
 
+    if(!ds_policy_ready()) return false;
     if(!core_content_open(&conteudo,game_path,precisa_caminho_completo)) {
         fprintf(stderr,"Nao foi possivel abrir o arquivo do jogo.\n");
         return false;
@@ -434,6 +502,7 @@ bool load_game(const char* game_path) {
     }
 
     jogo_carregado = 1;
+    if(!ds_policy_ready()) { unload_game(); return false; }
     atualizar_capacidades();
     estado_tem_quadro=false;
 
@@ -465,7 +534,7 @@ bool load_game(const char* game_path) {
 }
 
 void run_core(void) {
-    if(!jogo_carregado || !core_run_ptr) return;
+    if(!jogo_carregado || !core_run_ptr || !ds_policy_ready()) return;
     core_run_ptr();
     if(!estado_tem_quadro) {
         estado_tem_quadro=true;
@@ -558,6 +627,7 @@ void close_core(void) {
     if (core_dll) FreeLibrary(core_dll);
     core_dll = NULL;
     clear_option_defaults();
+    core_options_select_profile(false);
     core_inicializado = false;
     nome_core_atual[0]='\0';
     caminho_core_atual[0]='\0';

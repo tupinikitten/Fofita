@@ -216,3 +216,11 @@ CI anterior 47460835370 concluída com sucesso. Adicionar registro de defaults v
 - AUD-PERF: reutiliza tabelas existentes, até 128 alternativas por definição; custo real não medido.
 - AUD-PRIV: sem novos logs, arquivos, rede ou permissões; defaults do core não são isolamento de rede.
 - AUD-GATE: revisão no mesmo commit, preservar testes; nenhuma DLL externa executada ou publicada; distribuição bloqueada.
+
+### Revisao incremental — 05/12/2026 — política inicial DS
+
+CI anterior 47527089330 aprovada. Perfil melondsds_libretro.dll selecionado antes de retro_set_environment; impor valores confirmados no upstream v1.4.0: rede disabled, microfone silence, render software, touch touch, layout top-bottom. Exigir alternativas anunciadas; rejeitar inicialização se qualquer uma das cinco opções estiver ausente ou incompatível (inclusive builds sem rede/render option, conservador nesta etapa). Verificar antes/depois de init/load e antes de executar frame. Política não equivale a sandbox, DLL já executa código no processo ao carregar; teste real offline e análise antimalware pendentes. Interface futura acordada: configurações por console no Menu Rápido, incluindo layout DS, sem alterar carrossel ou Visual Engine. Testes de v0, valores incompatíveis e isolamento de perfil adicionados; falta teste específico v2 da política e CI deste commit.
+
+- AUD-PERF: cinco buscas limitadas por frame, custo não medido; sem nova alocação.
+- AUD-PRIV: restringir rede emulada e microfone por opções, sem garantia de isolamento OS; sem novos logs pessoais ou permissões.
+- AUD-GATE: falha de negociação bloqueia execução do jogo; revisão no mesmo commit, CI pendente; nenhuma DLL externa executada ou publicada.
