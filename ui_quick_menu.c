@@ -267,6 +267,36 @@ static void dashed(SDL_Renderer *r,SDL_Rect b,SDL_Color c) {
         bar(r,b.x+b.w-2,y,2,8,c);
     }
 }
+/* Diagramas esquematicos: 1 = superior, 2 = inferior.
+   Sem capturar o jogo ou alocar texturas. Dimensoes locais <= 76x60. */
+static void layout_screen(SDL_Renderer *r,int x,int y,int w,int h,int screen,UiOverlayPalette t) {
+    SDL_Color ink=screen==1?t.text:t.accent;
+    ui_shapes_rounded(r,(SDL_Rect){x,y,w,h},3,t.panel,0);
+    ui_shapes_rounded(r,(SDL_Rect){x,y,w,h},3,ink,2);
+    ui_texto_desenhar_centro(screen==1?"1":"2",x+w/2,
+        y+(h-ui_texto_altura(1))/2,1,ink,(SDL_Color){0,0,0,0});
+}
+static void layout_preview(SDL_Renderer *r,int index,int x,int y,UiOverlayPalette t) {
+    switch(index) {
+    case 0: case 1:
+        layout_screen(r,x+20,y+2,36,26,index==0?1:2,t);
+        layout_screen(r,x+20,y+32,36,26,index==0?2:1,t);
+        break;
+    case 2: case 3:
+        layout_screen(r,x+1,y+17,36,26,index==2?1:2,t);
+        layout_screen(r,x+39,y+17,36,26,index==2?2:1,t);
+        break;
+    case 4: case 5:
+        layout_screen(r,x+6,y+6,64,48,index==4?1:2,t);
+        break;
+    case 6: case 7:
+        layout_screen(r,x,y+12,48,36,index==6?1:2,t);
+        layout_screen(r,x+52,y+10,24,18,1,t);
+        layout_screen(r,x+52,y+32,24,18,2,t);
+        break;
+    default: break;
+    }
+}
 void ui_quick_menu_draw(SDL_Renderer *r) {
     if(!opened || !r) return;
     UiOverlayPalette theme=ui_overlay_palette();
@@ -316,10 +346,14 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             bool on=i==layout_choice;
             ui_shapes_rounded(r,tile,18,on?theme.selected:theme.tile,0);
             if(on) ui_shapes_rounded(r,tile,18,theme.accent,2);
-            txt(layout_labels[i],tile.x+14,tile.y+12,2,theme.text);
-            if(i==current) txt("Atual",tile.x+14,tile.y+44,1,theme.accent);
+            layout_preview(r,i,tile.x+12,tile.y+6,theme);
+            const char *label=layout_labels[i];
+            int scale=ui_texto_largura(label,2)<=tile.w-112?2:1;
+            txt(label,tile.x+100,tile.y+13,scale,theme.text);
+            if(i==current) txt("Atual",tile.x+100,tile.y+44,1,theme.accent);
         }
         if(!shown) txt("Layouts indisponiveis",328,240,2,theme.muted);
+        else txt("1: tela superior   2: tela inferior",330,546,1,theme.muted);
         const char *const keys[][2]={{"@arrows-leftright","Escolher"},{"A/Enter","Aplicar"},{"B/Esc","Voltar"}};
         hints(r,330,568,keys,3,theme);
     } else {

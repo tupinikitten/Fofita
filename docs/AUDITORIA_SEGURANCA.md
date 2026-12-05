@@ -256,3 +256,11 @@ CI correção persistência 47541371764 aprovada. Ampliar ui_quick_menu.c existe
 - AUD-PERF: até oito tiles, sem novas texturas ou I/O por frame; latência não medida.
 - AUD-PRIV: somente preferência local já existente; sem rede ou microfone.
 - AUD-GATE: revisão no mesmo commit, preservar testes e bloqueio de distribuição; nenhuma DLL externa executada.
+
+### Revisao incremental — 05/12/2026 — diagramas de layout DS
+
+CI anterior 47542183698 aprovada. Acrescentar diagramas estáticos numerados (1 superior, 2 inferior) aos oito tiles existentes de configuração DS, usando primitivas SDL e paleta adaptativa, sem assets ou captura de jogo. Limitar desenho a 76x60 por tile, ajustar escala de texto conforme largura disponível. Híbridos representam foco e duas miniaturas, esquema não reproduz proporções/configuração real de gap ou modo de tela secundária. Preservar fluxo de navegação, confirmação e persistência. CI nova pendente, teste visual em Windows e navegação automatizada específica ainda pendentes; não executar DLL real nesta etapa.
+
+- AUD-PERF: até 24 retângulos de tela por quadro de overlay, sem novas texturas ou I/O; custo real não medido.
+- AUD-PRIV: diagramas não contêm ROM, screenshots, dados pessoais ou rede.
+- AUD-GATE: revisão no mesmo commit, testes existentes preservados; distribuição pública bloqueada.
