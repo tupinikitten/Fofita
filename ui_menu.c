@@ -157,7 +157,7 @@ static int efeito_total(void) { return efeito_nsliders()?efeito_idx_aplicar()+2:
 static int efeito_familia(void) { return efeito_lcd()?1:efeito_modo==SHADER_GBC_LCD?2:0; }
 static const char *const efeito_familias[]={"Nenhum","LCD","LCD GBC"};
 static const char *const efeito_variantes[]={"Original","Verde suave","Pocket","Verde classico"};
-static const char *const efeito_gbc_nomes[GBC_VARIANTES]={"GBC fiel","GBC nitido","GBC luz forte"};
+static const char *const efeito_gbc_nomes[GBC_VARIANTES]={"GBC classico","GBC nitido","GBC luz forte"};
 static const char *const efeito_gbc_sliders[4]={"Luz ambiente","Correcao de cor","Grade LCD","Translucidez"};
 static int efeito_ultimo_dmg=SHADER_DMG_ORIGINAL;
 static void efeito_selecionar_familia(int familia) {

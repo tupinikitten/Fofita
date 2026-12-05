@@ -149,3 +149,9 @@ Parametrização de shaders/fofita_gbc/gbc.slang (4 parâmetros `fofita_luz`, `f
 - AUD-PERF: shader continua em passada única, sem histórico, com uma matriz 3x3 e algumas multiplicações a mais por fragmento; sem novas texturas ou amostras. A prévia aplica e restaura os parâmetros somente quando há alteração e a cena de teste é desenhada em buffer fixo 160x144. Custo real de GPU não medido.
 - AUD-PRIV: sem novos dados pessoais, rede, caminhos ou logs de conteúdo; novas chaves de configuração só aceitam inteiros 0..100 (valores inválidos ignorados) e nomes de parâmetros são constantes do código.
 - AUD-GATE: testes de configuração GBC adicionados em tests/test_unit.c (padrões, limites, variante inválida, isolamento, ida e volta) e executados isoladamente com video_config.c; demais testes e testes do editor não foram compilados nem executados aqui (sem SDL2, GPU ou validador GLSL), apenas checagem de sintaxe com cabeçalhos substitutos. A matriz de cor é estimativa própria e os valores são experimentais; a aparência precisa de avaliação manual no Zelda DX. Aplicação dos parâmetros via librashader depende de validação em GPU. O CI valida build, testes e gate, não a qualidade visual, e não substitui auditoria de segurança.
+
+### Revisao incremental — 05/12/2026 — renomear variante GBC
+Apenas o rótulo da primeira variante GBC no editor muda de "GBC fiel" para "GBC classico" (ui_menu.c); a chave de configuração e os valores permanecem iguais.
+- AUD-PERF: sem alteração de runtime além de uma constante de texto.
+- AUD-PRIV: sem novos dados, logs, rede ou acesso a arquivos.
+- AUD-GATE: mudança de texto, não compilada nem executada neste ambiente; CI pendente. Persiste a pendência de validação visual dos controles GBC relatada na revisão anterior: o mantenedor reportou que os sliders e variantes não alteram a imagem, causa ainda não confirmada.
