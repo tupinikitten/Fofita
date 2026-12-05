@@ -208,3 +208,11 @@ CI anterior (a024a2b) execução 47460227911 concluída com sucesso. Implementar
 - AUD-PERF: duas tabelas estáticas limitadas a cerca de 192 KiB no total; consulta linear, sem nova alocação; custo real não medido.
 - AUD-PRIV: sem persistência de opções, novos logs ou interfaces de rede; defaults de cores não garantem privacidade, validação offline pendente.
 - AUD-GATE: testes de negociação, cópia, duplicata, formato, ausência, reset e versão não suportada adicionados; CI e execução local pendentes. Nenhuma DLL externa incorporada ou executada; manter distribuição bloqueada.
+
+### Revisao incremental — 05/12/2026 — defaults modernos Libretro
+
+CI anterior 47460835370 concluída com sucesso. Adicionar registro de defaults v1/v2 e variantes INTL usando definições US; anunciar versão 2, retornar false em SET_CORE_OPTIONS_V2 conforme semântica de categorias não suportadas. Validar chaves, valores e associação do default a alternativa anunciada, manter limite anterior e commit de tabela somente após registro válido. Não guardar ponteiros externos. Sem categorias, traduções, edição, persistência, visibilidade dinâmica ou política offline nesta etapa. Testes adicionados para v1/v2, INTL, defaults inválidos, preservação e limpeza; CI pendente. Não executar DS antes de política offline e validação de dependências.
+
+- AUD-PERF: reutiliza tabelas existentes, até 128 alternativas por definição; custo real não medido.
+- AUD-PRIV: sem novos logs, arquivos, rede ou permissões; defaults do core não são isolamento de rede.
+- AUD-GATE: revisão no mesmo commit, preservar testes; nenhuma DLL externa executada ou publicada; distribuição bloqueada.

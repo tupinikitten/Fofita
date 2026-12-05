@@ -97,7 +97,7 @@ static void atualizar_capacidades(void) {
 extern void retro_input_poll_cb(void);
 extern int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id);
 
-/* Primeira etapa de negociacao: defaults do protocolo legado (v0).
+/* Negociacao de defaults dos protocolos v0, v1 e v2.
    Copiar strings, nunca guardar ponteiros pertencentes ao core. */
 #define CORE_OPTION_LIMIT 256u
 #define CORE_OPTION_KEY_CAP 128u
@@ -173,14 +173,79 @@ static bool register_legacy_options(const struct retro_variable *vars) {
     }
     return false; /* lista sem terminador dentro do limite */
 }
+/* Armazenar apenas os defaults nesta etapa; nenhuma categoria/UI anunciada. */
+static bool stage_modern_option(size_t i,const char *key,
+        const struct retro_core_option_value *values,const char *def) {
+    size_t k=bounded_length(key,CORE_OPTION_KEY_CAP);
+    if(!valid_option_key(key,k)) return false;
+    for(size_t j=0;j<i;++j)
+        if(strcmp(option_pending[j].key,key)==0) return false;
+    if(!def) def=values[0].value;
+    size_t n=bounded_length(def,CORE_OPTION_VALUE_CAP);
+    if(!n || n>=CORE_OPTION_VALUE_CAP) return false;
+    bool found=false;
+    for(size_t j=0;j<RETRO_NUM_CORE_OPTION_VALUES_MAX;++j) {
+        const char *value=values[j].value;
+        if(!value) break;
+        size_t len=bounded_length(value,CORE_OPTION_VALUE_CAP);
+        if(!len || len>=CORE_OPTION_VALUE_CAP) return false;
+        if(strcmp(value,def)==0) found=true;
+    }
+    if(!found) return false;
+    memcpy(option_pending[i].key,key,k+1);
+    memcpy(option_pending[i].value,def,n+1);
+    return true;
+}
+static bool commit_modern_options(size_t count) {
+    if(option_count && count!=option_count) return false;
+    memcpy(option_defaults,option_pending,count*sizeof(option_defaults[0]));
+    option_count=count;
+    return true;
+}
+static bool register_v1_options(const struct retro_core_option_definition *defs) {
+    if(!defs) { clear_option_defaults(); return true; }
+    for(size_t i=0;i<CORE_OPTION_LIMIT;++i) {
+        if(!defs[i].key) return commit_modern_options(i);
+        if(!stage_modern_option(i,defs[i].key,defs[i].values,defs[i].default_value))
+            return false;
+    }
+    return false;
+}
+static bool register_v2_options(const struct retro_core_options_v2 *opts) {
+    if(!opts) { clear_option_defaults(); return true; }
+    if(!opts->definitions) return false;
+    const struct retro_core_option_v2_definition *defs=opts->definitions;
+    for(size_t i=0;i<CORE_OPTION_LIMIT;++i) {
+        if(!defs[i].key) return commit_modern_options(i);
+        if(!stage_modern_option(i,defs[i].key,defs[i].values,defs[i].default_value))
+            return false;
+    }
+    return false;
+}
 bool retro_environment_cb(unsigned cmd, void *data) {
     if(cmd==RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
         if(!data) return false;
-        *(unsigned*)data=0; /* nao anunciar v1/v2 antes de implementar */
+        *(unsigned*)data=2; /* defaults modernos; categorias nao suportadas */
         return true;
     }
     if(cmd==RETRO_ENVIRONMENT_SET_VARIABLES)
         return register_legacy_options((const struct retro_variable*)data);
+    if(cmd==RETRO_ENVIRONMENT_SET_CORE_OPTIONS)
+        return register_v1_options((const struct retro_core_option_definition*)data);
+    if(cmd==RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL) {
+        const struct retro_core_options_intl *opts=data;
+        return opts ? (opts->us && register_v1_options(opts->us)) : register_v1_options(NULL);
+    }
+    if(cmd==RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2) {
+        register_v2_options((const struct retro_core_options_v2*)data);
+        return false; /* v2: retorno indica suporte a categorias, nao registro */
+    }
+    if(cmd==RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL) {
+        const struct retro_core_options_v2_intl *opts=data;
+        if(!opts) register_v2_options(NULL);
+        else if(opts->us) register_v2_options(opts->us);
+        return false;
+    }
     if(cmd==RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *var=(struct retro_variable*)data;
         if(!var) return false;

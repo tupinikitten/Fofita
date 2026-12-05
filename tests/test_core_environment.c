@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
 
     unsigned version=99;
     assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,&version));
-    assert(version==0);
+    assert(version==2);
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,NULL));
     char default_text[]="Scale; 1|2|3";
     struct retro_variable options[]={{"test_scale",default_text},{"test_mode","Mode; safe|fast"},{NULL,NULL}};
@@ -72,7 +72,42 @@ int main(int argc, char **argv) {
     query.key="test_scale";
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
     assert(!query.value);
+    struct retro_core_option_definition v1[]={
+        {.key="modern",.desc="Mode",.values={{"one",NULL},{"two",NULL}},.default_value="two"},
+        {0}
+    };
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS,v1));
+    query.key="modern";
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='t');
+    v1[0].default_value="invalid";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS,v1));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='t');
+    v1[0].default_value="one";
+    struct retro_core_options_intl intl1={.us=v1};
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,&intl1));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='o');
+    struct retro_core_option_v2_definition v2[]={
+        {.key="modern",.desc="Mode",.values={{"a",NULL},{"b",NULL}},.default_value="b"},
+        {0}
+    };
+    struct retro_core_options_v2 opts2={.definitions=v2};
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2,&opts2));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='b');
+    struct retro_core_options_v2_intl intl2={.us=&opts2};
+    v2[0].default_value="a";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL,&intl2));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='a');
+    v2[0].default_value="missing";
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2,&opts2));
+    assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
+    assert(query.value[0]=='a');
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2,NULL));
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
 
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_RGB565;
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
