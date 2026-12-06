@@ -296,3 +296,11 @@ CI AV 47564947066 aprovada. Relato de direcionais N64 sem movimento: callback AN
 - AUD-PERF: consultas limitadas a duas ações por eixo, sem alocação ou I/O; latência real não medida.
 - AUD-PRIV: entradas locais apenas, sem registro, rede ou privilégios adicionais.
 - AUD-GATE: revisão e testes no mesmo commit; nenhuma DLL externa executada ou publicada, distribuição bloqueada.
+
+### Revisao incremental — 06/12/2026 — registro tardio de opções DS
+
+CI N64 47567955480 aprovada. Upstream v1.4.0 src/libretro/environment.cpp retro_set_environment não registra opções; src/libretro/core/core.cpp CoreState::LoadGame chama RegisterCoreOptions antes de ParseConfig/ApplyConfig/CreateConsole. Gate anterior exigia todas antes de init/load, bloqueando esse fluxo. Permitir ausência inicial, manter incompatibilidade explícita fatal, exigir política completa imediatamente após retro_load_game e antes de AV, saves e frames. Preferência persistida passa a ser restaurada após registro tardio, via sinal de update sem regravação. Rede disabled, microfone silence, software e touch continuam obrigatórios; DLL nativa pode executar durante load, não é sandbox; se registro falhar, core pode inicializar internamente defaults antes de unload, portanto testes em ambiente isolado/offline. Não afirmar DS funcional. Testes distinguem fase inicial, registro completo e incompatibilidade; CI e ROM real pendentes. Proposta Switch N64: stick esquerdo movimento, direito C, D-pad separado, ZL Z, A/B/L/R/+; mapeamento físico a validar via SDL/libnx, HOME reservado ao SO, port ARM64 e core compatível ainda não implementados.
+
+- AUD-PERF: sem alocação ou I/O por frame adicional; leitura de preferência deslocada para pós-load.
+- AUD-PRIV: diagnóstico fixo sem caminhos, opções offline preservadas, isolamento OS ainda necessário.
+- AUD-GATE: revisão e testes no mesmo commit, nenhum core externo executado, distribuição bloqueada.

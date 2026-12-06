@@ -179,6 +179,13 @@ static bool ds_policy_ready(void) {
     return true;
 }
 
+/* melonDS DS 1.4.0 registra opcoes dentro de retro_load_game.
+   Ausencia inicial nao e falha; incompatibilidade explicita continua fatal. */
+bool core_options_load_allowed(void) {
+    return !ds_options_profile || !ds_policy_failed;
+}
+bool core_options_game_ready(void) { return ds_policy_ready(); }
+
 static size_t bounded_length(const char *s,size_t cap) {
     size_t n=0;
     if(!s) return cap;
@@ -526,21 +533,8 @@ bool init_core(const char* core_path) {
         if(*p=='/' || *p=='\\') profile_name=p+1;
     core_options_select_profile(_stricmp(profile_name,"melondsds_libretro.dll")==0);
     core_set_environment(retro_environment_cb);
-    /* Preferencia so aplicada apos negociar alternativas e antes do init.
-       Arquivo invalido/incompativel nunca impede o layout padrao. */
-    unsigned stored_layout;
-    if(ds_options_profile && core_paths_ds_layout_load(&stored_layout) &&
-       (core_ds_layout_mask() & (1u<<stored_layout))) {
-        for(size_t i=0;i<option_count;++i)
-            if(strcmp(option_defaults[i].key,DS_LAYOUT_KEY)==0) {
-                strcpy(option_defaults[i].value,ds_layouts[stored_layout]);
-                ds_layout_index=stored_layout;
-                options_changed=true;
-                break;
-            }
-    }
-    if(!ds_policy_ready()) {
-        fprintf(stderr,"Erro: opcoes obrigatorias do DS nao negociadas.\n");
+    if(!core_options_load_allowed()) {
+        fprintf(stderr,"Erro: opcoes DS incompativeis durante set_environment.\n");
         close_core();
         return false;
     }
@@ -557,7 +551,7 @@ bool init_core(const char* core_path) {
 
     core_init();
     core_inicializado = true;
-    if(!ds_policy_ready()) { close_core(); return false; }
+    if(!core_options_load_allowed()) { close_core(); return false; }
     /* Para isolar saves por implementacao, nao por versao da DLL. */
     const char *basename=core_path;
     for(const char *p=core_path; *p; ++p)
@@ -572,7 +566,7 @@ bool load_game(const char* game_path) {
        jogo_carregado || !game_path || !game_path[0])
         return false;
 
-    if(!ds_policy_ready()) return false;
+    if(!core_options_load_allowed()) return false;
     if(!core_content_open(&conteudo,game_path,precisa_caminho_completo)) {
         fprintf(stderr,"Nao foi possivel abrir o arquivo do jogo.\n");
         return false;
@@ -589,6 +583,24 @@ bool load_game(const char* game_path) {
     }
 
     jogo_carregado = 1;
+    if(!core_options_game_ready()) {
+        fprintf(stderr,"Erro: opcoes obrigatorias DS nao negociadas apos carregar ROM.\n");
+        unload_game();
+        return false;
+    }
+    /* Aplicar preferencia apenas apos registro tardio; core recebe update
+       antes/durante os primeiros frames, sem regravar o arquivo. */
+    unsigned stored_layout;
+    if(ds_options_profile && core_paths_ds_layout_load(&stored_layout) &&
+       (core_ds_layout_mask() & (1u<<stored_layout))) {
+        for(size_t i=0;i<option_count;++i)
+            if(strcmp(option_defaults[i].key,DS_LAYOUT_KEY)==0) {
+                strcpy(option_defaults[i].value,ds_layouts[stored_layout]);
+                ds_layout_index=stored_layout;
+                options_changed=true;
+                break;
+            }
+    }
     struct retro_system_av_info av={0};
     api_get_av_info(&av);
     if(!configure_av(&av)) {
@@ -597,7 +609,6 @@ bool load_game(const char* game_path) {
         return false;
     }
     printf("Core AV: %.3f fps, %.3f Hz\n",av.timing.fps,av.timing.sample_rate);
-    if(!ds_policy_ready()) { unload_game(); return false; }
     atualizar_capacidades();
     estado_tem_quadro=false;
 

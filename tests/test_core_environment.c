@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 extern void core_options_select_profile(bool ds);
+extern bool core_options_load_allowed(void);
+extern bool core_options_game_ready(void);
 #include "../libretro.h"
 #include "../libretro_core.h"
 #include "../video_audio.h"
@@ -116,6 +118,8 @@ int main(int argc, char **argv) {
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
 
     core_options_select_profile(true);
+    assert(core_options_load_allowed());
+    assert(!core_options_game_ready());
     struct retro_variable ds[]={
         {"melonds_network_mode","Network; indirect|disabled"},
         {"melonds_mic_input","Mic; microphone|silence"},
@@ -125,6 +129,7 @@ int main(int argc, char **argv) {
         {NULL,NULL}
     };
     assert(retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    assert(core_options_game_ready());
     const char *expected[]={"disabled","silence","software","touch","top-bottom"};
     for(int i=0;i<5;++i) {
         query.key=ds[i].key;
@@ -149,6 +154,8 @@ int main(int argc, char **argv) {
     assert(core_ds_layout_set(0));
     ds[0].value="Network; indirect|direct";
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_VARIABLES,ds));
+    assert(!core_options_load_allowed());
+    assert(!core_options_game_ready());
     query.key=ds[0].key;
     assert(retro_environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE,&query));
     assert(strcmp(query.value,"disabled")==0);
