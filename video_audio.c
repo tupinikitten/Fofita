@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -164,22 +165,36 @@ void pausar_audio(bool pausado) {
 }
 
 void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch) {
-    if (data && data != RETRO_HW_FRAME_BUFFER_VALID) {
-        int textura_w = 0, textura_h = 0;
-        if (textura_jogo)
-            SDL_QueryTexture(textura_jogo, NULL, NULL, &textura_w, &textura_h);
+    if (!renderer || !data || data == RETRO_HW_FRAME_BUFFER_VALID ||
+        !width || !height || width > INT_MAX || height > INT_MAX || pitch > INT_MAX)
+        return;
 
-        /* Alguns nucleos podem alterar a resolucao durante a execucao. */
-        if (!textura_jogo || textura_w != (int)width || textura_h != (int)height) {
-            descartar_textura_jogo();
-            textura_jogo = SDL_CreateTexture(renderer, formato_de_cor,
-                                             SDL_TEXTUREACCESS_STREAMING,
-                                             (int)width, (int)height);
-            if (!textura_jogo) return;
+    const int bpp = SDL_BYTESPERPIXEL(formato_de_cor);
+    if (bpp < 1 || bpp > 4 || width > pitch / (size_t)bpp) return;
+
+    int textura_w = 0, textura_h = 0;
+    Uint32 textura_formato = SDL_PIXELFORMAT_UNKNOWN;
+    if (textura_jogo)
+        SDL_QueryTexture(textura_jogo, &textura_formato, NULL, &textura_w, &textura_h);
+
+    /* O core pode renegociar dimensoes ou formato durante a sessao. */
+    if (!textura_jogo || textura_w != (int)width || textura_h != (int)height ||
+        textura_formato != (Uint32)formato_de_cor) {
+        SDL_Texture *nova = SDL_CreateTexture(renderer, formato_de_cor,
+                                              SDL_TEXTUREACCESS_STREAMING,
+                                              (int)width, (int)height);
+        if (!nova) return;
+        if (SDL_UpdateTexture(nova, NULL, data, (int)pitch) != 0) {
+            SDL_DestroyTexture(nova);
+            return;
         }
-        if(SDL_UpdateTexture(textura_jogo,NULL,data,(int)pitch)==0)
-            registrar_frame(data,width,height,pitch);
+        if (textura_jogo) SDL_DestroyTexture(textura_jogo);
+        textura_jogo = nova;
+        limpar_frame_armazenado();
+    } else if (SDL_UpdateTexture(textura_jogo, NULL, data, (int)pitch) != 0) {
+        return;
     }
+    registrar_frame(data, width, height, pitch);
 }
 
 void retro_audio_sample_cb(int16_t left, int16_t right) {

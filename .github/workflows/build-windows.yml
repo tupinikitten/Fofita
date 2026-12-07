@@ -128,6 +128,14 @@ jobs:
             $(pkg-config --cflags --libs sdl2 SDL2_image)
           ./gambatte-env-test.exe
 
+      - name: Testar video e audio Libretro com SDL
+        run: |
+          set -euo pipefail
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o video-audio-test.exe \
+            video_audio.c ui_shapes.c ui_text.c tests/test_video_audio.c \
+            $(pkg-config --cflags --libs sdl2 SDL2_image) -lm
+          ./video-audio-test.exe
+
       - name: Testar SRAM persistente (B2.1)
         run: |
           set -euo pipefail

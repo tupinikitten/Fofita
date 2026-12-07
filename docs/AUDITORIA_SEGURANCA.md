@@ -332,3 +332,11 @@ A coleção de teste estático dos 16 candidatos inclui as 10 DLLs do ZIP fornec
 | mGBA | `d880c7bf309662b3e3c39d71aac516e9a738370a51fea466651124e5a2b3e5d8` |
 | Mupen64Plus-Next | `753a8885486b0dfa2f47cc22f07357ad7dc43037ac5a818246f47f6936701395` |
 | Snes9x | `ae6ce8ac7889f68f71c0f86bf820ba16167acdda246d174e606b94c933d09927` |
+
+### Revisao incremental — 07/12/2026 — regressão de vídeo e áudio Libretro
+
+Validar dimensões e pitch antes da atualização SDL. Recriar textura quando o core mudar o formato de pixel sem mudar as dimensões. Publicar a textura nova somente após a primeira atualização bem-sucedida.
+
+- AUD-PERF: a textura é recriada somente quando dimensões ou formato mudam. O teste SDL verifica quadros válidos, descarte de entradas inválidas, proporção, fila de áudio de até 250 ms, pausa, retomada e troca de taxa.
+- AUD-PRIV: o teste usa quadros e amostras fabricados, sem arquivos de usuário ou rede.
+- AUD-GATE: teste SDL passou em Linux com dispositivo de áudio dummy. FCEUmm upstream fb919fb compilado em Linux executou ROM de diagnóstico original, produzindo 120 quadros em 256×240 e 95.835 frames de áudio estéreo a 48 kHz nos callbacks SDL do Fofita. O teste SDL está no workflow Windows. Validação de saída física e dos cores 3D reais no Windows pendente.
