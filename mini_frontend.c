@@ -102,13 +102,14 @@ static bool iniciar_jogo_novo(const char *core,const char *rom) {
 static bool iniciar_jogo_atual(void) {
     const ConsoleConfig *console=ui_menu_console_atual();
     const char *rom=obter_caminho_jogo_atual();
-    if(!console || !console->caminho_core || !rom || !rom[0]) {
+    const char *core=console_registry_core_instalado(console);
+    if(!core || !rom || !rom[0]) {
         ui_menu_aviso("Nenhum jogo para iniciar");
         return false;
     }
     if(game_session_state()==GAME_SESSION_PAUSED) {
-        if(!game_session_matches(console->caminho_core,rom)) {
-            if(snprintf(pending_core,sizeof(pending_core),"%s",console->caminho_core)>=(int)sizeof(pending_core) ||
+        if(!game_session_matches(core,rom)) {
+            if(snprintf(pending_core,sizeof(pending_core),"%s",core)>=(int)sizeof(pending_core) ||
                snprintf(pending_rom,sizeof(pending_rom),"%s",rom)>=(int)sizeof(pending_rom)) {
                 ui_menu_aviso("Caminho do jogo muito longo");
                 return false;
@@ -129,7 +130,7 @@ static bool iniciar_jogo_atual(void) {
         SDL_SetWindowTitle(window,"Fofita");
         return true;
     }
-    return iniciar_jogo_novo(console->caminho_core,rom);
+    return iniciar_jogo_novo(core,rom);
 }
 
 /* Suspende em memoria, sem escrever savestate ou descarregar o core. */

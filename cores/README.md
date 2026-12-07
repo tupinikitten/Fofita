@@ -62,3 +62,25 @@ README upstream descreve renderizador SoftRDP, JIT e quatro portas/opções de a
 Caminho: cores/melondsds_libretro.dll; ROMs legais em roms/nds (.nds somente nesta etapa). Fonte/release: https://github.com/JesseTG/melonds-ds/releases/tag/v1.4.0 . ZIP recebido melondsds_libretro-win32-x86_64-Release.zip, SHA-256 f03af0318fee91a83880f438b369a1368fea6b5c1524a09dde849ca8fa68603f, corresponde ao digest oficial previamente consultado. Reinspeção 04/12/2026: unzip -t sem erros, DLL 9670091 bytes, SHA-256 c7e6b58c667075a2a9868f2c3ba7a98e24200410a6da3051a7c555f1f0eef8ef; file/objdump PE32+ x86-64, imports IPHLPAPI.DLL, KERNEL32.dll, msvcrt.dll, WS2_32.dll; exports retro_api_version, retro_load_game, retro_run, retro_serialize, retro_set_controller_port_device, retro_unload_game presentes. ZIP contém melondsds-LICENSE.txt e melondsds_libretro.info (1.4.0, GPLv3+). Revisão integral de licenças transitivas e compatibilidade de distribuição pendente. Sem execução ou scanner antimalware.
 
 O .info anuncia opções v2, layouts de tela, renderização OpenGL, microfone opcional, Wi-Fi, saves e savestates. O frontend atual não implementa callbacks de opções, renderização hardware nem touchscreen. Antes do aceite validar modo software e negociação real de callbacks, dimensões e proporção das duas telas, mapeamento de toque considerando área renderizada, controles X/Y/L/R, áudio, SRAM, três slots, suspensão e regressões. Não ampliar extensões para DSi ou subsistemas, não habilitar microfone/rede/JIT opcional deliberadamente; confirmar defaults do core antes de executar. Imports de rede não provam tráfego, tampouco garantem ausência de tráfego; testar isolamento e comportamento. Nenhuma BIOS proprietária ou DLL adicionada. Antimalware e testes reais pendentes.
+
+## Cores cadastrados para Windows x64
+
+Os arquivos DLL são instalados em `cores/`, diretamente ao lado deste README. O Fofita usa o primeiro arquivo disponível nesta ordem: principal, alternativo e legado. Os alternativos entram quando o principal está ausente. Cada implementação tem seus próprios saves e estados.
+
+| Sistema | Pasta de ROMs | DLL principal | Alternativa |
+| --- | --- | --- | --- |
+| Atari 2600 | `roms/atari2600` | `stella_libretro.dll` | |
+| NES | `roms/nes` | `fceumm_libretro.dll` | `nestopia_libretro.dll` |
+| SNES | `roms/snes` | `snes9x_libretro.dll` | `snes9x2005_libretro.dll` |
+| GB / GBC | `roms/gb` e `roms/gbc` | `gambatte_libretro.dll` | `sameboy_libretro.dll` |
+| GBA | `roms/gba` | `mgba_libretro.dll` | `gpsp_libretro.dll` |
+| Nintendo 64 | `roms/n64` | `mupen64plus_next_libretro.dll` | |
+| Nintendo DS | `roms/nds` | `melondsds_libretro.dll` | |
+| Master System | `roms/sms` | `genesis_plus_gx_libretro.dll` | |
+| Game Gear | `roms/gamegear` | `genesis_plus_gx_libretro.dll` | |
+| Mega Drive | `roms/genesis` | `genesis_plus_gx_libretro.dll` | `picodrive_libretro.dll` |
+| PlayStation 1 | `roms/ps1` | `pcsx_rearmed_libretro.dll` | |
+| PSP | `roms/psp` | `ppsspp_libretro.dll` | |
+| Dreamcast | `roms/dreamcast` | `flycast_libretro.dll` | |
+
+As instalações anteriores de bsnes e n64emu continuam reconhecidas como opções legadas para SNES e N64. As etapas acima desta seção documentam os candidatos daqueles testes. Para os novos candidatos, consulte o [catálogo Libretro](https://docs.libretro.com/guides/core-list/) e o [Buildbot Windows x64](https://buildbot.libretro.com/nightly/windows/x86_64/latest/). Genesis Plus GX, PicoDrive e as duas versões Snes9x têm restrições de uso comercial no [resumo de licenças](https://docs.libretro.com/development/licenses/). O frontend atual recebe quadros de software. Modos que exigem contexto gráfico Libretro, firmware ou assets adicionais precisam de validação específica para N64, PSP e Dreamcast.

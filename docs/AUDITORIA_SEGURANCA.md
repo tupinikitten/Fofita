@@ -304,3 +304,13 @@ CI N64 47567955480 aprovada. Upstream v1.4.0 src/libretro/environment.cpp retro_
 - AUD-PERF: sem alocação ou I/O por frame adicional; leitura de preferência deslocada para pós-load.
 - AUD-PRIV: diagnóstico fixo sem caminhos, opções offline preservadas, isolamento OS ainda necessário.
 - AUD-GATE: revisão e testes no mesmo commit, nenhum core externo executado, distribuição bloqueada.
+
+### Revisao incremental — 07/12/2026 — cadastro dos cores do escopo Windows
+
+Mapear 14 sistemas para os cores pedidos. Selecionar por arquivo disponível no menu e no lançamento, com opções legadas após os candidatos aprovados no escopo. Preservar namespace de saves por core. O pacote cria as pastas de ROMs e documenta instalação local. O callback de vídeo descarta o marcador de framebuffer de hardware, que o frontend de software não pode ler.
+
+ZIP fornecido: SHA-256 `7e8a5e6bf859d2e2a84581eadf14e8ba733d210ec3d07b766af7053cd8f9490d`. Integridade ZIP e formato PE x64 conferidos nas dez DLLs, com nomes de exportação Libretro básicos presentes. Imports diretos comuns: KERNEL32 e msvcrt. Flycast e PPSSPP também importam componentes gráficos ou de rede do Windows. Buildbot indicado como canal oficial dos candidatos. Commit, versão e correspondência independente dos binários fornecidos, dependências transitivas e antimalware pendentes. Licenças declaradas no catálogo Libretro incluem MIT (SameBoy), GPLv2 (Stella, Nestopia, gpSP, PCSX ReARMed, PPSSPP, Flycast) e restrições não comerciais (Genesis Plus GX, PicoDrive, Snes9x e Snes9x 2005). Revisão dos snapshots e obrigações transitivas pendente.
+
+- AUD-PERF: até três sondagens de arquivo por resolução de core, fora do loop de emulação. Desempenho real não medido.
+- AUD-PRIV: seleção por caminhos fixos e locais, sem nova coleta. Capacidades de rede importadas por alguns cores não foram testadas.
+- AUD-GATE: testes nativos de cadastro e seleção, checagem de diff e inspeção estática. Build e execução de jogos em Windows ainda pendentes. Nenhuma DLL nova versionada ou executada.

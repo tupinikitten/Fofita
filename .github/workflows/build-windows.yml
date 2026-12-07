@@ -184,15 +184,18 @@ jobs:
 
           # Pastas vazias nao sao preservadas pelo Git. Criar pasta de ROMs
           # para testes locais, sem distribuir jogos de terceiros.
-          mkdir -p dist/Fofita/roms/{nes,gb,gbc,gba,snes,n64,nds}
+          mkdir -p dist/Fofita/roms/{nes,gb,gbc,gba,snes,n64,nds,atari2600,sms,gamegear,genesis,ps1,psp,dreamcast}
           printf 'Coloque suas ROMs .nes nesta pasta para testa-las.\n' > dist/Fofita/roms/nes/LEIA-ME.txt
           printf 'Coloque suas ROMs .gb ou .dmg nesta pasta e instale gambatte_libretro.dll em cores/.\n' > dist/Fofita/roms/gb/LEIA-ME.txt
           printf 'Coloque suas ROMs .gbc nesta pasta e instale gambatte_libretro.dll em cores/.\n' > dist/Fofita/roms/gbc/LEIA-ME.txt
           printf 'ROMs legais .gba; core mgba_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/gba/LEIA-ME.txt
-          printf 'ROMs legais .sfc ou .smc; core bsnes_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/snes/LEIA-ME.txt
-          printf 'ROMs legais .z64, .n64 ou .v64; core n64emu_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/n64/LEIA-ME.txt
+          printf 'ROMs legais .sfc ou .smc; core snes9x_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/snes/LEIA-ME.txt
+          printf 'ROMs legais .z64, .n64 ou .v64; core mupen64plus_next_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/n64/LEIA-ME.txt
           printf 'ROMs legais .nds; core melondsds_libretro.dll em cores/ somente apos triagem.\n' > dist/Fofita/roms/nds/LEIA-ME.txt
-          for system in gba snes n64 nds; do
+          for system in atari2600 sms gamegear genesis ps1 psp dreamcast; do
+            printf 'Coloque suas ROMs nesta pasta. Consulte cores/README.md para instalar o core.\n' > "dist/Fofita/roms/$system/LEIA-ME.txt"
+          done
+          for system in gba snes n64 nds atari2600 sms gamegear genesis ps1 psp dreamcast; do
             test -s "dist/Fofita/roms/$system/LEIA-ME.txt"
           done
           cp docs/B1_VALIDACAO_WINDOWS.md dist/Fofita/VALIDACAO-CORES.md

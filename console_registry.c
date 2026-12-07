@@ -33,24 +33,24 @@ EXT_LIST(ext_dreamcast, ".cdi", ".gdi", ".chd");
  * a familia NAO e um unico emulador. A UI ainda navega sistemas individuais.
  */
 static const ConsoleConfig consoles[] = {
-    {"atari2600", "Atari 2600", ext_atari2600, sizeof(ext_atari2600)/sizeof(ext_atari2600[0]), "roms/atari2600", "assets/atari2600", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, "ui/consoles/atari_icon.png", NULL},
+    {"atari2600", "Atari 2600", ext_atari2600, sizeof(ext_atari2600)/sizeof(ext_atari2600[0]), "roms/atari2600", "assets/atari2600", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/stella_libretro.dll", "ui/consoles/atari_icon.png", NULL, NULL, NULL},
     /* Coordenadas medidas no arquivo templates/nes_template.png (730x835).
        molde_w/molde_h DEVEM ser o tamanho real do PNG; off_x/off_y/label_w/label_h
        sao medidos nesse mesmo PNG. A etiqueta do NES ocupa x=298..619, y=31..550.
        Os cantos inferiores do rebaixo tem raio ~6 px (medido no template). */
-    {"nes", "Nintendo Entertainment System", ext_nes, sizeof(ext_nes)/sizeof(ext_nes[0]), "roms/nes", "labels/nes", "assets/nes/body/cartridge_base.png", 730,835, 298,31,322,520, CAPA_AUTO, 6, "cores/fceumm_libretro.dll", "ui/consoles/nes_icon.png", NULL},
-    {"snes", "Super Nintendo", ext_snes, sizeof(ext_snes)/sizeof(ext_snes[0]), "roms/snes", "assets/snes", "templates/snes_template.png", 400,400, 40,100,320,220, CAPA_CONTAIN, 0, "cores/bsnes_libretro.dll", NULL, NULL},
-    {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "assets/gb", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", NULL},
-    {"gbc", "Game Boy Color", ext_gbc, sizeof(ext_gbc)/sizeof(ext_gbc[0]), "roms/gbc", "assets/gbc", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gbc_icon.png", NULL},
-    {"gba", "Game Boy Advance", ext_gba, sizeof(ext_gba)/sizeof(ext_gba[0]), "roms/gba", "assets/gba", "templates/gba_template.png", 400,400, 60,120,280,150, CAPA_CONTAIN, 0, "cores/mgba_libretro.dll", "ui/consoles/gba_icon.png", NULL},
-    {"n64", "Nintendo 64", ext_n64, sizeof(ext_n64)/sizeof(ext_n64[0]), "roms/n64", "assets/n64", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/n64emu_libretro.dll", NULL, NULL},
-    {"nds", "Nintendo DS", ext_ds, sizeof(ext_ds)/sizeof(ext_ds[0]), "roms/nds", "assets/nds", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/melondsds_libretro.dll", "ui/consoles/ds_icon.png", NULL},
-    {"sms", "Master System", ext_sms, sizeof(ext_sms)/sizeof(ext_sms[0]), "roms/sms", "assets/sms", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},
-    {"gamegear", "Game Gear", ext_gamegear, sizeof(ext_gamegear)/sizeof(ext_gamegear[0]), "roms/gamegear", "assets/gamegear", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},
-    {"genesis", "Mega Drive / Genesis", ext_genesis, sizeof(ext_genesis)/sizeof(ext_genesis[0]), "roms/genesis", "assets/genesis", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},
-    {"ps1", "PlayStation", ext_ps1, sizeof(ext_ps1)/sizeof(ext_ps1[0]), "roms/ps1", "assets/ps1", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, "ui/consoles/ps1_icon.png", NULL},
-    {"psp", "PlayStation Portable", ext_psp, sizeof(ext_psp)/sizeof(ext_psp[0]), "roms/psp", "assets/psp", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, "ui/consoles/psp_icon.png", NULL},
-    {"dreamcast", "Dreamcast", ext_dreamcast, sizeof(ext_dreamcast)/sizeof(ext_dreamcast[0]), "roms/dreamcast", "assets/dreamcast", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, NULL, NULL, "Sega"},
+    {"nes", "Nintendo Entertainment System", ext_nes, sizeof(ext_nes)/sizeof(ext_nes[0]), "roms/nes", "labels/nes", "assets/nes/body/cartridge_base.png", 730,835, 298,31,322,520, CAPA_AUTO, 6, "cores/fceumm_libretro.dll", "ui/consoles/nes_icon.png", NULL, "cores/nestopia_libretro.dll", NULL},
+    {"snes", "Super Nintendo", ext_snes, sizeof(ext_snes)/sizeof(ext_snes[0]), "roms/snes", "assets/snes", "templates/snes_template.png", 400,400, 40,100,320,220, CAPA_CONTAIN, 0, "cores/snes9x_libretro.dll", NULL, NULL, "cores/snes9x2005_libretro.dll", "cores/bsnes_libretro.dll"},
+    {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "assets/gb", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", NULL, "cores/sameboy_libretro.dll", NULL},
+    {"gbc", "Game Boy Color", ext_gbc, sizeof(ext_gbc)/sizeof(ext_gbc[0]), "roms/gbc", "assets/gbc", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/gambatte_libretro.dll", "ui/consoles/gbc_icon.png", NULL, "cores/sameboy_libretro.dll", NULL},
+    {"gba", "Game Boy Advance", ext_gba, sizeof(ext_gba)/sizeof(ext_gba[0]), "roms/gba", "assets/gba", "templates/gba_template.png", 400,400, 60,120,280,150, CAPA_CONTAIN, 0, "cores/mgba_libretro.dll", "ui/consoles/gba_icon.png", NULL, "cores/gpsp_libretro.dll", NULL},
+    {"n64", "Nintendo 64", ext_n64, sizeof(ext_n64)/sizeof(ext_n64[0]), "roms/n64", "assets/n64", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/mupen64plus_next_libretro.dll", NULL, NULL, NULL, "cores/n64emu_libretro.dll"},
+    {"nds", "Nintendo DS", ext_ds, sizeof(ext_ds)/sizeof(ext_ds[0]), "roms/nds", "assets/nds", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/melondsds_libretro.dll", "ui/consoles/ds_icon.png", NULL, NULL, NULL},
+    {"sms", "Master System", ext_sms, sizeof(ext_sms)/sizeof(ext_sms[0]), "roms/sms", "assets/sms", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/genesis_plus_gx_libretro.dll", NULL, "Sega", NULL, NULL},
+    {"gamegear", "Game Gear", ext_gamegear, sizeof(ext_gamegear)/sizeof(ext_gamegear[0]), "roms/gamegear", "assets/gamegear", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/genesis_plus_gx_libretro.dll", NULL, "Sega", NULL, NULL},
+    {"genesis", "Mega Drive / Genesis", ext_genesis, sizeof(ext_genesis)/sizeof(ext_genesis[0]), "roms/genesis", "assets/genesis", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/genesis_plus_gx_libretro.dll", NULL, "Sega", "cores/picodrive_libretro.dll", NULL},
+    {"ps1", "PlayStation", ext_ps1, sizeof(ext_ps1)/sizeof(ext_ps1[0]), "roms/ps1", "assets/ps1", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/pcsx_rearmed_libretro.dll", "ui/consoles/ps1_icon.png", NULL, NULL, NULL},
+    {"psp", "PlayStation Portable", ext_psp, sizeof(ext_psp)/sizeof(ext_psp[0]), "roms/psp", "assets/psp", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/ppsspp_libretro.dll", "ui/consoles/psp_icon.png", NULL, NULL, NULL},
+    {"dreamcast", "Dreamcast", ext_dreamcast, sizeof(ext_dreamcast)/sizeof(ext_dreamcast[0]), "roms/dreamcast", "assets/dreamcast", NULL, 400,400, 0,0,0,0, CAPA_CONTAIN, 0, "cores/flycast_libretro.dll", NULL, "Sega", NULL, NULL},
 };
 
 static int equals_ignore_case(const char *a, const char *b) {
@@ -69,12 +69,28 @@ const ConsoleConfig *console_registry_get_all(size_t *quantidade) {
     return consoles;
 }
 
-int console_registry_esta_ativo(const ConsoleConfig *console) {
-    if (!console || !console->caminho_core) return 0;
-    FILE *f = fopen(console->caminho_core, "rb");
-    if (!f) return 0;
-    fclose(f);
+static int core_disponivel(const char *caminho) {
+    if (!caminho) return 0;
+    FILE *arquivo = fopen(caminho, "rb");
+    if (!arquivo) return 0;
+    fclose(arquivo);
     return 1;
+}
+
+const char *console_registry_core_instalado(const ConsoleConfig *console) {
+    if (!console) return NULL;
+    const char *const caminhos[] = {
+        console->caminho_core,
+        console->core_alternativo,
+        console->core_legado
+    };
+    for (size_t i = 0; i < sizeof(caminhos) / sizeof(caminhos[0]); ++i)
+        if (core_disponivel(caminhos[i])) return caminhos[i];
+    return NULL;
+}
+
+int console_registry_esta_ativo(const ConsoleConfig *console) {
+    return console_registry_core_instalado(console) != NULL;
 }
 
 const ConsoleConfig *console_registry_find_by_extension(const char *extensao) {

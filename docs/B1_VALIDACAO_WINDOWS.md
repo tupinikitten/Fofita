@@ -15,8 +15,8 @@ Base de referência: dbaec05, CI 47544600472 aprovada. Usar pacote desta branch 
 | Console | DLL em cores/ | Pasta | Extensões |
 | --- | --- | --- | --- |
 | GBA | mgba_libretro.dll | roms/gba | .gba |
-| SNES | bsnes_libretro.dll | roms/snes | .sfc .smc |
-| N64 | n64emu_libretro.dll | roms/n64 | .z64 .n64 .v64 |
+| SNES | snes9x_libretro.dll | roms/snes | .sfc .smc |
+| N64 | mupen64plus_next_libretro.dll | roms/n64 | .z64 .n64 .v64 |
 | DS | melondsds_libretro.dll | roms/nds | .nds |
 
 Extrair o pacote em pasta nova; não executar a DLL avulsa. Reiniciar Fofita após instalar. Conferir consoles ocultos, cards digitais sem molde e ausência de jogos fictícios provenientes dos LEIA-ME.

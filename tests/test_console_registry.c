@@ -46,14 +46,14 @@ int main(void) {
     assert(!console_registry_find_by_extension(".gba.exe"));
     const ConsoleConfig *snes=find_id("snes");
     assert(snes && snes->caminho_core);
-    assert(strcmp(snes->caminho_core,"cores/bsnes_libretro.dll")==0);
+    assert(strcmp(snes->caminho_core,"cores/snes9x_libretro.dll")==0);
     assert(strcmp(snes->pasta_roms,"roms/snes")==0);
     assert(console_registry_find_by_extension(".sfc")==snes);
     assert(console_registry_find_by_extension(".SMC")==snes);
     assert(!console_registry_find_by_extension(".sfc.exe"));
     const ConsoleConfig *n64=find_id("n64");
     assert(n64 && n64->caminho_core);
-    assert(strcmp(n64->caminho_core,"cores/n64emu_libretro.dll")==0);
+    assert(strcmp(n64->caminho_core,"cores/mupen64plus_next_libretro.dll")==0);
     assert(strcmp(n64->pasta_roms,"roms/n64")==0);
     assert(console_registry_find_by_extension(".z64")==n64);
     assert(console_registry_find_by_extension(".N64")==n64);
@@ -73,7 +73,31 @@ int main(void) {
         const ConsoleConfig *system=find_id(sega_ids[i]);
         assert(system && system->familia && strcmp(system->familia,"Sega")==0);
     }
-    /* Nao exigir a DLL nos testes: o core binario e instalado separadamente. */
-    puts("B1: registro de consoles Nintendo OK");
+    assert(strcmp(snes->core_legado,"cores/bsnes_libretro.dll")==0);
+    assert(strcmp(n64->core_legado,"cores/n64emu_libretro.dll")==0);
+    assert(strcmp(nes->core_alternativo,"cores/nestopia_libretro.dll")==0);
+    assert(strcmp(gb->core_alternativo,"cores/sameboy_libretro.dll")==0);
+    assert(strcmp(gbc->core_alternativo,gb->core_alternativo)==0);
+    assert(strcmp(gba->core_alternativo,"cores/gpsp_libretro.dll")==0);
+    assert(strcmp(snes->core_alternativo,"cores/snes9x2005_libretro.dll")==0);
+    assert(strcmp(find_id("genesis")->core_alternativo,"cores/picodrive_libretro.dll")==0);
+    assert(strcmp(find_id("sms")->caminho_core,find_id("gamegear")->caminho_core)==0);
+    assert(strcmp(find_id("sms")->caminho_core,find_id("genesis")->caminho_core)==0);
+    for(size_t i=0; i<count; ++i)
+        assert(all[i].caminho_core);
+
+    /* Usar o proprio fonte como arquivo legivel, sem DLL nem estado externo. */
+    const char principal[]=__FILE__;
+    const char alternativo[]=__FILE__;
+    const char legado[]=__FILE__;
+    ConsoleConfig prova={0};
+    assert(!console_registry_esta_ativo(&prova));
+    prova.core_legado=legado;
+    assert(console_registry_core_instalado(&prova)==prova.core_legado);
+    prova.core_alternativo=alternativo;
+    assert(console_registry_core_instalado(&prova)==prova.core_alternativo);
+    prova.caminho_core=principal;
+    assert(console_registry_core_instalado(&prova)==prova.caminho_core);
+    puts("B1: registro e selecao de cores OK");
     return 0;
 }

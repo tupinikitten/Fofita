@@ -1,4 +1,5 @@
 #include "video_audio.h"
+#include "libretro.h"
 #include "ui_shapes.h"
 #include <SDL2/SDL_image.h>
 #include <stdlib.h>
@@ -163,7 +164,7 @@ void pausar_audio(bool pausado) {
 }
 
 void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch) {
-    if (data) {
+    if (data && data != RETRO_HW_FRAME_BUFFER_VALID) {
         int textura_w = 0, textura_h = 0;
         if (textura_jogo)
             SDL_QueryTexture(textura_jogo, NULL, NULL, &textura_w, &textura_h);

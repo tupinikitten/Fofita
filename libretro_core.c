@@ -545,7 +545,8 @@ bool init_core(const char* core_path) {
     const char *input_basename=core_path;
     for(const char *p=core_path; *p; ++p)
         if(*p=='/' || *p=='\\') input_basename=p+1;
-    input_set_n64_profile(strcmp(input_basename,"n64emu_libretro.dll")==0);
+    input_set_n64_profile(strcmp(input_basename,"n64emu_libretro.dll")==0 ||
+                          strcmp(input_basename,"mupen64plus_next_libretro.dll")==0);
     input_set_ds_profile(strcmp(input_basename,"melondsds_libretro.dll")==0);
     core_set_input_state(retro_input_state_cb);
 
