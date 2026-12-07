@@ -59,11 +59,42 @@ Separação obrigatória: o frontend **solicita ações** e exibe estados; o bac
 - [ ] Implementar funções essenciais e opcionais do ciclo Libretro, descoberta das capacidades, informações de sistema e ambiente; consultar a API oficial antes de ativar cada callback.
 - [ ] Implementar diretórios controlados de `system/BIOS`, `saves`, `states` e `cache`, com caminhos portáveis e validação de acesso.
 - [ ] Respeitar o formato de conteúdo exigido pelo core (ROM em memória **ou caminho**, inclusive cores com `need_fullpath`); evitar carregar imagens grandes de disco inteiras em RAM.
-- [ ] Expandir por lotes: **GB/GBC, GBA, SNES, Master System e Mega Drive**; depois sistemas de maior custo e dependências (PS1, N64, DS, PSP, Dreamcast e Arcade).
+- [ ] Expandir por lotes, exclusivamente dentro dos 14 sistemas da matriz B1 abaixo. Arcade está fora do escopo.
 - [ ] Para cada sistema, registrar: core selecionado, extensões, BIOS necessárias, formato de conteúdo, limite de memória e desempenho medido.
 - [ ] Auditar licença e distribuição de cada core e dependência; não incluir ROMs comerciais nem BIOS de terceiros sem autorização.
 
 **Aceite:** cada console aparece como jogável apenas quando o core e os requisitos mínimos realmente estiverem disponíveis; testes com conteúdo livre/legal.
+
+#### B1 — Escopo de sistemas e cores (decisão de 07/12/2026)
+
+Matriz fornecida pela mantenedora. Os nomes principal/alternativo representam o planejamento, não a disponibilidade atual ou aprovação de licenças. Arcade não integra o escopo.
+
+| Sistema | Core principal planejado | Alternativo planejado | Core cadastrado no backend |
+| --- | --- | --- | --- |
+| Atari 2600 | Stella | — | — |
+| NES | FCEUmm | Nestopia UE | FCEUmm |
+| SNES | Snes9x | Snes9x 2005 | bsnes |
+| Game Boy | Gambatte | SameBoy | Gambatte |
+| Game Boy Color | Gambatte | SameBoy | Gambatte |
+| Game Boy Advance | mGBA | gpSP | mGBA |
+| Nintendo 64 | Mupen64Plus-Next | Futuramente | n64emu |
+| Nintendo DS | melonDS DS | Futuramente | melonDS DS |
+| Master System | Genesis Plus GX | Futuramente | — |
+| Game Gear | Genesis Plus GX | Futuramente | — |
+| Mega Drive | Genesis Plus GX | PicoDrive | — |
+| PlayStation 1 | PCSX ReARMed | Futuramente | — |
+| PSP | PPSSPP | Futuramente | — |
+| Dreamcast | Flycast | Futuramente | — |
+
+Sete dos 14 sistemas têm caminho de core cadastrado. Os outros sete ainda precisam de integração. SNES e N64 têm divergências entre a matriz planejada e a implementação atual; não substituir automaticamente bsnes ou n64emu nem decidir sobre sua permanência sem revisão da mantenedora. Antes de adicionar cada core, verificar procedência, licença, requisitos, compatibilidade Windows/ARM64 e segurança.
+
+**Resultados manuais informados pela mantenedora, build e86af20 / CI 47661186349:**
+- SNES e GBA: áudio/vídeo aparentemente normais após correção AV.
+- DS: áudio, vídeo e teclado aparentemente normais. Toque, layouts, SRAM, savestates e ciclos de sessão não confirmados neste relato.
+- N64: atraso de áudio/vídeo persistente em cutscenes de Ocarina of Time. Avaliação definitiva de desempenho adiada para hardware Switch por decisão da mantenedora; não bloquear expansão dos outros sistemas por esse problema. Diagnóstico compartilhado pode ajudar a distinguir gargalo do frontend e do core. Não declarar N64 validado.
+- Regressões e persistência dos saves ainda precisam de confirmação.
+
+**Ativação/desativação:** preservar a configuração existente de ocultar/restaurar consoles em ui_menu.c (preferência por ID, filtro de cabeçalho, detecção de DLL). Ocultar console não equivale necessariamente a desinstalar, apagar ROM/saves ou desativar um core individual. Ao integrar alternativas, definir seleção e habilitação por core sem perder a preferência por sistema; impedir descarregamento de sessão ativa sem fechamento seguro. Testar persistência, restauração e ausência de regressões. Não carregar cores não selecionados apenas por estarem instalados.
 
 ### B2 — Salvamentos normais e savestates
 
