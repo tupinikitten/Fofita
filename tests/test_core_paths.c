@@ -51,6 +51,27 @@ int main(void) {
     assert(fputs("v1\nlayout=2\nextra",f)>=0 && fclose(f)==0);
     assert(!core_paths_ds_layout_load(&layout));
     assert(remove(cfg)==0);
+    const char *nes_pref="b1-test-dirs/console_configs/core-nes.cfg";
+    const char *nes_tmp="b1-test-dirs/console_configs/core-nes.cfg.tmp";
+    assert(!core_paths_core_preference(root,"nes"));
+    assert(!core_paths_core_preference_save(root,"../nes",true));
+    assert(core_paths_core_preference_save(root,"nes",true));
+    assert(core_paths_core_preference(root,"nes"));
+    assert(!core_paths_core_preference(root,"snes"));
+    f=fopen(nes_tmp,"wb");
+    assert(f && fclose(f)==0);
+    assert(!core_paths_core_preference_save(root,"nes",false));
+    assert(core_paths_core_preference(root,"nes"));
+    assert(remove(nes_tmp)==0);
+    assert(core_paths_core_preference_save(root,"nes",false));
+    assert(!core_paths_core_preference(root,"nes"));
+    assert(core_paths_core_preference_save(root,"nes",true));
+    core_paths_clear(); /* A proxima abertura consulta a preferencia sem core ativo. */
+    assert(core_paths_core_preference(root,"nes"));
+    f=fopen(nes_pref,"wb");
+    assert(f && fputs("v1\ncore=1\nextra",f)>=0 && fclose(f)==0);
+    assert(!core_paths_core_preference(root,"nes"));
+    assert(remove(nes_pref)==0);
     assert(TEST_RMDIR("b1-test-dirs/console_configs")==0);
     core_paths_clear();
     assert(!core_paths_ds_layout_save(0));

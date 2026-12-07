@@ -2,6 +2,7 @@
 #define CONSOLE_REGISTRY_H
 
 #include <stddef.h>
+#include <stdbool.h>
 
 typedef enum {
     CAPA_STRETCH = 0, /* preenche a etiqueta, podendo deformar */
@@ -29,6 +30,8 @@ typedef struct {
     const char *familia;        /* grupo de navegacao (ex.: "Sega"); NULL = sistema individual */
     const char *core_alternativo;
     const char *core_legado;
+    const char *nome_core_principal;
+    const char *nome_core_alternativo;
 } ConsoleConfig;
 
 const ConsoleConfig *console_registry_get_all(size_t *quantidade);
@@ -36,6 +39,8 @@ const ConsoleConfig *console_registry_find_by_extension(const char *extensao);
 
 /* Prioridade: principal, alternativo, legado. NULL se nenhum estiver instalado. */
 const char *console_registry_core_instalado(const ConsoleConfig *console);
+const char *console_registry_core_opcao(const ConsoleConfig *console, bool alternativo);
+const char *console_registry_core_preferido(const ConsoleConfig *console, bool alternativo);
 int console_registry_esta_ativo(const ConsoleConfig *console);
 
 #endif

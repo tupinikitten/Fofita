@@ -14,4 +14,8 @@ void core_paths_clear(void);
 bool core_paths_ds_layout_load(unsigned *index);
 bool core_paths_ds_layout_save(unsigned index);
 
+/* Preferencia de core no perfil, independente de uma sessao carregada. */
+bool core_paths_core_preference(const char *root, const char *console_id);
+bool core_paths_core_preference_save(const char *root, const char *console_id, bool alternate);
+
 #endif

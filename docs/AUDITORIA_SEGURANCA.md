@@ -348,3 +348,11 @@ A execução 47923273522 compilou Fofita e atingiu a nova etapa de teste. O MinG
 - AUD-PERF: mesma cobertura e mesmo tempo esperado do teste.
 - AUD-PRIV: sem efeito sobre dados ou arquivos de usuário.
 - AUD-GATE: verificar novamente o teste local e a etapa Windows após corrigir a assinatura.
+
+### Revisao incremental — 07/12/2026 — escolha de core no menu rápido
+
+Adicionar escolha entre o principal e o alternativo no menu rápido dos consoles com duas opções. O menu mostra instalação e core em uso. Guardar preferência por console no perfil, com substituição atômica e valor booleano validado. A preferência nunca fornece o caminho da DLL. O fluxo de áudio, vídeo, saves e estados da partida pausada continua no core aberto até o fechamento. Layout DS segue no mesmo item preexistente.
+
+- AUD-PERF: leituras de preferência e sondagens de arquivo somente ao abrir o jogo ou a página de configuração e ao confirmar. Nenhum I/O de preferência durante o desenho.
+- AUD-PRIV: arquivo de perfil local guarda somente a opção de core para o ID do console. Nenhuma coleta, rede ou alteração de saves/estados.
+- AUD-GATE: testes cobrem persistência por console, opção ausente ou malformada, proteção do temporário, ativação do alternativo e fallback. Uma sonda local com sessão simulada também confirmou navegação, cancelamento, retomada, DLL ausente e layout DS. Teste manual do menu no Windows fica pendente.

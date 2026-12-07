@@ -65,7 +65,7 @@ O .info anuncia opções v2, layouts de tela, renderização OpenGL, microfone o
 
 ## Cores cadastrados para Windows x64
 
-Os arquivos DLL são instalados em `cores/`, diretamente ao lado deste README. O Fofita usa o primeiro arquivo disponível nesta ordem: principal, alternativo e legado. Os alternativos entram quando o principal está ausente. Cada implementação tem seus próprios saves e estados.
+Os arquivos DLL são instalados em `cores/`, diretamente ao lado deste README. Em **Menu rápido → Configuracoes do console**, selecione o emulador principal ou alternativo entre os instalados. A preferência é salva por console e vale na próxima abertura do jogo. A partida pausada pode ser retomada no core atual. Quando a preferência está ausente ou a DLL escolhida está indisponível, o Fofita procura na ordem principal, alternativo e legado. Cada implementação tem seus próprios saves e estados.
 
 | Sistema | Pasta de ROMs | DLL principal | Alternativa |
 | --- | --- | --- | --- |

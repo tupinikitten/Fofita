@@ -98,6 +98,12 @@ int main(void) {
     assert(console_registry_core_instalado(&prova)==prova.core_alternativo);
     prova.caminho_core=principal;
     assert(console_registry_core_instalado(&prova)==prova.caminho_core);
+    assert(console_registry_core_preferido(&prova,false)==principal);
+    assert(console_registry_core_preferido(&prova,true)==alternativo);
+    prova.core_alternativo=NULL;
+    assert(console_registry_core_preferido(&prova,true)==principal);
+    prova.caminho_core=NULL;
+    assert(console_registry_core_preferido(&prova,true)==legado);
     puts("B1: registro e selecao de cores OK");
     return 0;
 }

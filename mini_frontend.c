@@ -10,6 +10,7 @@
 #include "input_bindings.h"
 #include "input_latch.h"
 #include "console_registry.h"
+#include "core_paths.h"
 #include "ui_carousel.h"
 #include "ui_menu.h"
 #include "ui_quick_menu.h"
@@ -31,7 +32,11 @@ static Uint32 titulo_estado_ate=0;
 typedef enum { DIALOG_NONE, DIALOG_CLOSE, DIALOG_SWITCH } DialogKind;
 static DialogKind dialog_kind=DIALOG_NONE;
 static bool dialog_yes=false;
-static char pending_core[2048];
+static const ConsoleConfig *pending_console;
+static const char *pending_core;
+static const ConsoleConfig *active_console;
+static const char *active_core;
+static char *profile_root;
 static char pending_rom[2048];
 #ifdef _WIN32
 static HANDLE instance_mutex=NULL;
@@ -79,7 +84,7 @@ static void desenhar_jogo_com_proporcao(void) {
 }
 
 /* Inicia uma ROM especifica, depois de validar que nao existe outro core. */
-static bool iniciar_jogo_novo(const char *core,const char *rom) {
+static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,const char *rom) {
     if(!core || !rom || !core[0] || !rom[0]) return false;
     proporcao_video=0.0f;
     if(!game_session_start(core,rom)) {
@@ -87,6 +92,8 @@ static bool iniciar_jogo_novo(const char *core,const char *rom) {
             "Falha ao carregar o nucleo do console" : "Falha ao abrir a ROM");
         return false;
     }
+    active_console=console;
+    active_core=core;
     descartar_textura_jogo();
     limpar_audio();
     pausar_audio(false);
@@ -102,18 +109,25 @@ static bool iniciar_jogo_novo(const char *core,const char *rom) {
 static bool iniciar_jogo_atual(void) {
     const ConsoleConfig *console=ui_menu_console_atual();
     const char *rom=obter_caminho_jogo_atual();
-    const char *core=console_registry_core_instalado(console);
-    if(!core || !rom || !rom[0]) {
+    const bool alternate=console && console->core_alternativo &&
+        core_paths_core_preference(profile_root,console->id);
+    const char *core=console_registry_core_preferido(console,alternate);
+    if(!rom || !rom[0]) {
         ui_menu_aviso("Nenhum jogo para iniciar");
         return false;
     }
     if(game_session_state()==GAME_SESSION_PAUSED) {
-        if(!game_session_matches(core,rom)) {
-            if(snprintf(pending_core,sizeof(pending_core),"%s",core)>=(int)sizeof(pending_core) ||
-               snprintf(pending_rom,sizeof(pending_rom),"%s",rom)>=(int)sizeof(pending_rom)) {
+        if(!game_session_matches(active_core,rom)) {
+            if(!core) {
+                ui_menu_aviso("Nenhum emulador instalado para este console");
+                return false;
+            }
+            if(snprintf(pending_rom,sizeof(pending_rom),"%s",rom)>=(int)sizeof(pending_rom)) {
                 ui_menu_aviso("Caminho do jogo muito longo");
                 return false;
             }
+            pending_console=console;
+            pending_core=core;
             dialog_kind=DIALOG_SWITCH;
             dialog_yes=false;
             return false;
@@ -130,7 +144,11 @@ static bool iniciar_jogo_atual(void) {
         SDL_SetWindowTitle(window,"Fofita");
         return true;
     }
-    return iniciar_jogo_novo(core,rom);
+    if(!core) {
+        ui_menu_aviso("Nenhum emulador instalado para este console");
+        return false;
+    }
+    return iniciar_jogo_novo(console,core,rom);
 }
 
 /* Suspende em memoria, sem escrever savestate ou descarregar o core. */
@@ -153,6 +171,8 @@ static void voltar_ao_menu(void) {
 static void fechar_jogo_suspenso(void) {
     if(game_session_state()!=GAME_SESSION_PAUSED) return;
     game_session_stop();
+    active_console=NULL;
+    active_core=NULL;
     limpar_audio();
     pausar_audio(false);
     descartar_textura_jogo();
@@ -169,7 +189,7 @@ static void confirmar_dialogo(void) {
         return;
     }
     fechar_jogo_suspenso();
-    if(kind==DIALOG_SWITCH) iniciar_jogo_novo(pending_core,pending_rom);
+    if(kind==DIALOG_SWITCH) iniciar_jogo_novo(pending_console,pending_core,pending_rom);
 }
 static void desenhar_dialogo_dashboard(void) {
     if(dialog_kind==DIALOG_NONE) return;
@@ -216,7 +236,7 @@ static void abrir_menu_rapido(void) {
     limpar_audio();
     pausar_audio(true);
     input_latch_reset();
-    ui_quick_menu_open();
+    ui_quick_menu_open(active_console,active_core,profile_root);
 }
 static void receber_acao_rapida(UiQuickMenuAction acao) {
     if(acao==UI_QUICK_DASHBOARD) {
@@ -247,6 +267,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    profile_root=SDL_GetPrefPath("TupiniKitten","Fofita");
     bool rodando = true;
     Uint32 iniciar_apos = 0;
     SDL_Event event;
@@ -481,6 +502,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    SDL_free(profile_root);
     if (controle) SDL_GameControllerClose(controle);
     game_session_stop();
     ui_menu_fechar();

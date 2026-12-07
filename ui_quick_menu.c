@@ -1,5 +1,6 @@
 #include "ui_quick_menu.h"
 #include "game_session.h"
+#include "core_paths.h"
 #include "libretro_core.h"
 #include "input_rules.h"
 #include "ui_text.h"
@@ -10,10 +11,16 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE, QUICK_CONSOLE };
+enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE, QUICK_CONSOLE, QUICK_CORE };
 static int layout_choice;
 static const char *const layout_labels[]={"Vertical","Vertical invertido","Horizontal","Horizontal invertido","Tela superior","Tela inferior","Hibrido superior","Hibrido inferior"};
-static int main_count(void) { return core_ds_layout_mask()?5:4; }
+static const ConsoleConfig *session_console;
+static const char *session_core;
+static const char *session_profile_root;
+static bool core_choice, preferred_core;
+static bool core_installed[2];
+static bool has_core_choice(void) { return session_console && session_console->core_alternativo; }
+static int main_count(void) { return (core_ds_layout_mask() || has_core_choice())?5:4; }
 static bool opened=false;
 static int page=QUICK_MAIN;
 static int main_choice=0;
@@ -40,8 +47,11 @@ static void scan_slots(void) {
 static void say(const char *s) {
     snprintf(feedback,sizeof(feedback),"%s",s ? s : "");
 }
-void ui_quick_menu_open(void) {
+void ui_quick_menu_open(const ConsoleConfig *console, const char *core, const char *profile_root) {
     if(game_session_state()!=GAME_SESSION_PAUSED) return;
+    session_console=console;
+    session_core=core;
+    session_profile_root=profile_root;
     opened=true;
     page=QUICK_MAIN;
     main_choice=0;
@@ -119,7 +129,7 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
     bool accept=key==SDLK_RETURN || key==SDLK_KP_ENTER || key==SDLK_x || key==SDLK_SPACE;
     if(key==SDLK_ESCAPE || key==SDLK_BACKSPACE) {
         if(page==QUICK_OVERWRITE) page=QUICK_SLOTS;
-        else if(page==QUICK_SLOTS || page==QUICK_CONSOLE) page=QUICK_MAIN;
+        else if(page==QUICK_SLOTS || page==QUICK_CONSOLE || page==QUICK_CORE) page=QUICK_MAIN;
         else { ui_quick_menu_close(); return UI_QUICK_RESUME; }
         say("");
         return UI_QUICK_NONE;
@@ -135,6 +145,15 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
             return UI_QUICK_RESUME;
         }
         if(main_choice==3 && count==5) {
+            if(has_core_choice()) {
+                preferred_core=core_paths_core_preference(session_profile_root,session_console->id);
+                core_choice=preferred_core;
+                for(int i=0;i<2;++i)
+                    core_installed[i]=console_registry_core_opcao(session_console,i!=0)!=NULL;
+                page=QUICK_CORE;
+                say("");
+                return UI_QUICK_NONE;
+            }
             layout_choice=core_ds_layout_current();
             if(layout_choice<0 || layout_choice>=8) { say("Layouts indisponiveis"); return UI_QUICK_NONE; }
             page=QUICK_CONSOLE;
@@ -154,6 +173,21 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
         page=QUICK_SLOTS;
         scan_slots();
         say("");
+        return UI_QUICK_NONE;
+    }
+    if(page==QUICK_CORE) {
+        if(key==SDLK_UP || key==SDLK_DOWN || key==SDLK_LEFT || key==SDLK_RIGHT) {
+            core_choice=!core_choice;
+            say("");
+        }
+        if(accept) {
+            core_installed[core_choice]=console_registry_core_opcao(session_console,core_choice)!=NULL;
+            if(!core_installed[core_choice]) say("Emulador nao instalado");
+            else if(core_paths_core_preference_save(session_profile_root,session_console->id,core_choice)) {
+                preferred_core=core_choice;
+                say("Preferencia salva para a proxima abertura");
+            } else say("Nao foi possivel salvar a preferencia");
+        }
         return UI_QUICK_NONE;
     }
     if(page==QUICK_CONSOLE) {
@@ -314,8 +348,8 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             ui_shapes_triangle(r,356,142,356,158,346,150,theme.text);
         head_x=392;
     }
-    txt(page==QUICK_CONSOLE?"Configuracoes":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
-    txt(page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
+    txt((page==QUICK_CONSOLE || page==QUICK_CORE)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
+    txt(page==QUICK_CORE?"Emulador":page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
     pill(r,box.x+box.w-28,126,"Pausado",theme.selected,theme.accent,theme.text);
 
     if(page==QUICK_MAIN) {
@@ -336,6 +370,25 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         }
         const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Guide","Fechar"}};
         hints(r,330,568,keys,4,theme);
+    } else if(page==QUICK_CORE) {
+        const char *names[]={session_console->nome_core_principal,session_console->nome_core_alternativo};
+        const char *paths[]={session_console->caminho_core,session_console->core_alternativo};
+        for(int i=0;i<2;++i) {
+            SDL_Rect row={328,214+i*94,624,80};
+            bool on=i==(int)core_choice;
+            ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
+            if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
+            txt(names[i],row.x+22,row.y+10,2,core_installed[i]?theme.text:theme.muted);
+            txt(i?"Alternativo":"Principal",row.x+22,row.y+47,1,theme.muted);
+            const bool current=session_core && strcmp(session_core,paths[i])==0;
+            const char *status=!core_installed[i]?"Nao instalado":
+                current && i==(int)preferred_core?"Em uso e preferido":
+                current?"Em uso":i==(int)preferred_core?"Preferido":"";
+            txt(status,row.x+row.w-22-ui_texto_largura(status,1),row.y+33,1,theme.accent);
+        }
+        txt("A escolha vale ao abrir o jogo novamente.",330,431,1,theme.muted);
+        const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A/Enter","Salvar"},{"B/Esc","Voltar"}};
+        hints(r,330,568,keys,3,theme);
     } else if(page==QUICK_CONSOLE) {
         unsigned mask=core_ds_layout_mask();
         int current=core_ds_layout_current();
