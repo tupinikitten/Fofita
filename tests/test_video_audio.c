@@ -101,7 +101,9 @@ static void test_audio(void) {
     SDL_CloseAudioDevice(dispositivo_audio);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
     assert(SDL_setenv("SDL_AUDIODRIVER", "dummy", 1) == 0);
     assert(SDL_Init(SDL_INIT_AUDIO) == 0);
     test_video();

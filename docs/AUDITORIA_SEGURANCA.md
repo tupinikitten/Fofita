@@ -340,3 +340,11 @@ Validar dimensões e pitch antes da atualização SDL. Recriar textura quando o 
 - AUD-PERF: a textura é recriada somente quando dimensões ou formato mudam. O teste SDL verifica quadros válidos, descarte de entradas inválidas, proporção, fila de áudio de até 250 ms, pausa, retomada e troca de taxa.
 - AUD-PRIV: o teste usa quadros e amostras fabricados, sem arquivos de usuário ou rede.
 - AUD-GATE: teste SDL passou em Linux com dispositivo de áudio dummy. FCEUmm upstream fb919fb compilado em Linux executou ROM de diagnóstico original, produzindo 120 quadros em 256×240 e 95.835 frames de áudio estéreo a 48 kHz nos callbacks SDL do Fofita. O teste SDL está no workflow Windows. Validação de saída física e dos cores 3D reais no Windows pendente.
+
+### Revisao incremental — 07/12/2026 — entrada do teste SDL no Windows
+
+A execução 47923273522 compilou Fofita e atingiu a nova etapa de teste. O MinGW requer a assinatura `main(int, char **)` para a adaptação `SDL_main`. Ajustar apenas a entrada do teste.
+
+- AUD-PERF: mesma cobertura e mesmo tempo esperado do teste.
+- AUD-PRIV: sem efeito sobre dados ou arquivos de usuário.
+- AUD-GATE: verificar novamente o teste local e a etapa Windows após corrigir a assinatura.
