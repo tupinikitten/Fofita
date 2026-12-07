@@ -219,6 +219,18 @@ A sequência poderá mudar conforme compatibilidade dos cores; cada capacidade d
 
 Detalhes operacionais, comandos Git, conflitos e critérios conjuntos estão no [Plano do Frontend e Integração Git](https://github.com/tupinikitten/Fofita/blob/feature/ui-views-linux-preview/docs/PLANO_FRONTEND_E_INTEGRACAO_GIT.md).
 
+### 6.1 — Revisão de divergências entre frontend e backend (etapa futura)
+
+**Decisão de 07/12/2026:** realizar este levantamento após a conclusão da fase de desenvolvimento do backend em andamento, antes de integrar as frentes. O possível desatualizamento do frontend ainda não foi confirmado. Não iniciar a comparação nem o merge nesta etapa atual.
+
+- [ ] Inventariar as branches existentes, respectivos commits de ponta, bases comuns e builds aprovados; considerar `feature/backend-foundation`, `feature/visual-engine`, `feature/ui-next`, `feature/ui-views-linux-preview` e `main`, confirmando os nomes e a situação no momento da revisão.
+- [ ] Identificar qual branch contém a interface mais completa e atualizada; distinguir funcionalidades exclusivas, duplicadas, desatualizadas e alterações que precisam ser preservadas.
+- [ ] Comparar código, assets, contratos e testes, especialmente `mini_frontend.c`, `video_audio.c`, `ui_menu.c`, menu rápido, carrossel, configurações e Visual Engine. Verificar conflitos potenciais e dependências entre as frentes.
+- [ ] Documentar uma matriz de funcionalidades por branch, referências de commits, lacunas, conflitos, propostas de resolução e sequência de integração com testes e critérios de aceite.
+- [ ] Submeter o diagnóstico e o plano à mantenedora antes de qualquer merge, cherry-pick, exclusão de branch ou alteração na main. Preservar os builds aprovados e as políticas de segurança.
+
+**Aceite:** diagnóstico revisado pela mantenedora, com escolha explícita da base de integração e plano de regressões. Esta anotação não autoriza integração nem presume que alguma branch esteja obsoleta.
+
 ## 7. Referências oficiais para a implementação
 
 - [Integração rcheevos/rc_client](https://github.com/RetroAchievements/rcheevos/wiki/rc_client-integration)
