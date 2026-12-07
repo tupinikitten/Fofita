@@ -30,3 +30,13 @@ No Codespaces/Linux, o script verifica a sintaxe dos módulos portáveis. **Não
 - Incorporar a versão mais recente do redesign em uma branch de trabalho sem sobrescrever a main.
 - Ajustar dependências e empacotamento conforme os erros reais do build.
 - Posteriormente acrescentar um ambiente e compilação nativa para o Nintendo Switch via devkitPro.
+
+### Teste do framebuffer Libretro OpenGL
+
+Com SDL2 de desenvolvimento e um driver OpenGL instalado, compile e execute a sonda com um core sintético a partir da raiz do projeto. Em Linux sem monitor, o driver `offscreen` do SDL pode usar Mesa.
+
+```sh
+gcc -std=gnu11 -Wall -Wextra -Werror -o /tmp/fofita-core-gl-test \
+    core_gl.c tests/test_core_gl.c $(pkg-config --cflags --libs sdl2)
+SDL_VIDEODRIVER=offscreen /tmp/fofita-core-gl-test
+```

@@ -314,3 +314,21 @@ ZIP fornecido: SHA-256 `7e8a5e6bf859d2e2a84581eadf14e8ba733d210ec3d07b766af7053c
 - AUD-PERF: até três sondagens de arquivo por resolução de core, fora do loop de emulação. Desempenho real não medido.
 - AUD-PRIV: seleção por caminhos fixos e locais, sem nova coleta. Capacidades de rede importadas por alguns cores não foram testadas.
 - AUD-GATE: testes nativos de cadastro e seleção, checagem de diff e inspeção estática. Build e execução de jogos em Windows ainda pendentes. Nenhuma DLL nova versionada ou executada.
+
+### Revisao incremental — 07/12/2026 — contexto OpenGL Libretro
+
+Adicionar um contexto SDL OpenGL separado por sessão para cores que negociem OpenGL de desktop, framebuffer com cor e profundidade/stencil conforme solicitação e cópia RGBA para o renderer existente. Restaurar a janela e o contexto anteriores antes de enviar a imagem à UI. O buffer é limitado às dimensões máximas anunciadas, com teto de 4096 por eixo. Pedidos Vulkan, Direct3D e OpenGL ES são recusados. Preservar o caminho dos cores de software.
+
+- AUD-PERF: uma leitura GPU → CPU e uma atualização SDL por quadro recebido, além da inversão de linhas quando o core usa origem inferior. Vazão e latência dos emuladores reais ainda precisam ser medidas em Windows.
+- AUD-PRIV: o framebuffer é local e reaproveita o fluxo existente de vídeo, sem novas operações de armazenamento ou rede.
+- AUD-GATE: sonda SDL/Mesa passou com framebuffer sintético, profundidade/stencil, orientação, dimensões inválidas e encerramento. Testes do cadastro, callbacks e suíte Python passaram em Linux. A sonda de callbacks usou substitutos locais das chamadas Win32 de carregamento. Build Windows, drivers reais e ROMs permanecem pendentes. Nenhuma DLL externa executada ou versionada.
+
+A coleção de teste estático dos 16 candidatos inclui as 10 DLLs do ZIP fornecido, FCEUmm já rastreado e cinco ZIPs obtidos do Buildbot. Todos os 16 candidatos foram identificados como PE x64 e exibiram os exports `retro_api_version`, `retro_load_game` e `retro_run`. Hashes SHA-256 dos cinco ZIPs obtidos nesta etapa:
+
+| Core | SHA-256 do ZIP |
+| --- | --- |
+| Gambatte | `f874f0256da3a3929b3dd36192b41b5b34bbbeb4b94aa8da2bb9cf3cf0a11985` |
+| melonDS DS | `277f49933302af0fc886534a112f716f6696a307d3967f10a5e75cf605ab5ed0` |
+| mGBA | `d880c7bf309662b3e3c39d71aac516e9a738370a51fea466651124e5a2b3e5d8` |
+| Mupen64Plus-Next | `753a8885486b0dfa2f47cc22f07357ad7dc43037ac5a818246f47f6936701395` |
+| Snes9x | `ae6ce8ac7889f68f71c0f86bf820ba16167acdda246d174e606b94c933d09927` |

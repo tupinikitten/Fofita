@@ -4,6 +4,7 @@
 #include "video_audio.h" // Usamos isto para ligar o áudio e o vídeo
 #include "libretro.h"
 #include "core_content.h"
+#include "core_gl.h"
 #include "core_paths.h"
 #include "save_manager.h"
 #include "state_store.h"
@@ -41,6 +42,7 @@ static bool configure_av(const struct retro_system_av_info *av) {
        av->timing.fps>240.0 || !isfinite(av->timing.sample_rate) ||
        av->timing.sample_rate<8000.0 || av->timing.sample_rate>192000.0 ||
        !av->geometry.base_width || !av->geometry.base_height ||
+       !core_gl_fits(&av->geometry) ||
        !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f)
         return false;
     if(!configurar_audio_core((int)(av->timing.sample_rate+0.5))) return false;
@@ -357,6 +359,13 @@ bool core_ds_layout_set(unsigned index) {
     return false;
 }
 bool retro_environment_cb(unsigned cmd, void *data) {
+    if(cmd==RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER) {
+        if(!core_dll || !data) return false;
+        *(enum retro_hw_context_type *)data=RETRO_HW_CONTEXT_OPENGL_CORE;
+        return true;
+    }
+    if(cmd==RETRO_ENVIRONMENT_SET_HW_RENDER)
+        return core_dll && core_gl_request(data);
     if(cmd==RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
         if(!data) return false;
         *(unsigned*)data=2; /* defaults modernos; categorias nao suportadas */
@@ -446,6 +455,14 @@ bool retro_environment_cb(unsigned cmd, void *data) {
         return false;
     }
     return false; 
+}
+
+static void core_video_refresh(const void *data, unsigned width,
+                               unsigned height, size_t pitch) {
+    if(data==RETRO_HW_FRAME_BUFFER_VALID)
+        core_gl_capture(width,height);
+    else
+        retro_video_refresh_cb(data,width,height,pitch);
 }
 
 bool init_core(const char* core_path) {
@@ -538,7 +555,7 @@ bool init_core(const char* core_path) {
         close_core();
         return false;
     }
-    core_set_video(retro_video_refresh_cb);
+    core_set_video(core_video_refresh);
     core_set_audio(retro_audio_sample_cb);
     core_set_audio_batch(retro_audio_sample_batch_cb);
     core_set_input_poll(retro_input_poll_cb);
@@ -604,6 +621,11 @@ bool load_game(const char* game_path) {
     }
     struct retro_system_av_info av={0};
     api_get_av_info(&av);
+    if(!core_gl_prepare(&av.geometry)) {
+        fprintf(stderr,"Erro: framebuffer OpenGL do nucleo indisponivel.\n");
+        unload_game();
+        return false;
+    }
     if(!configure_av(&av)) {
         fprintf(stderr,"Erro: temporizacao AV invalida ou audio indisponivel.\n");
         unload_game();
@@ -642,7 +664,11 @@ bool load_game(const char* game_path) {
 
 void run_core(void) {
     if(!jogo_carregado || !core_run_ptr || !ds_policy_ready()) return;
+    CoreGLCurrent previous;
+    if(!core_gl_enter(&previous)) return;
     core_run_ptr();
+    core_gl_leave(&previous);
+    core_gl_present();
     if(!estado_tem_quadro) {
         estado_tem_quadro=true;
         /* Alguns cores so anunciam o tamanho depois do primeiro frame. */
@@ -670,8 +696,12 @@ StateIOResult core_save_state(unsigned slot) {
     void *bytes=malloc(size);
     if(!bytes) return STATE_IO_ERROR;
     StateIOResult result=STATE_IO_ERROR;
-    if(api_serialize(bytes,size))
-        result=state_store_write(&states_atual,slot,bytes,size);
+    CoreGLCurrent previous;
+    if(core_gl_enter(&previous)) {
+        bool serialized=api_serialize(bytes,size);
+        core_gl_leave(&previous);
+        if(serialized) result=state_store_write(&states_atual,slot,bytes,size);
+    }
     free(bytes);
     return result;
 }
@@ -688,8 +718,14 @@ StateIOResult core_load_state(unsigned slot) {
     if(!bytes) return STATE_IO_ERROR;
     /* Nao chamar unserialize se arquivo nao passou todas verificacoes. */
     StateIOResult result=state_store_read(&states_atual,slot,bytes,size);
-    if(result==STATE_IO_OK && !api_unserialize(bytes,size))
-        result=STATE_IO_INCOMPATIBLE;
+    if(result==STATE_IO_OK) {
+        CoreGLCurrent previous;
+        if(!core_gl_enter(&previous)) result=STATE_IO_ERROR;
+        else {
+            if(!api_unserialize(bytes,size)) result=STATE_IO_INCOMPATIBLE;
+            core_gl_leave(&previous);
+        }
+    }
     free(bytes);
     return result;
 }
@@ -722,7 +758,11 @@ void unload_game(void) {
     state_store_clear(&states_atual);
     estado_tem_quadro=false;
     ultimo_checkpoint_sram=0;
-    if (jogo_carregado && core_unload_game) core_unload_game();
+    if (jogo_carregado && core_unload_game) {
+        CoreGLCurrent previous;
+        if(core_gl_enter(&previous)) core_unload_game();
+        core_gl_leave(&previous);
+    }
     jogo_carregado = 0;
     capacidades = (CoreCapabilities){0};
     core_content_release(&conteudo);
@@ -730,6 +770,7 @@ void unload_game(void) {
 
 void close_core(void) {
     unload_game();
+    core_gl_close();
     if (core_inicializado && core_deinit && core_dll) core_deinit();
     if (core_dll) FreeLibrary(core_dll);
     core_dll = NULL;
