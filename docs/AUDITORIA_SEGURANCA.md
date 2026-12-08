@@ -356,3 +356,11 @@ Adicionar escolha entre o principal e o alternativo no menu rápido dos consoles
 - AUD-PERF: leituras de preferência e sondagens de arquivo somente ao abrir o jogo ou a página de configuração e ao confirmar. Nenhum I/O de preferência durante o desenho.
 - AUD-PRIV: arquivo de perfil local guarda somente a opção de core para o ID do console. Nenhuma coleta, rede ou alteração de saves/estados.
 - AUD-GATE: testes cobrem persistência por console, opção ausente ou malformada, proteção do temporário, ativação do alternativo e fallback. Uma sonda local com sessão simulada também confirmou navegação, cancelamento, retomada, DLL ausente e layout DS. Teste manual do menu no Windows fica pendente.
+
+### Revisao incremental — 08/12/2026 — visibilidade dos consoles sem DLL
+
+Exibir consoles cadastrados no painel, respeitando as preferências de ocultação. Destacar o primeiro console que tenha emulador instalado ao abrir o aplicativo. Quando faltar a DLL, mostrar caminho esperado e, se o carrossel estiver vazio, o diretório de ROMs. A sondagem de core rejeita diretórios com nome de DLL e preserva os caminhos fixos do carregador.
+
+- AUD-PERF: sondagem de DLL na seleção inicial e ao trocar de console. O desenho usa o resultado em memória. A navegação já limita a quantidade de ícones desenhados de cada vez.
+- AUD-PRIV: os avisos usam caminhos relativos do cadastro. Sem acesso a rede, alteração de saves ou pesquisa recursiva por DLLs.
+- AUD-GATE: teste de cadastro verifica rejeição de diretórios e preserva as regras de fallback. Build Windows e conferência visual pendentes.

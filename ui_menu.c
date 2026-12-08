@@ -48,14 +48,15 @@ typedef struct {
     int icone_w, icone_h;
 } ItemConsole;
 
-/* So entram aqui os consoles ativos (com nucleo disponivel). */
+/* Inclui os consoles cadastrados mesmo quando falta a DLL. */
 static ItemConsole itens[MAX_ITENS];
 static int total_itens = 0;
 
-/* Consoles do cabecalho = ativos que o usuario nao ocultou. Guarda indices de 'itens'. */
+/* Consoles do cabecalho que o usuario nao ocultou. Guarda indices de 'itens'. */
 static int visiveis[MAX_ITENS];
 static int total_visiveis = 0;
 static int sel = 0;   /* posicao dentro de 'visiveis' */
+static bool core_instalado;
 
 static char ocultos[MAX_OCULTOS][TAM_ID];
 static int total_ocultos = 0;
@@ -189,7 +190,9 @@ static const ConsoleConfig *console_selecionado(void) {
 }
 
 static void aplicar_selecao(void) {
-    carousel_definir_console(console_selecionado());
+    const ConsoleConfig *console = console_selecionado();
+    core_instalado = console_registry_esta_ativo(console);
+    carousel_definir_console(console);
 }
 
 static void reconstruir_visiveis(const ConsoleConfig *manter) {
@@ -474,8 +477,6 @@ int ui_menu_init(void) {
     const ConsoleConfig *todos = console_registry_get_all(&quantidade);
 
     for (size_t i = 0; i < quantidade && total_itens < MAX_ITENS; ++i) {
-        if (!console_registry_esta_ativo(&todos[i])) continue;
-
         ItemConsole *item = &itens[total_itens++];
         memset(item, 0, sizeof(*item));
         item->cfg = &todos[i];
@@ -485,6 +486,12 @@ int ui_menu_init(void) {
     }
 
     reconstruir_visiveis(NULL);
+    for (int i = 0; i < total_visiveis; ++i) {
+        if (console_registry_esta_ativo(itens[visiveis[i]].cfg)) {
+            sel = i;
+            break;
+        }
+    }
     aplicar_selecao();
     foco = FOCO_CARROSSEL;
     item_lateral = LATERAL_CONFIGURACOES;
@@ -1046,10 +1053,8 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
     int vw = largura_area;
 
     if (total_visiveis == 0) {
-        ui_texto_desenhar_centro("Nenhum console ativo", x_area + vw / 2, 30, 2,
+        ui_texto_desenhar_centro("Nenhum console visivel", x_area + vw / 2, 30, 2,
                                  cor_texto_ui(), cor_sombra_ui());
-        ui_texto_desenhar_centro("Confira a pasta cores/", x_area + vw / 2, 52, 2,
-                                 cor_texto_suave_ui(), cor_sombra_ui());
         return;
     }
 
@@ -1307,16 +1312,29 @@ void ui_menu_desenhar(void) {
     if (area.h < 0) area.h = 0;
 
     if (total_visiveis > 0) {
-        if (carousel_total_visiveis() > 0) {
-            desenhar_carousel(area);
-        } else {
-            char pasta[160];
-            snprintf(pasta, sizeof(pasta), "Coloque as ROMs em %s/", console_selecionado()->pasta_roms);
-            ui_texto_desenhar_centro("Nenhuma ROM encontrada", x_area + largura_area / 2,
-                                     area.y + area.h / 2 - 20, 2,
+        const ConsoleConfig *console = console_selecionado();
+        const bool tem_roms = carousel_total_visiveis() > 0;
+        const int centro = x_area + largura_area / 2;
+        if (tem_roms) desenhar_carousel(area);
+
+        char instrucao[160];
+        if (!core_instalado) {
+            int y = tem_roms ? area.y + 12 : area.y + area.h / 2 - 20;
+            ui_texto_desenhar_centro("Emulador nao instalado", centro, y, 2,
                                      cor_texto_ui(), cor_sombra_ui());
-            ui_texto_desenhar_centro(pasta, x_area + largura_area / 2,
-                                     area.y + area.h / 2 + 4, 2,
+            snprintf(instrucao, sizeof(instrucao), "Instale %s", console->caminho_core);
+            ui_texto_desenhar_centro(instrucao, centro, y + 26, 1,
+                                     cor_texto_suave_ui(), cor_sombra_ui());
+            if (!tem_roms) {
+                snprintf(instrucao, sizeof(instrucao), "Coloque as ROMs em %s/", console->pasta_roms);
+                ui_texto_desenhar_centro(instrucao, centro, y + 48, 1,
+                                         cor_texto_suave_ui(), cor_sombra_ui());
+            }
+        } else if (!tem_roms) {
+            snprintf(instrucao, sizeof(instrucao), "Coloque as ROMs em %s/", console->pasta_roms);
+            ui_texto_desenhar_centro("Nenhuma ROM encontrada", centro, area.y + area.h / 2 - 20, 2,
+                                     cor_texto_ui(), cor_sombra_ui());
+            ui_texto_desenhar_centro(instrucao, centro, area.y + area.h / 2 + 4, 2,
                                      cor_texto_suave_ui(), cor_sombra_ui());
         }
     }

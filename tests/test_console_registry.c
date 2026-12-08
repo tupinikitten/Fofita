@@ -92,6 +92,9 @@ int main(void) {
     const char legado[]=__FILE__;
     ConsoleConfig prova={0};
     assert(!console_registry_esta_ativo(&prova));
+    prova.caminho_core=".";
+    assert(!console_registry_esta_ativo(&prova));
+    prova.caminho_core=NULL;
     prova.core_legado=legado;
     assert(console_registry_core_instalado(&prova)==prova.core_legado);
     prova.core_alternativo=alternativo;

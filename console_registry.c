@@ -1,6 +1,7 @@
 #include "console_registry.h"
 #include <string.h>
 #include <stdio.h>
+#include <sys/stat.h>
 
 #define EXT_LIST(name, ...) static const char *const name[] = { __VA_ARGS__ }
 
@@ -26,7 +27,7 @@ EXT_LIST(ext_dreamcast, ".cdi", ".gdi", ".chd");
  * pasta_roms usa subpastas por sistema; a leitura também aceita ROMs antigas
  * diretamente em roms/.
  * GB e GBC utilizam a mesma DLL Gambatte, mas ROMs e navegacao continuam
- * separados. Ambos so aparecem no menu quando a DLL estiver instalada.
+ * separados. Ambos requerem um core instalado para iniciar um jogo.
  *
  * "Sega" agrupa Master System, Game Gear, Mega Drive/Genesis e Dreamcast
  * para a futura navegacao. Cada sistema preserva ROMs e core proprios:
@@ -70,7 +71,8 @@ const ConsoleConfig *console_registry_get_all(size_t *quantidade) {
 }
 
 static int core_disponivel(const char *caminho) {
-    if (!caminho) return 0;
+    struct stat st;
+    if (!caminho || stat(caminho, &st) != 0 || (st.st_mode & S_IFMT) != S_IFREG) return 0;
     FILE *arquivo = fopen(caminho, "rb");
     if (!arquivo) return 0;
     fclose(arquivo);
