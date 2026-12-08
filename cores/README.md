@@ -27,7 +27,7 @@ Gambatte usa **GPLv2** segundo a documentação oficial. Antes de distribuir a D
 - [Documentação oficial Gambatte](https://docs.libretro.com/library/gambatte/)
 - [Repositório da implementação Libretro](https://github.com/libretro/gambatte-libretro)
 
-O painel exibe os consoles cadastrados e indica o caminho esperado quando falta a DLL. O pacote inclui o core do NES. Para os demais cores, coloque as DLLs diretamente em `cores/`, ao lado do README, mesmo se o ZIP vier com uma pasta intermediária.
+O painel exibe os consoles com pelo menos um core instalado, de acordo com suas preferências de visibilidade. O pacote inclui o core do NES. Para os demais cores, coloque as DLLs diretamente em `cores/`, ao lado do README, mesmo se o ZIP vier com uma pasta intermediária.
 
 ## B1.3 — GBA (preparação)
 

@@ -364,3 +364,11 @@ Exibir consoles cadastrados no painel, respeitando as preferências de ocultaç�
 - AUD-PERF: sondagem de DLL na seleção inicial e ao trocar de console. O desenho usa o resultado em memória. A navegação já limita a quantidade de ícones desenhados de cada vez.
 - AUD-PRIV: os avisos usam caminhos relativos do cadastro. Sem acesso a rede, alteração de saves ou pesquisa recursiva por DLLs.
 - AUD-GATE: teste de cadastro verifica rejeição de diretórios e preserva as regras de fallback. Build Windows e conferência visual pendentes.
+
+### Revisao incremental — 08/12/2026 — visibilidade conforme instalação
+
+Restaurar a regra anterior do painel por solicitação da mantenedora: exibir apenas consoles cujo core principal, alternativo ou legado está instalado, respeitando a ocultação manual. Preservar a rejeição de diretórios com nome de DLL e a preferência de core do menu rápido.
+
+- AUD-PERF: a sondagem para exibição volta a ocorrer na inicialização do menu.
+- AUD-PRIV: nenhuma alteração em preferências, saves ou coleta de dados.
+- AUD-GATE: conferir o diff do painel com a versão anterior à mudança de visibilidade e executar o teste do cadastro.
