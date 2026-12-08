@@ -1,10 +1,19 @@
+#include "imagem_segura.h"
+#include "previa_cena.h"
 #include "ui_menu.h"
+#include "config_atomica.h"
 #include "ui_text.h"
 #include "ui_theme.h"
 #include "ui_carousel.h"
 #include "ui_game_view.h"
+#include "ui_cards.h"
 #include "input_bindings.h"
 #include "video_audio.h"
+#include "shader_manager.h"
+#include "video_config.h"
+#include "ui_wallpaper.h"
+#include "cartridge_color_ui.h"
+#include "cartridge_color.h"
 #include <SDL2/SDL_image.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,7 +69,12 @@ static int sel = 0;   /* posicao dentro de 'visiveis' */
 static char ocultos[MAX_OCULTOS][TAM_ID];
 static int total_ocultos = 0;
 
-static SDL_Texture *wallpaper = NULL;
+/* A textura, inclusive os quadros de GIF, pertence a ui_wallpaper.c. */
+/* Apenas um mapa pequeno de brilho: nao manter a imagem completa na RAM. */
+#define MAPA_BRILHO_W 96
+#define MAPA_BRILHO_H 54
+static Uint8 mapa_brilho[MAPA_BRILHO_W * MAPA_BRILHO_H];
+static int mapa_brilho_valido = 0;
 static SDL_Texture *seta_esq = NULL;
 static SDL_Texture *seta_dir = NULL;
 static SDL_Texture *icones_laterais[TOTAL_ACOES_LATERAIS] = {0};
@@ -73,31 +87,112 @@ static const char *const nomes_presets[] = {"Light", "Dark", "Colorful"};
 static Preset manual_preset = PRESET_LIGHT;
 static Preset auto_preset = PRESET_LIGHT;
 static int contraste_automatico = 1;
-static char wallpaper_path[512] = "ui/wallpapers/bk-01.jpg";
+/* Controle independente dos presets de icones da sidebar. */
+typedef enum { TEXTO_AUTOMATICO, TEXTO_LIGHT, TEXTO_DARK } ModoTexto;
+static ModoTexto modo_texto = TEXTO_AUTOMATICO;
+static const char *const nomes_modos_texto[] = {"Automatico", "Light", "Dark"};
+static char wallpaper_path[512] = "ui/wallpapers/bk-01.jpg"; /* exibido */
+static char wallpaper_universal[512] = "ui/wallpapers/bk-01.jpg";
+typedef struct {
+    char console[TAM_ID];
+    char caminho[512];
+} WallpaperConsole;
+static WallpaperConsole wallpapers_console[MAX_ITENS];
+static int total_wallpapers_console = 0;
+/* 0: alterar o wallpaper universal; 1: alterar somente o console em foco. */
+static int wallpaper_escopo_console = 0;
+static int wallpapers_animados = 1;
+static int tela_wallpapers = 0;
+static int opcao_wallpapers = 0;
+#define TOTAL_OPCOES_WALLPAPERS 5
 #define MAX_WALLPAPERS 64
 static char wallpapers[MAX_WALLPAPERS][512];
 static int total_wallpapers = 0;
 static int wallpaper_indice = 0;
 static int tela_aparencia = 0;
 static int opcao_aparencia = 0;
+/* Submenu, sem adicionar botoes fixos a sidebar aprovada. */
+static int tela_estilo_lateral = 0;
+static int opcao_estilo_lateral = 0;
+static int sidebar_pilula = 1;
+static int consoles_cabecalho_visivel = 1;
+#define MAX_PACOTES_USUARIO 32
+#define TAM_PACOTE 48
+static char pacotes_usuario[MAX_PACOTES_USUARIO][TAM_PACOTE];
+static int total_pacotes_usuario = 0;
+static char pacote_usuario_selecionado[TAM_PACOTE] = "";
+/* Aparencia dos icones dos consoles, independente do pacote da sidebar. */
+static int tela_estilo_consoles = 0;
+static int opcao_estilo_consoles = 0;
+/* Submenu proprio para escolher formato e quantidade de cards digitais. */
+static int tela_visualizacao = 0;
+static int opcao_visualizacao = 0;
+static char pacote_consoles[TAM_PACOTE] = "";
+static char pacotes_consoles[MAX_PACOTES_USUARIO][TAM_PACOTE];
+static int total_pacotes_consoles = 0;
+#define TOTAL_OPCOES_APARENCIA 7
+#define TOTAL_OPCOES_LATERAL 6
+#define TOTAL_OPCOES_CONSOLES 4
+#define TOTAL_OPCOES_VISUALIZACAO 6
 static int tela_previa_wallpaper = 0;
 static int preview_indice = 0;
 static SDL_Texture *preview_textura = NULL;
 static char preview_custom_path[1024] = "";
-static Uint32 animacao_slot_inicio = 0;
 
 static int item_lateral = LATERAL_CONFIGURACOES;
 static int tela_configuracoes = 0;
 static int opcao_configuracoes = 0;
-static int total_opcoes_config = 3;
+static int total_opcoes_config = 4;
 /* Submenu de remapeamento, sem modificar sidebar ou Aparencia. */
+static Uint32 animacao_slot_inicio;
 static int tela_controles=0;
 static int opcao_controles=0;
 static int dispositivo_controles=0; /* 0: teclado; 1: controle SDL2 */
 static int capturando_controle=0;
 #define TOTAL_OPCOES_CONTROLES (INPUT_BIND_COUNT+3)
+/* Editor transacional: mudar a copia nao altera o jogo nem o arquivo. */
+static int efeito_modo, efeito_foco, efeito_dropdown, efeito_escolha, efeito_previa_foco;
+static DmgAjustes efeito_dmg[DMG_VARIANTES];
+static GbcAjustes efeito_gbc[GBC_VARIANTES];
+static int efeito_gbc_variante;
+static int efeito_lcd(void) { return efeito_modo>=SHADER_DMG_ORIGINAL && efeito_modo<=SHADER_DMG_CLASSICO; }
+static int efeito_gbc_ativo(void) { return efeito_modo==SHADER_GBC_LCD; }
+/* Sliders: 3 no DMG (ghosting, grade, sombras) e 4 no GBC (sem ghosting). */
+static int efeito_nsliders(void) { return efeito_lcd()?3:efeito_gbc_ativo()?4:0; }
+static int efeito_idx_restaurar(void) { return 2+efeito_nsliders(); }
+static int efeito_idx_aplicar(void) { return efeito_nsliders()?efeito_idx_restaurar()+1:1; }
+static int efeito_total(void) { return efeito_nsliders()?efeito_idx_aplicar()+2:3; }
+static int efeito_familia(void) { return efeito_lcd()?1:efeito_modo==SHADER_GBC_LCD?2:0; }
+static const char *const efeito_familias[]={"Nenhum","LCD","LCD GBC"};
+static const char *const efeito_variantes[]={"Original","Verde suave","Pocket","Verde classico"};
+static const char *const efeito_gbc_nomes[GBC_VARIANTES]={"GBC classico","GBC nitido","GBC luz forte"};
+static const char *const efeito_gbc_sliders[4]={"Luz ambiente","Correcao de cor","Grade LCD","Translucidez"};
+static int efeito_ultimo_dmg=SHADER_DMG_ORIGINAL;
+static void efeito_selecionar_familia(int familia) {
+    efeito_modo=familia==1?efeito_ultimo_dmg:familia==2?SHADER_GBC_LCD:SHADER_NENHUM;
+    efeito_foco=0; efeito_dropdown=0;
+}
+static int efeito_passo(int v,int delta) {
+    v+=delta*5; return v<0?0:v>100?100:v;
+}
+static int *efeito_campo(int foco_atual) {
+    if(foco_atual<2 || foco_atual>=2+efeito_nsliders()) return NULL;
+    if(efeito_gbc_ativo()) {
+        GbcAjustes *g=&efeito_gbc[efeito_gbc_variante];
+        return foco_atual==2?&g->luz:foco_atual==3?&g->cor:foco_atual==4?&g->grade:&g->transl;
+    }
+    DmgAjustes *a=&efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL];
+    return foco_atual==2?&a->ghost:foco_atual==3?&a->grade:&a->sombra;
+}
+static void efeito_voltar(void) {
+    efeito_previa_foco=0;
+    previa_cena_fechar(); shader_fechar(); shader_limpar_falha();
+    efeito_dropdown=0; tela_configuracoes=2; opcao_configuracoes=1; total_opcoes_config=4;
+}
 
 static Foco foco = FOCO_CARROSSEL;
+/* Visibilidade temporaria da sidebar: nao afeta a geometria do carrossel. */
+static int sidebar_visivel = 1;
 static char aviso[128] = "";
 static Uint32 aviso_ate = 0;
 static void limpar_cache_arredondado(void);
@@ -144,22 +239,125 @@ static void definir_oculto(const char *id, int ocultar) {
     }
 }
 
+static int carregar_wallpaper_exibido(const char *caminho);
+static void sincronizar_wallpaper_console(void);
+
+static int indice_wallpaper_console(const char *id) {
+    if(!id || !*id) return -1;
+    for(int i=0;i<total_wallpapers_console;++i)
+        if(!strcmp(wallpapers_console[i].console,id)) return i;
+    return -1;
+}
+/* Salva caminhos por ID do console, independente da ordem do cabecalho. */
+static void definir_wallpaper_console(const char *id,const char *caminho) {
+    if(!id || !*id) return;
+    int i=indice_wallpaper_console(id);
+    if(!caminho || !*caminho) {
+        if(i>=0) {
+            memmove(&wallpapers_console[i],&wallpapers_console[i+1],
+                    (size_t)(total_wallpapers_console-i-1)*sizeof(wallpapers_console[0]));
+            --total_wallpapers_console;
+        }
+        return;
+    }
+    size_t n=strlen(caminho);
+    if(n>=sizeof(wallpapers_console[0].caminho)) return;
+    if(i<0) {
+        if(total_wallpapers_console>=MAX_ITENS) return;
+        i=total_wallpapers_console++;
+    }
+    snprintf(wallpapers_console[i].console,
+             sizeof(wallpapers_console[i].console),"%s",id);
+    snprintf(wallpapers_console[i].caminho,
+             sizeof(wallpapers_console[i].caminho),"%s",caminho);
+}
+static const char *wallpaper_do_console(const ConsoleConfig *c) {
+    if(c) {
+        int i=indice_wallpaper_console(c->id);
+        if(i>=0 && wallpapers_console[i].caminho[0])
+            return wallpapers_console[i].caminho;
+    }
+    return wallpaper_universal;
+}
+
+/* O menu persiste os ajustes; o motor aplica apenas no contexto GL. */
+static DmgAjustes dmg_ajustes[DMG_VARIANTES];
+static void sincronizar_dmg(void) {
+    for(int i=0;i<DMG_VARIANTES;++i)
+        shader_dmg_definir(SHADER_DMG_ORIGINAL+i,dmg_ajustes[i]);
+}
+static GbcAjustes gbc_ajustes[GBC_VARIANTES];
+static int gbc_variante;
+static void sincronizar_gbc(void) { shader_gbc_definir(gbc_ajustes[gbc_variante]); }
 static void carregar_config(void) {
+    video_dmg_padroes(dmg_ajustes);
+    sincronizar_dmg();
+    video_gbc_padroes(gbc_ajustes); gbc_variante=0;
+    sincronizar_gbc();
+    video_escala=0; video_filtro=VIDEO_FILTRO_SHARP;
     FILE *f = fopen(ARQUIVO_CONFIG, "r");
     if (!f) return;
 
-    char linha[128];
+    char linha[1200];
     while (fgets(linha, sizeof(linha), f)) {
         linha[strcspn(linha, "\r\n")] = '\0';
         if (strncmp(linha, "oculto=", 7) == 0 && linha[7] != '\0')
             definir_oculto(linha + 7, 1);
         else if (strncmp(linha, "wallpaper=", 10)==0 && linha[10])
-            snprintf(wallpaper_path,sizeof(wallpaper_path),"%s",linha+10);
+            snprintf(wallpaper_universal,sizeof(wallpaper_universal),"%s",linha+10);
+        else if (strncmp(linha, "wallpaper_console=", 18)==0) {
+            const char *valor=linha+18;
+            const char *separador=strchr(valor,'|');
+            if(separador && separador>valor && separador[1]) {
+                char id[TAM_ID];
+                size_t tamanho=(size_t)(separador-valor);
+                if(tamanho<sizeof(id)) {
+                    memcpy(id,valor,tamanho);
+                    id[tamanho]='\0';
+                    definir_wallpaper_console(id,separador+1);
+                }
+            }
+        } else if (strncmp(linha,"wallpaper_scope=",16)==0) {
+            wallpaper_escopo_console=!strcmp(linha+16,"console");
+        } else if (strncmp(linha,"wallpaper_animated=",19)==0) {
+            wallpapers_animados=atoi(linha+19)!=0;
+        }
         else if (strncmp(linha,"icon_auto=",10)==0)
             contraste_automatico = atoi(linha+10)!=0;
         else if (strncmp(linha,"icon_manual=",12)==0) {
             int v=atoi(linha+12);
             if(v>=0 && v<=2) manual_preset=(Preset)v;
+        } else if (strncmp(linha,"text_contrast=",14)==0) {
+            const char *valor = linha + 14;
+            if (strcmp(valor,"light")==0) modo_texto=TEXTO_LIGHT;
+            else if (strcmp(valor,"dark")==0) modo_texto=TEXTO_DARK;
+            else modo_texto=TEXTO_AUTOMATICO;
+        } else if (strncmp(linha,"sidebar_pack=",13)==0) {
+            snprintf(pacote_usuario_selecionado,
+                     sizeof(pacote_usuario_selecionado),"%s",linha+13);
+        } else if (strncmp(linha,"sidebar_pill=",13)==0) {
+            sidebar_pilula=atoi(linha+13)!=0;
+        } else if (strncmp(linha,"console_strip=",14)==0) {
+            consoles_cabecalho_visivel=atoi(linha+14)!=0;
+        } else if (strncmp(linha,"console_icon_pack=",18)==0) {
+            snprintf(pacote_consoles,sizeof(pacote_consoles),
+                     "%s",linha+18);
+        } else if (strncmp(linha,"card_layout=",12)==0) {
+            const char *valor=linha+12;
+            if(!strcmp(valor,"five")) ui_card_layout_set(CARD_LAYOUT_5);
+            else if(!strcmp(valor,"grid")) ui_card_layout_set(CARD_LAYOUT_GRID);
+            else ui_card_layout_set(CARD_LAYOUT_3);
+        } else if (strncmp(linha,"video_",6)==0) {
+            VideoPrefs v={.escala=video_escala,.filtro=video_filtro,.proporcao=video_proporcao,.shader=video_shader};
+            memcpy(v.dmg,dmg_ajustes,sizeof(v.dmg));
+            memcpy(v.gbc,gbc_ajustes,sizeof(v.gbc)); v.gbc_variante=gbc_variante;
+            if (video_config_ler_linha(&v,linha)) {
+                video_escala=v.escala; video_filtro=v.filtro;
+                video_proporcao=v.proporcao; video_shader=v.shader;
+                memcpy(dmg_ajustes,v.dmg,sizeof(v.dmg));
+                memcpy(gbc_ajustes,v.gbc,sizeof(v.gbc)); gbc_variante=v.gbc_variante;
+                sincronizar_dmg(); sincronizar_gbc();
+            }
         } else if (strncmp(linha,"game_view=",10)==0) {
             ui_game_view_set(strcmp(linha+10,"card")==0
                              ? GAME_VIEW_CARD : GAME_VIEW_CARTRIDGE);
@@ -167,19 +365,42 @@ static void carregar_config(void) {
     }
 
     fclose(f);
+    /* Escala e filtro deixam de ser escolhas do usuario. */
+    video_escala=0; video_filtro=VIDEO_FILTRO_SHARP;
 }
 
 static void salvar_config(void) {
-    FILE *f = fopen(ARQUIVO_CONFIG, "w");
-    if (!f) return;
+    char *temp=NULL;
+    FILE *f=config_abrir(ARQUIVO_CONFIG,&temp);
+    if (!f) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Falha ao abrir configuracao temporaria"); return; }
 
     for (int i = 0; i < total_ocultos; ++i)
         fprintf(f, "oculto=%s\n", ocultos[i]);
     fprintf(f,"wallpaper=%s\nicon_auto=%d\nicon_manual=%d\n",
-            wallpaper_path,contraste_automatico,(int)manual_preset);
+            wallpaper_universal,contraste_automatico,(int)manual_preset);
+    fprintf(f,"wallpaper_scope=%s\nwallpaper_animated=%d\n",
+            wallpaper_escopo_console?"console":"universal",wallpapers_animados);
+    for(int i=0;i<total_wallpapers_console;++i)
+        fprintf(f,"wallpaper_console=%s|%s\n",
+                wallpapers_console[i].console,
+                wallpapers_console[i].caminho);
+    VideoPrefs video={.escala=video_escala,.filtro=video_filtro,.proporcao=video_proporcao,.shader=video_shader};
+    memcpy(video.dmg,dmg_ajustes,sizeof(video.dmg));
+    memcpy(video.gbc,gbc_ajustes,sizeof(video.gbc)); video.gbc_variante=gbc_variante;
+    video_config_gravar(f,&video);
     fprintf(f,"game_view=%s\n",ui_game_view_get()==GAME_VIEW_CARD?"card":"cartridge");
+    fprintf(f,"card_layout=%s\n",
+            ui_card_layout_get()==CARD_LAYOUT_GRID?"grid":
+            ui_card_layout_get()==CARD_LAYOUT_5?"five":"three");
+    fprintf(f,"text_contrast=%s\n",
+            modo_texto==TEXTO_LIGHT?"light":modo_texto==TEXTO_DARK?"dark":"auto");
+    fprintf(f,"sidebar_pack=%s\nsidebar_pill=%d\nconsole_strip=%d\n",
+            pacote_usuario_selecionado,sidebar_pilula,
+            consoles_cabecalho_visivel);
+    fprintf(f,"console_icon_pack=%s\n",pacote_consoles);
 
-    fclose(f);
+    if(!config_finalizar(f,temp,ARQUIVO_CONFIG,1))
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Falha ao salvar configuracao; arquivo anterior preservado");
 }
 
 /* ---------- selecao de console ---------- */
@@ -190,6 +411,7 @@ static const ConsoleConfig *console_selecionado(void) {
 
 static void aplicar_selecao(void) {
     carousel_definir_console(console_selecionado());
+    sincronizar_wallpaper_console();
 }
 
 static void reconstruir_visiveis(const ConsoleConfig *manter) {
@@ -207,6 +429,10 @@ static void trocar_console(int direcao) {
     if (total_visiveis < 2) return;
     sel = (sel + direcao + total_visiveis) % total_visiveis;
     aplicar_selecao();
+    if(!consoles_cabecalho_visivel) {
+        const ConsoleConfig *c=console_selecionado();
+        if(c) ui_menu_aviso(c->nome);
+    }
 }
 
 static void ocultar_console_atual(void) {
@@ -239,7 +465,7 @@ static void mostrar_todos_consoles(void) {
 /* ---------- inicializacao ---------- */
 
 static SDL_Texture *carregar_textura(const char *caminho, int *w, int *h) {
-    SDL_Texture *tex = IMG_LoadTexture(renderer, caminho);
+    SDL_Texture *tex = imagem_textura(renderer, caminho);
 
     if (!tex) {
         printf("Aviso: imagem %s nao encontrada.\n", caminho);
@@ -254,8 +480,28 @@ static SDL_Texture *carregar_textura(const char *caminho, int *w, int *h) {
 
 /* Os presets compartilham a mesma logica e os mesmos nomes-base. */
 static Preset preset_ativo(void) { return contraste_automatico ? auto_preset : manual_preset; }
-/* Fonte unica do tema usado no Dashboard, confirmacoes e Menu Rapido. */
 UiPreset ui_menu_preset_ativo(void) { return (UiPreset)preset_ativo(); }
+
+UiEstiloJanela ui_menu_estilo_janela(void) {
+    const Preset p=preset_ativo();
+    /* Icones escuros ou coloridos usam vidro claro; icones claros, azul escuro. */
+    const int claro=p!=PRESET_LIGHT;
+    UiEstiloJanela e;
+    e.veu=(SDL_Color){8,12,24,claro?70:120};
+    e.fundo=claro?(SDL_Color){236,246,255,255}:(SDL_Color){22,35,72,255};
+    e.borda=claro?(SDL_Color){255,255,255,240}:(SDL_Color){194,209,245,115};
+    e.tinta=claro?(SDL_Color){27,43,72,255}:(SDL_Color){245,247,255,255};
+    e.suave=claro?(SDL_Color){72,90,128,255}:(SDL_Color){176,189,224,255};
+    e.campo=claro?(SDL_Color){214,229,246,255}:(SDL_Color){36,52,96,255};
+    e.destaque=p==PRESET_COLORFUL ? (SDL_Color){0xC8,0x46,0x82,235}
+              : claro ? (SDL_Color){38,68,116,225}
+                      : (SDL_Color){207,220,255,230};
+    e.alerta=claro?(SDL_Color){142,78,0,255}:(SDL_Color){255,224,150,255};
+    e.botao_cheio=p==PRESET_COLORFUL;
+    e.botao=e.botao_cheio ? (SDL_Color){0xC8,0x46,0x82,255} : e.campo;
+    e.botao_tinta=e.botao_cheio ? (SDL_Color){255,255,255,255} : e.tinta;
+    return e;
+}
 static SDL_Color icone_cor(int indice) {
     static const SDL_Color cores[6]={{244,192,89,255},{123,176,249,255},
         {104,215,189,255},{248,128,157,255},{192,144,246,255},{248,168,116,255}};
@@ -265,23 +511,37 @@ static SDL_Color icone_cor(int indice) {
     return p==PRESET_LIGHT ? (SDL_Color){248,249,255,255}
                            : (SDL_Color){33,45,66,255};
 }
-/* Cada preset usa imagens canonicas com sufixo de tema.
-   Pre-filtragem por media de area para os PNGs 512x512:
-   reduzimos para ate 64px no carregamento, preservando a silhueta e
-   a transparencia antes da reducao final (~64 -> 29) com filtro linear.
-   Executado somente ao trocar o preset, nunca a cada frame. */
-static SDL_Texture *icone_textura_suavizada(const char *caminho,
-                                          const SDL_Color *tingir) {
-    SDL_Surface *orig=IMG_Load(caminho);
+/* Media de area para icones de diferentes tamanhos. PNGs oficiais antigos
+   e novas artes (template 512x512) recebem o mesmo tratamento. A operacao
+   ocorre apenas ao carregar/atualizar os icones, nunca a cada frame. */
+static SDL_Texture *icone_textura_preparada(const char *caminho,
+                                           const SDL_Color *tingir,
+                                           int max_w,int max_h,
+                                           int *saida_w,int *saida_h) {
+    if(saida_w) *saida_w=0;
+    if(saida_h) *saida_h=0;
+    SDL_Surface *orig=imagem_carregar(caminho);
     if(!orig) return NULL;
     SDL_Surface *src=SDL_ConvertSurfaceFormat(orig,SDL_PIXELFORMAT_RGBA32,0);
     SDL_FreeSurface(orig);
     if(!src) return NULL;
 
-    /* Area-average 512->64 preserva tracos finos melhor do que 512->128->29. */
-    int tw=src->w>64?64:src->w;
-    int th=src->h>64?64:src->h;
-    if(tw<=0 || th<=0) { SDL_FreeSurface(src); return NULL; }
+    if(src->w<=0 || src->h<=0 || max_w<=0 || max_h<=0) {
+        SDL_FreeSurface(src);
+        return NULL;
+    }
+    /* Reduz dentro de um limite proporcional, nunca ampliando um arquivo
+       pequeno. Preserva o aspecto mesmo em icones largos, como o NES. */
+    int tw=src->w,th=src->h;
+    if(tw>max_w || th>max_h) {
+        float fator=fminf((float)max_w/tw,(float)max_h/th);
+        tw=(int)(src->w*fator+0.5f);
+        th=(int)(src->h*fator+0.5f);
+        if(tw<1) tw=1;
+        if(th<1) th=1;
+        if(tw>max_w) tw=max_w;
+        if(th>max_h) th=max_h;
+    }
     SDL_Surface *dst=SDL_CreateRGBSurfaceWithFormat(0,tw,th,32,SDL_PIXELFORMAT_RGBA32);
     if(!dst) { SDL_FreeSurface(src); return NULL; }
     if(SDL_MUSTLOCK(src) && SDL_LockSurface(src)!=0) {
@@ -340,29 +600,191 @@ static SDL_Texture *icone_textura_suavizada(const char *caminho,
 #if SDL_VERSION_ATLEAST(2,0,12)
         SDL_SetTextureScaleMode(tex,SDL_ScaleModeLinear);
 #endif
+        if(saida_w) *saida_w=tw;
+        if(saida_h) *saida_h=th;
     }
     return tex;
+}
+/* Os icones da lateral sao reduzidos por media de area direto para o tamanho
+   em que aparecem (px fisicos), evitando uma segunda reducao na tela. */
+static int lado_textura_lateral=64;
+static float escala_fisica_ui(void);
+static SDL_Texture *icone_textura_suavizada(const char *caminho,
+                                           const SDL_Color *tingir) {
+    return icone_textura_preparada(caminho,tingir,lado_textura_lateral,
+                                   lado_textura_lateral,NULL,NULL);
 }
 static SDL_Texture *carregar_icone_tingido(const char *caminho,SDL_Color cor) {
     return icone_textura_suavizada(caminho,&cor);
 }
-/* Caminho canonico por preset: sem imagens antigas nem fallback cruzado. */
+/* Consoles: 2x o limite de exibicao (84x54), para filtro linear final.
+   A imagem e reduzida uma vez, sem distorcer a proporcao nem perder alpha. */
+static SDL_Texture *carregar_icone_console(const char *caminho,int *w,int *h) {
+    return icone_textura_preparada(caminho,NULL,168,108,w,h);
+}
+/* Nomes simples, sem barras nem traversal, para selecionar pacotes locais. */
+static int nome_pacote_valido(const char *nome) {
+    if(!nome || !*nome) return 0;
+    size_t n=strlen(nome);
+    if(n>32 || n>=TAM_PACOTE) return 0;
+    if(!strcmp(nome,"light") || !strcmp(nome,"dark") ||
+       !strcmp(nome,"colorful")) return 0;
+    for(size_t i=0;i<n;++i) {
+        unsigned char c=(unsigned char)nome[i];
+        if(!((c>='A'&&c<='Z') || (c>='a'&&c<='z') ||
+             (c>='0'&&c<='9') || c=='_' || c=='-')) return 0;
+    }
+    return 1;
+}
+static int ordenar_pacotes(const void *a,const void *b) {
+    return strcmp((const char *)a,(const char *)b);
+}
+static int pacote_completo(const char *nome) {
+    for(int i=0;i<TOTAL_ACOES_LATERAIS;++i) {
+        char caminho[256];
+        int n=snprintf(caminho,sizeof(caminho),
+                "ui/styles/%s/icons/%s_icon_%s.png",
+                nome,nomes_arquivos[i],nome);
+        if(n<=0 || (size_t)n>=sizeof(caminho)) return 0;
+        FILE *f=fopen(caminho,"rb");
+        if(!f) return 0;
+        fclose(f);
+    }
+    return 1;
+}
+static void escanear_pacotes_usuario(void) {
+    total_pacotes_usuario=0;
+    DIR *dir=opendir("ui/styles");
+    if(dir) {
+        struct dirent *entrada;
+        while((entrada=readdir(dir))!=NULL &&
+              total_pacotes_usuario<MAX_PACOTES_USUARIO) {
+            if(!nome_pacote_valido(entrada->d_name) ||
+               !pacote_completo(entrada->d_name)) continue;
+            snprintf(pacotes_usuario[total_pacotes_usuario++],
+                     TAM_PACOTE,"%s",entrada->d_name);
+        }
+        closedir(dir);
+    }
+    qsort(pacotes_usuario,(size_t)total_pacotes_usuario,
+          sizeof(pacotes_usuario[0]),ordenar_pacotes);
+    if(pacote_usuario_selecionado[0]) {
+        int existe=0;
+        for(int i=0;i<total_pacotes_usuario;++i)
+            if(!strcmp(pacote_usuario_selecionado,pacotes_usuario[i]))
+                existe=1;
+        if(!existe) pacote_usuario_selecionado[0]='\0';
+    }
+}
+static void proximo_pacote_usuario(void) {
+    int atual=0; /* 0=padrao, 1..N=pacotes personalizados */
+    for(int i=0;i<total_pacotes_usuario;++i)
+        if(!strcmp(pacote_usuario_selecionado,pacotes_usuario[i]))
+            atual=i+1;
+    atual=(atual+1)%(total_pacotes_usuario+1);
+    if(atual==0) pacote_usuario_selecionado[0]='\0';
+    else snprintf(pacote_usuario_selecionado,
+                  sizeof(pacote_usuario_selecionado),"%s",
+                  pacotes_usuario[atual-1]);
+}
+/* Pacotes opcionais do cabecalho:  ui/consoles/styles/<pacote>/<id>_icon.png.
+   Um pacote pode conter apenas alguns sistemas: o resto usa o icone oficial. */
+static int pacote_contem_icone_console(const char *nome) {
+    size_t quantidade=0;
+    const ConsoleConfig *todos=console_registry_get_all(&quantidade);
+    for(size_t i=0;i<quantidade;++i) {
+        char caminho[256];
+        int n=snprintf(caminho,sizeof(caminho),
+            "ui/consoles/styles/%s/%s_icon.png",nome,todos[i].id);
+        if(n<=0 || (size_t)n>=sizeof(caminho)) continue;
+        FILE *arquivo=fopen(caminho,"rb");
+        if(arquivo) { fclose(arquivo); return 1; }
+    }
+    return 0;
+}
+static void escanear_pacotes_consoles(void) {
+    total_pacotes_consoles=0;
+    DIR *dir=opendir("ui/consoles/styles");
+    if(dir) {
+        struct dirent *entrada;
+        while((entrada=readdir(dir))!=NULL &&
+              total_pacotes_consoles<MAX_PACOTES_USUARIO) {
+            if(!nome_pacote_valido(entrada->d_name) ||
+               !pacote_contem_icone_console(entrada->d_name)) continue;
+            snprintf(pacotes_consoles[total_pacotes_consoles++],
+                     TAM_PACOTE,"%s",entrada->d_name);
+        }
+        closedir(dir);
+    }
+    qsort(pacotes_consoles,(size_t)total_pacotes_consoles,
+          sizeof(pacotes_consoles[0]),ordenar_pacotes);
+    if(pacote_consoles[0]) {
+        int achou=0;
+        for(int i=0;i<total_pacotes_consoles;++i)
+            if(!strcmp(pacote_consoles,pacotes_consoles[i])) achou=1;
+        if(!achou) pacote_consoles[0]='\0';
+    }
+}
+static void proximo_pacote_consoles(void) {
+    int atual=0;
+    for(int i=0;i<total_pacotes_consoles;++i)
+        if(!strcmp(pacote_consoles,pacotes_consoles[i])) atual=i+1;
+    atual=(atual+1)%(total_pacotes_consoles+1);
+    if(atual==0) pacote_consoles[0]='\0';
+    else snprintf(pacote_consoles,sizeof(pacote_consoles),
+                  "%s",pacotes_consoles[atual-1]);
+}
+static void recarregar_icones_consoles(void) {
+    for(int i=0;i<total_itens;++i) {
+        ItemConsole *item=&itens[i];
+        SDL_Texture *nova=NULL;
+        int w=0,h=0;
+        if(pacote_consoles[0]) {
+            char caminho[256];
+            int n=snprintf(caminho,sizeof(caminho),
+                  "ui/consoles/styles/%s/%s_icon.png",
+                  pacote_consoles,item->cfg->id);
+            if(n>0 && (size_t)n<sizeof(caminho))
+                nova=carregar_icone_console(caminho,&w,&h);
+        }
+        if(!nova && item->cfg->caminho_icone)
+            nova=carregar_icone_console(item->cfg->caminho_icone,&w,&h);
+        if(item->icone) SDL_DestroyTexture(item->icone);
+        item->icone=nova;
+        item->icone_w=w;
+        item->icone_h=h;
+    }
+}
+/* Pacotes pessoais preservam as cores RGB de seus proprios PNGs.
+   Os tres presets canonicos continuam com seu carregamento original. */
 static void carregar_icones_preset(void) {
     const Preset preset=preset_ativo();
     const char *pasta=preset==PRESET_LIGHT?"light":
                       preset==PRESET_DARK?"dark":"colorful";
+    const int custom=pacote_usuario_selecionado[0]!='\0';
+    lado_textura_lateral=(int)lroundf(SIDEBAR_ICON*escala_fisica_ui());
     for(int i=0;i<TOTAL_ACOES_LATERAIS;++i) {
         if(icones_laterais[i]) {
             SDL_DestroyTexture(icones_laterais[i]);
             icones_laterais[i]=NULL;
         }
         char caminho[256];
-        snprintf(caminho,sizeof(caminho),"ui/styles/%s/icons/%s_icon_%s.png",
-                 pasta,nomes_arquivos[i],pasta);
-        if(preset==PRESET_COLORFUL)
+        if(custom) {
+            snprintf(caminho,sizeof(caminho),
+                     "ui/styles/%s/icons/%s_icon_%s.png",
+                     pacote_usuario_selecionado,nomes_arquivos[i],
+                     pacote_usuario_selecionado);
             icones_laterais[i]=icone_textura_suavizada(caminho,NULL);
-        else
-            icones_laterais[i]=carregar_icone_tingido(caminho,icone_cor(i));
+        }
+        if(!icones_laterais[i]) {
+            snprintf(caminho,sizeof(caminho),
+                     "ui/styles/%s/icons/%s_icon_%s.png",
+                     pasta,nomes_arquivos[i],pasta);
+            if(preset==PRESET_COLORFUL)
+                icones_laterais[i]=icone_textura_suavizada(caminho,NULL);
+            else
+                icones_laterais[i]=carregar_icone_tingido(caminho,icone_cor(i));
+        }
         if(!icones_laterais[i])
             fprintf(stderr,"Fofita: icone de estilo ausente: %s\n",caminho);
     }
@@ -402,9 +824,56 @@ static SDL_Color cor_sombra_ui(void) {
     return preset_ativo()!=PRESET_LIGHT ? (SDL_Color){255,255,255,170}
                                        : (SDL_Color){0,0,0,120};
 }
+/* O contraste de cada legenda usa a regiao em que ela aparece,
+   independentemente do preset da sidebar, que observa o lado esquerdo. */
+static SDL_Color cor_legenda_local(SDL_Rect regiao, int suave, SDL_Color *sombra) {
+    if (modo_texto != TEXTO_AUTOMATICO) {
+        int claro = modo_texto == TEXTO_LIGHT;
+        if (sombra)
+            *sombra = claro ? (SDL_Color){9,14,24,205}
+                            : (SDL_Color){0,0,0,0};
+        return claro
+            ? (suave ? (SDL_Color){213,223,240,255}
+                     : (SDL_Color){248,249,255,255})
+            : (suave ? (SDL_Color){58,72,94,255}
+                     : (SDL_Color){25,35,56,255});
+    }
+    int vw = 0, vh = 0;
+    obter_tamanho_ui(&vw, &vh);
+    if (!mapa_brilho_valido || vw <= 0 || vh <= 0) {
+        /* Em fallback, nao usar contorno branco em tipografia escura. */
+        if (sombra) *sombra = preset_ativo()==PRESET_LIGHT
+            ? (SDL_Color){9,14,24,170} : (SDL_Color){0,0,0,0};
+        return suave ? cor_texto_suave_ui() : cor_texto_ui();
+    }
+
+    int soma = 0;
+    for (int j = 0; j < 3; ++j) {
+        for (int i = 0; i < 11; ++i) {
+            int x = regiao.x + regiao.w * (2 * i + 1) / 22;
+            int y = regiao.y + regiao.h * (2 * j + 1) / 6;
+            if (x < 0) x = 0;
+            if (x >= vw) x = vw - 1;
+            if (y < 0) y = 0;
+            if (y >= vh) y = vh - 1;
+            soma += mapa_brilho[(y * MAPA_BRILHO_H / vh) * MAPA_BRILHO_W
+                              + (x * MAPA_BRILHO_W / vw)];
+        }
+    }
+    const int fundo_escuro = soma < 33 * 150;
+    if (sombra)
+        *sombra = fundo_escuro ? (SDL_Color){9,14,24,205}
+                              : (SDL_Color){0,0,0,0};
+    if (fundo_escuro)
+        return suave ? (SDL_Color){213,223,240,255}
+                     : (SDL_Color){248,249,255,255};
+    return suave ? (SDL_Color){58,72,94,255}
+                 : (SDL_Color){25,35,56,255};
+}
 static int extensao_imagem(const char *nome) {
     const char *p=strrchr(nome,'.');
-    return p && (!SDL_strcasecmp(p,".jpg") || !SDL_strcasecmp(p,".jpeg") || !SDL_strcasecmp(p,".png"));
+    return p && (!SDL_strcasecmp(p,".jpg") || !SDL_strcasecmp(p,".jpeg") ||
+                 !SDL_strcasecmp(p,".png") || !SDL_strcasecmp(p,".gif"));
 }
 static void listar_wallpapers(void) {
     total_wallpapers=0;
@@ -422,7 +891,8 @@ static void listar_wallpapers(void) {
         if(strcmp(wallpaper_path,wallpapers[i])==0) wallpaper_indice=i;
 }
 static void avaliar_contraste_wallpaper(void) {
-    SDL_Surface *s=IMG_Load(wallpaper_path);
+    mapa_brilho_valido = 0;
+    SDL_Surface *s=imagem_carregar(wallpaper_path);
     if(!s) { auto_preset=PRESET_DARK; return; }
     SDL_Surface *rgba=SDL_ConvertSurfaceFormat(s,SDL_PIXELFORMAT_RGBA32,0);
     SDL_FreeSurface(s);
@@ -439,6 +909,35 @@ static void avaliar_contraste_wallpaper(void) {
             soma+=0.2126*r+0.7152*g+0.0722*b;
             ++n;
         }
+        /* Replica o recorte central de desenhar_fundo() em 1280x720;
+           esta amostragem so acontece quando o wallpaper e trocado. */
+        int vw = 0, vh = 0;
+        obter_tamanho_ui(&vw, &vh);
+        if (vw > 0 && vh > 0 && w > 0 && h > 0) {
+            float escala = fmaxf((float)vw / w, (float)vh / h);
+            int origem_w = (int)(vw / escala + 0.5f);
+            int origem_h = (int)(vh / escala + 0.5f);
+            if (origem_w > w) origem_w = w;
+            if (origem_h > h) origem_h = h;
+            int origem_x = (w - origem_w) / 2;
+            int origem_y = (h - origem_h) / 2;
+            for (int my = 0; my < MAPA_BRILHO_H; ++my) {
+                int sy = origem_y + origem_h * (2 * my + 1) / (2 * MAPA_BRILHO_H);
+                if (sy >= h) sy = h - 1;
+                for (int mx = 0; mx < MAPA_BRILHO_W; ++mx) {
+                    int sx = origem_x + origem_w * (2 * mx + 1) / (2 * MAPA_BRILHO_W);
+                    if (sx >= w) sx = w - 1;
+                    Uint32 pixel;
+                    memcpy(&pixel, (Uint8 *)rgba->pixels + sy * rgba->pitch + sx * 4, 4);
+                    Uint8 r,g,b,a;
+                    SDL_GetRGBA(pixel, rgba->format, &r, &g, &b, &a);
+                    int brilho = (2126 * r + 7152 * g + 722 * b) / 10000;
+                    /* Areas transparentes sao exibidas sobre o fundo escuro. */
+                    mapa_brilho[my * MAPA_BRILHO_W + mx] = (Uint8)(brilho * a / 255);
+                }
+            }
+            mapa_brilho_valido = 1;
+        }
         SDL_UnlockSurface(rgba);
     }
     SDL_FreeSurface(rgba);
@@ -449,15 +948,58 @@ static void avaliar_contraste_wallpaper(void) {
     if(lum>155) auto_preset=PRESET_DARK;
     else if(lum<122) auto_preset=PRESET_LIGHT;
 }
-static void atualizar_wallpaper(const char *caminho,int persistir) {
-    SDL_Texture *novo=IMG_LoadTexture(renderer,caminho);
-    if(!novo) {ui_menu_aviso("Nao foi possivel abrir a imagem");return;}
-    if(wallpaper) SDL_DestroyTexture(wallpaper);
-    wallpaper=novo;
-    if(caminho!=wallpaper_path) snprintf(wallpaper_path,sizeof(wallpaper_path),"%s",caminho);
+/* Brilho medio atras dos cartuchos (faixa central), para o material que
+   acende em wallpapers escuros. */
+static float luminancia_atras_dos_cartuchos(void) {
+    if(!ui_wallpaper_textura()) {
+        SDL_Color f=ui_tema_atual()->cor_fundo;
+        return 0.2126f*f.r+0.7152f*f.g+0.0722f*f.b;
+    }
+    if(!mapa_brilho_valido) return 0.0f;
+    long soma=0; int n=0;
+    for(int y=MAPA_BRILHO_H*18/100;y<MAPA_BRILHO_H*72/100;++y)
+        for(int x=MAPA_BRILHO_W*18/100;x<MAPA_BRILHO_W*88/100;++x) {
+            soma+=mapa_brilho[y*MAPA_BRILHO_W+x];
+            ++n;
+        }
+    return n?(float)soma/n:0.0f;
+}
+/* So troca a textura em uso quando o caminho realmente mudou.
+   Isso evita reiniciar um GIF ao navegar entre consoles que herdam o fundo. */
+static int carregar_wallpaper_exibido(const char *caminho) {
+    if(!caminho || !*caminho) return 0;
+    if(!strcmp(caminho,wallpaper_path) && ui_wallpaper_textura())
+        return 1;
+    if(!ui_wallpaper_carregar(renderer,caminho,wallpapers_animados)) return 0;
+    snprintf(wallpaper_path,sizeof(wallpaper_path),"%s",caminho);
+    /* O contraste usa o primeiro quadro da animacao; nao fica piscando. */
     avaliar_contraste_wallpaper();
     carregar_icones_preset();
     carregar_setas_preset();
+    return 1;
+}
+static void sincronizar_wallpaper_console(void) {
+    const char *caminho=wallpaper_do_console(console_selecionado());
+    if(carregar_wallpaper_exibido(caminho)) return;
+    /* Se o usuario remover o PNG/GIF de um console, ele herda o universal. */
+    if(carregar_wallpaper_exibido(wallpaper_universal)) return;
+    carregar_wallpaper_exibido("ui/wallpapers/bk-01.jpg");
+}
+static void atualizar_wallpaper(const char *caminho,int persistir) {
+    if(!caminho || !*caminho || strlen(caminho)>=sizeof(wallpaper_path)) {
+        ui_menu_aviso("Caminho do wallpaper invalido");
+        return;
+    }
+    /* Validacao antes de salvar; nao precisa manter a superficie na RAM. */
+    SDL_Surface *teste=imagem_carregar(caminho);
+    if(!teste) { ui_menu_aviso("Nao foi possivel abrir o wallpaper"); return; }
+    SDL_FreeSurface(teste);
+    const ConsoleConfig *c=console_selecionado();
+    if(wallpaper_escopo_console && c)
+        definir_wallpaper_console(c->id,caminho);
+    else
+        snprintf(wallpaper_universal,sizeof(wallpaper_universal),"%s",caminho);
+    sincronizar_wallpaper_console();
     if(persistir) salvar_config();
 }
 int ui_menu_init(void) {
@@ -467,8 +1009,9 @@ int ui_menu_init(void) {
     }
 
     carregar_config();
+    escanear_pacotes_usuario();
+    escanear_pacotes_consoles();
     listar_wallpapers();
-    atualizar_wallpaper(wallpaper_path,0);
 
     size_t quantidade = 0;
     const ConsoleConfig *todos = console_registry_get_all(&quantidade);
@@ -480,9 +1023,8 @@ int ui_menu_init(void) {
         memset(item, 0, sizeof(*item));
         item->cfg = &todos[i];
 
-        if (todos[i].caminho_icone)
-            item->icone = carregar_textura(todos[i].caminho_icone, &item->icone_w, &item->icone_h);
     }
+    recarregar_icones_consoles();
 
     reconstruir_visiveis(NULL);
     aplicar_selecao();
@@ -492,10 +1034,12 @@ int ui_menu_init(void) {
 }
 
 void ui_menu_fechar(void) {
+    previa_cena_fechar();
+    cores_ui_liberar();
     for (int i = 0; i < total_itens; ++i)
         if (itens[i].icone) SDL_DestroyTexture(itens[i].icone);
 
-    if (wallpaper) SDL_DestroyTexture(wallpaper);
+    ui_wallpaper_fechar();
     if (seta_esq) SDL_DestroyTexture(seta_esq);
     if (seta_dir) SDL_DestroyTexture(seta_dir);
     for (int i = 0; i < TOTAL_ACOES_LATERAIS; ++i)
@@ -503,7 +1047,7 @@ void ui_menu_fechar(void) {
 
     if(preview_textura) SDL_DestroyTexture(preview_textura);
     preview_textura=NULL;
-    wallpaper = seta_esq = seta_dir = NULL;
+    seta_esq = seta_dir = NULL;
     total_itens = total_visiveis = sel = 0;
     limpar_cache_arredondado();
     ui_texto_fechar();
@@ -524,12 +1068,28 @@ void ui_menu_aviso(const char *mensagem) {
     aviso_ate = SDL_GetTicks() + DURACAO_AVISO_MS;
 }
 
+/* Mostra se a imagem de cards realmente foi encontrada. Isso distingue
+   "recarregou" de "carregou uma nova capa" sem confundir com as etiquetas. */
+static void avisar_status_cards(void) {
+    char mensagem[128];
+    size_t quantidade=carousel_contar_cards_exclusivos();
+    const ConsoleConfig *c=console_selecionado();
+    if(!quantidade && c) {
+        snprintf(mensagem,sizeof(mensagem),
+                 "0 cards exclusivos: confira labels/%s/cards/",
+                 c->id);
+    } else {
+        snprintf(mensagem,sizeof(mensagem),
+                 "%zu capa(s) digital(is) exclusiva(s) encontrada(s)",
+                 quantidade);
+    }
+    ui_menu_aviso(mensagem);
+}
+
 static int tecla_confirmar(SDL_Keycode t) {
     return t == SDLK_RETURN || t == SDLK_KP_ENTER || t == SDLK_x;
 }
 
-/* Captura o evento SDL original ANTES da traducao de gamepad em Enter/Esc.
-   Nao aceita Esc/Espaco como teclas de jogo: atalhos de retorno garantidos. */
 int ui_menu_capturar_remapeamento(const SDL_Event *event) {
     if(!tela_controles || !capturando_controle || !event) return 0;
     if(event->type==SDL_KEYDOWN) {
@@ -590,14 +1150,41 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         }
         return MENU_ACAO_NENHUMA;
     }
-
+    if (cores_ui_ativa()) {
+        cores_ui_tecla(tecla);
+        return MENU_ACAO_NENHUMA;
+    }
+    /* Edicao por ROM: bloquear troca de jogo/console ate salvar ou cancelar. */
+    if (ui_cards_editando()) {
+        if (tecla==SDLK_ESCAPE) {
+            ui_cards_edicao_cancelar();
+        } else if (tecla_confirmar(tecla)) {
+            if (ui_cards_edicao_salvar()) {
+                ui_som_tocar(UI_SOM_TROCA);
+                ui_menu_aviso("Enquadramento salvo para este jogo");
+            } else ui_menu_aviso("Nao foi possivel salvar fofita_cards.cfg");
+        } else if (tecla==SDLK_LEFT) ui_cards_edicao_mover(-8,0);
+        else if (tecla==SDLK_RIGHT) ui_cards_edicao_mover(8,0);
+        else if (tecla==SDLK_UP) ui_cards_edicao_mover(0,-8);
+        else if (tecla==SDLK_DOWN) ui_cards_edicao_mover(0,8);
+        else if (tecla==SDLK_PLUS || tecla==SDLK_EQUALS ||
+                 tecla==SDLK_KP_PLUS) ui_cards_edicao_zoom(5);
+        else if (tecla==SDLK_MINUS || tecla==SDLK_KP_MINUS)
+            ui_cards_edicao_zoom(-5);
+        else if (tecla==SDLK_f) {
+            ui_cards_edicao_alternar_modo();
+            ui_som_tocar(UI_SOM_TROCA);
+        } else if (tecla==SDLK_r) ui_cards_edicao_restaurar();
+        return MENU_ACAO_NENHUMA;
+    }
     if (tela_previa_wallpaper) {
         if(tecla==SDLK_ESCAPE) { tela_previa_wallpaper=0; preview_custom_path[0]='\0'; }
         else if((tecla==SDLK_LEFT || tecla==SDLK_RIGHT) && !preview_custom_path[0]) {
+            ui_som_tocar(UI_SOM_TROCA);
             if(total_wallpapers) {
                 preview_indice=(preview_indice+(tecla==SDLK_RIGHT?1:-1)+total_wallpapers)%total_wallpapers;
                 if(preview_textura) SDL_DestroyTexture(preview_textura);
-                preview_textura=IMG_LoadTexture(renderer,wallpapers[preview_indice]);
+                preview_textura=imagem_textura(renderer,wallpapers[preview_indice]);
             }
         } else if(tecla_confirmar(tecla)) {
             if(preview_custom_path[0]) atualizar_wallpaper(preview_custom_path,1);
@@ -609,63 +1196,325 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         }
         return MENU_ACAO_NENHUMA;
     }
-    if (tela_aparencia) {
-        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT) tela_aparencia=0;
-        else if(tecla==SDLK_UP) opcao_aparencia=(opcao_aparencia+5)%6;
-        else if(tecla==SDLK_DOWN) opcao_aparencia=(opcao_aparencia+1)%6;
-        else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
-            switch(opcao_aparencia) {
-            case 0:
+    if (tela_estilo_lateral) {
+        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT)
+            tela_estilo_lateral=0;
+        else if(tecla==SDLK_UP) {
+            opcao_estilo_lateral=(opcao_estilo_lateral+TOTAL_OPCOES_LATERAL-1)%TOTAL_OPCOES_LATERAL;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_DOWN) {
+            opcao_estilo_lateral=(opcao_estilo_lateral+1)%TOTAL_OPCOES_LATERAL;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
+            if(opcao_estilo_lateral!=TOTAL_OPCOES_LATERAL-1)
+                ui_som_tocar(UI_SOM_TROCA);
+            switch(opcao_estilo_lateral) {
+            case 0: /* Modo automatico ou preset manual dos icones oficiais. */
                 contraste_automatico=!contraste_automatico;
+                carregar_icones_preset();
+                carregar_setas_preset();
                 break;
             case 1:
-                contraste_automatico=0;
-                manual_preset=(Preset)((manual_preset+1)%3);
+                if(contraste_automatico) {
+                    manual_preset=auto_preset;
+                    contraste_automatico=0;
+                } else manual_preset=(Preset)((manual_preset+1)%3);
+                carregar_icones_preset();
+                carregar_setas_preset();
                 break;
-            case 2:
-                ui_game_view_set(ui_game_view_get()==GAME_VIEW_CARTRIDGE
-                                  ? GAME_VIEW_CARD : GAME_VIEW_CARTRIDGE);
+            case 2: /* Pacote local substitui apenas os icones da sidebar. */
+                if(total_pacotes_usuario>0) {
+                    proximo_pacote_usuario();
+                    carregar_icones_preset();
+                } else ui_menu_aviso("Adicione um pacote em ui/styles/");
                 break;
             case 3:
-                listar_wallpapers();
-                preview_indice=wallpaper_indice;
-                preview_custom_path[0]='\0';
-                if(preview_textura) SDL_DestroyTexture(preview_textura);
-                preview_textura=total_wallpapers
-                    ? IMG_LoadTexture(renderer,wallpapers[preview_indice]) : NULL;
-                if(total_wallpapers) tela_previa_wallpaper=1;
-                else ui_menu_aviso("Nenhum wallpaper disponivel");
+                sidebar_pilula=!sidebar_pilula;
                 break;
             case 4:
-                atualizar_wallpaper("ui/wallpapers/bk-01.jpg",1);
+                escanear_pacotes_usuario();
+                carregar_icones_preset();
+                ui_menu_aviso("Pacotes da barra atualizados");
                 break;
-            case 5:
-                tela_aparencia=0;
-                break;
+            case 5: tela_estilo_lateral=0; break;
             }
-            carregar_icones_preset();
-            carregar_setas_preset();
             salvar_config();
         }
         return MENU_ACAO_NENHUMA;
     }
-    if (tela_configuracoes) {
-        if(tecla==SDLK_LEFT) { tela_configuracoes=0; return MENU_ACAO_NENHUMA; }
-        if(tecla==SDLK_UP) opcao_configuracoes=(opcao_configuracoes+total_opcoes_config-1)%total_opcoes_config;
-        else if(tecla==SDLK_DOWN) opcao_configuracoes=(opcao_configuracoes+1)%total_opcoes_config;
-        else if(tecla==SDLK_ESCAPE) tela_configuracoes=0;
-        else if(tecla_confirmar(tecla)) {
-            switch(opcao_configuracoes) {
-            case 0: mostrar_todos_consoles(); break;
-            case 1:
-                tela_controles=1;
-                opcao_controles=0;
-                dispositivo_controles=0;
-                capturando_controle=0;
+    if (tela_estilo_consoles) {
+        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT) {
+            tela_estilo_consoles=0;
+        } else if(tecla==SDLK_UP) {
+            opcao_estilo_consoles=(opcao_estilo_consoles+TOTAL_OPCOES_CONSOLES-1)%TOTAL_OPCOES_CONSOLES;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_DOWN) {
+            opcao_estilo_consoles=(opcao_estilo_consoles+1)%TOTAL_OPCOES_CONSOLES;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
+            if(opcao_estilo_consoles!=TOTAL_OPCOES_CONSOLES-1)
+                ui_som_tocar(UI_SOM_TROCA);
+            switch(opcao_estilo_consoles) {
+            case 0:
+                if(total_pacotes_consoles>0) {
+                    proximo_pacote_consoles();
+                    recarregar_icones_consoles();
+                } else ui_menu_aviso("Adicione icones em ui/consoles/styles/");
                 break;
-            case 2: tela_configuracoes=0; break;
+            case 1:
+                consoles_cabecalho_visivel=!consoles_cabecalho_visivel;
+                if(!consoles_cabecalho_visivel && foco==FOCO_CABECALHO)
+                    foco=FOCO_CARROSSEL;
+                break;
+            case 2:
+                escanear_pacotes_consoles();
+                recarregar_icones_consoles();
+                ui_menu_aviso("Pacotes de consoles atualizados");
+                break;
+            case 3: tela_estilo_consoles=0; break;
+            }
+            salvar_config();
+        }
+        return MENU_ACAO_NENHUMA;
+    }
+    if (tela_visualizacao) {
+        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT)
+            tela_visualizacao=0;
+        else if(tecla==SDLK_UP) {
+            opcao_visualizacao=(opcao_visualizacao+TOTAL_OPCOES_VISUALIZACAO-1)%TOTAL_OPCOES_VISUALIZACAO;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_DOWN) {
+            opcao_visualizacao=(opcao_visualizacao+1)%TOTAL_OPCOES_VISUALIZACAO;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
+            if(opcao_visualizacao!=TOTAL_OPCOES_VISUALIZACAO-1)
+                ui_som_tocar(UI_SOM_TROCA);
+            switch(opcao_visualizacao) {
+            case 0:
+                ui_game_view_set(ui_game_view_get()==GAME_VIEW_CARTRIDGE
+                                  ? GAME_VIEW_CARD : GAME_VIEW_CARTRIDGE);
+                if(ui_game_view_get()==GAME_VIEW_CARD)
+                    carousel_recarregar_cards();
+                break;
+            case 1: case 2: case 3: {
+                /* Selecionar o layout digital ja abre Cards, sem tocar nos
+                   desenhos ou animacoes de cartuchos fisicos. */
+                CardLayout proximo=opcao_visualizacao==1?CARD_LAYOUT_3:
+                                  opcao_visualizacao==2?CARD_LAYOUT_5:CARD_LAYOUT_GRID;
+                ui_card_layout_set(proximo);
+                if(ui_game_view_get()!=GAME_VIEW_CARD) {
+                    ui_game_view_set(GAME_VIEW_CARD);
+                    carousel_recarregar_cards();
+                }
+                break;
+            }
+            case 4:
+                carousel_recarregar_cards();
+                avisar_status_cards();
+                break;
+            case 5: tela_visualizacao=0; break;
+            }
+            salvar_config();
+        }
+        return MENU_ACAO_NENHUMA;
+    }
+    if (tela_wallpapers) {
+        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT) {
+            tela_wallpapers=0;
+        } else if(tecla==SDLK_UP) {
+            opcao_wallpapers=(opcao_wallpapers+TOTAL_OPCOES_WALLPAPERS-1)
+                              %TOTAL_OPCOES_WALLPAPERS;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_DOWN) {
+            opcao_wallpapers=(opcao_wallpapers+1)%TOTAL_OPCOES_WALLPAPERS;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
+            if(opcao_wallpapers!=TOTAL_OPCOES_WALLPAPERS-1)
+                ui_som_tocar(UI_SOM_TROCA);
+            switch(opcao_wallpapers) {
+            case 0:
+                if(console_selecionado())
+                    wallpaper_escopo_console=!wallpaper_escopo_console;
+                else ui_menu_aviso("Nenhum console ativo");
+                salvar_config();
+                break;
+            case 1: {
+                listar_wallpapers();
+                const ConsoleConfig *c=console_selecionado();
+                const char *desejado=wallpaper_escopo_console && c
+                    ? wallpaper_do_console(c) : wallpaper_universal;
+                preview_indice=0;
+                for(int i=0;i<total_wallpapers;++i)
+                    if(!strcmp(desejado,wallpapers[i])) {
+                        preview_indice=i;
+                        break;
+                    }
+                preview_custom_path[0]='\0';
+                if(preview_textura) SDL_DestroyTexture(preview_textura);
+                preview_textura=total_wallpapers
+                    ? imagem_textura(renderer,wallpapers[preview_indice]) : NULL;
+                if(total_wallpapers) tela_previa_wallpaper=1;
+                else ui_menu_aviso("Adicione PNG, JPG ou GIF em ui/wallpapers/");
+                break;
+            }
+            case 2:
+                if(wallpaper_escopo_console && console_selecionado()) {
+                    definir_wallpaper_console(console_selecionado()->id,NULL);
+                    sincronizar_wallpaper_console();
+                    ui_menu_aviso("Console usa novamente o wallpaper universal");
+                } else {
+                    atualizar_wallpaper("ui/wallpapers/bk-01.jpg",0);
+                    ui_menu_aviso("Wallpaper universal restaurado");
+                }
+                salvar_config();
+                break;
+            case 3:
+                wallpapers_animados=!wallpapers_animados;
+                if(wallpaper_path[0])
+                    ui_wallpaper_carregar(renderer,wallpaper_path,wallpapers_animados);
+                salvar_config();
+                break;
+            case 4:
+                tela_wallpapers=0;
+                break;
             }
         }
+        return MENU_ACAO_NENHUMA;
+    }
+    if (tela_aparencia) {
+        if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT) tela_aparencia=0;
+        else if(tecla==SDLK_UP) {
+            opcao_aparencia=(opcao_aparencia+TOTAL_OPCOES_APARENCIA-1)%TOTAL_OPCOES_APARENCIA;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_DOWN) {
+            opcao_aparencia=(opcao_aparencia+1)%TOTAL_OPCOES_APARENCIA;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla_confirmar(tecla) || tecla==SDLK_RIGHT) {
+            if(opcao_aparencia!=TOTAL_OPCOES_APARENCIA-1) ui_som_tocar(UI_SOM_TROCA);
+            switch(opcao_aparencia) {
+            case 0:
+                escanear_pacotes_usuario();
+                tela_estilo_lateral=1;
+                opcao_estilo_lateral=0;
+                break;
+            case 1:
+                escanear_pacotes_consoles();
+                tela_estilo_consoles=1;
+                opcao_estilo_consoles=0;
+                break;
+            case 2:
+                tela_visualizacao=1;
+                opcao_visualizacao=0;
+                break;
+            case 3:
+                modo_texto=(ModoTexto)((modo_texto+1)%3);
+                break;
+            case 4:
+                tela_wallpapers=1;
+                opcao_wallpapers=0;
+                break;
+            case 5:
+                if(!cores_ui_abrir()) ui_menu_aviso("Nenhum cartucho selecionado");
+                break;
+            case 6: tela_aparencia=0; break;
+            }
+            salvar_config();
+        }
+        return MENU_ACAO_NENHUMA;
+    }
+    if(tela_configuracoes==3) {
+        if(tecla==SDLK_TAB && !efeito_dropdown) { efeito_previa_foco=!efeito_previa_foco; return MENU_ACAO_NENHUMA; }
+        if(efeito_previa_foco) {
+            if(tecla==SDLK_ESCAPE) efeito_previa_foco=0;
+            else if(tecla==SDLK_t) previa_cena_teste_alternar();
+            return MENU_ACAO_NENHUMA;
+        }
+        if(tecla==SDLK_ESCAPE) {
+            if(efeito_dropdown) efeito_dropdown=0;
+            else efeito_voltar();
+            return MENU_ACAO_NENHUMA;
+        }
+        if(efeito_dropdown) {
+            if(tecla==SDLK_UP || tecla==SDLK_LEFT) efeito_escolha=(efeito_escolha+2)%3;
+            else if(tecla==SDLK_DOWN || tecla==SDLK_RIGHT) efeito_escolha=(efeito_escolha+1)%3;
+            else if(tecla_confirmar(tecla)) efeito_selecionar_familia(efeito_escolha);
+            return MENU_ACAO_NENHUMA;
+        }
+        if(tecla==SDLK_UP || tecla==SDLK_DOWN) {
+            int novo=efeito_foco+(tecla==SDLK_UP?-1:1);
+            if(novo>=0 && novo<efeito_total()) efeito_foco=novo;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(tecla==SDLK_LEFT || tecla==SDLK_RIGHT || tecla_confirmar(tecla)) {
+            int delta=tecla==SDLK_LEFT?-1:1, confirmar=tecla_confirmar(tecla);
+            int lcd=efeito_lcd(), gbc=efeito_gbc_ativo(), ns=efeito_nsliders();
+            if(efeito_foco==0) {
+                if(confirmar) { efeito_escolha=efeito_familia(); efeito_dropdown=1; }
+            } else if(lcd && efeito_foco==1 && !confirmar) {
+                efeito_modo=SHADER_DMG_ORIGINAL+(efeito_modo-SHADER_DMG_ORIGINAL+delta+DMG_VARIANTES)%DMG_VARIANTES;
+                efeito_ultimo_dmg=efeito_modo;
+            } else if(gbc && efeito_foco==1 && !confirmar) {
+                efeito_gbc_variante=(efeito_gbc_variante+delta+GBC_VARIANTES)%GBC_VARIANTES;
+            } else if(ns && efeito_foco>=2 && efeito_foco<2+ns && !confirmar) {
+                int *campo=efeito_campo(efeito_foco);
+                if(campo) *campo=efeito_passo(*campo,delta);
+            } else if(ns && efeito_foco==efeito_idx_restaurar() && confirmar) {
+                if(gbc) efeito_gbc[efeito_gbc_variante]=video_gbc_padrao(efeito_gbc_variante);
+                else efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL]=(DmgAjustes){20,62,34};
+            } else if(efeito_foco==efeito_idx_aplicar() && confirmar) {
+                video_shader=efeito_modo;
+                memcpy(dmg_ajustes,efeito_dmg,sizeof(dmg_ajustes));
+                memcpy(gbc_ajustes,efeito_gbc,sizeof(gbc_ajustes)); gbc_variante=efeito_gbc_variante;
+                sincronizar_dmg(); sincronizar_gbc(); shader_limpar_falha(); salvar_config();
+                efeito_voltar();
+            } else if(efeito_foco==efeito_idx_aplicar()+1 && confirmar) efeito_voltar();
+        }
+        return MENU_ACAO_NENHUMA;
+    }
+    if (tela_configuracoes) {
+        if(tecla==SDLK_LEFT || tecla==SDLK_ESCAPE) { if(tela_configuracoes==2) { tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=4; } else tela_configuracoes=0; return MENU_ACAO_NENHUMA; }
+        if(tecla==SDLK_UP) { opcao_configuracoes=(opcao_configuracoes+total_opcoes_config-1)%total_opcoes_config; ui_som_tocar(UI_SOM_NAVEGACAO); }
+        else if(tecla==SDLK_DOWN) { opcao_configuracoes=(opcao_configuracoes+1)%total_opcoes_config; ui_som_tocar(UI_SOM_NAVEGACAO); }
+        else if(tecla==SDLK_ESCAPE) tela_configuracoes=0;
+        else if(tecla_confirmar(tecla)) {
+            if(tela_configuracoes==2) {
+                switch(opcao_configuracoes) {
+                case 0: video_proporcao=video_proporcao==VIDEO_PROP_CONVENCIONAL?VIDEO_PROP_ORIGINAL:VIDEO_PROP_CONVENCIONAL; break;
+                case 1:
+                    efeito_modo=(shader_temporal(video_shader)||video_shader==SHADER_GBC_LCD)?video_shader:SHADER_NENHUM;
+                    efeito_ultimo_dmg=efeito_lcd()?efeito_modo:SHADER_DMG_ORIGINAL;
+                    memcpy(efeito_dmg,dmg_ajustes,sizeof(efeito_dmg));
+                    memcpy(efeito_gbc,gbc_ajustes,sizeof(efeito_gbc)); efeito_gbc_variante=gbc_variante;
+                    efeito_foco=efeito_dropdown=efeito_previa_foco=0; tela_configuracoes=3; previa_cena_reset();
+                    return MENU_ACAO_NENHUMA;
+                case 2: video_proporcao=video_escala=video_shader=0; video_filtro=VIDEO_FILTRO_SHARP; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); video_gbc_padroes(gbc_ajustes); gbc_variante=0; sincronizar_gbc(); shader_limpar_falha(); break;
+                case 3: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=4; break;
+                }
+                salvar_config();
+                ui_som_tocar(UI_SOM_TROCA);
+            } else switch(opcao_configuracoes) {
+            case 0: mostrar_todos_consoles(); break;
+            case 1: tela_configuracoes=2; opcao_configuracoes=0; total_opcoes_config=4; break;
+            case 2: tela_controles=1; opcao_controles=0; dispositivo_controles=0; capturando_controle=0; break;
+            case 3: tela_configuracoes=0; break;
+            }
+        }
+        return MENU_ACAO_NENHUMA;
+    }
+
+    /* Atualiza imagens adicionadas apos a inicializacao, sem mudar a ROM. */
+    if(tecla==SDLK_F5 && !tela_configuracoes &&
+       ui_game_view_get()==GAME_VIEW_CARD) {
+        carousel_recarregar_cards();
+        avisar_status_cards();
+        ui_som_tocar(UI_SOM_TROCA);
+        return MENU_ACAO_NENHUMA;
+    }
+
+    /* E abre o editor somente no modo digital, nunca nos cartuchos. */
+    if (tecla==SDLK_e && foco==FOCO_CARROSSEL &&
+        ui_game_view_get()==GAME_VIEW_CARD && carousel_total_visiveis()>0) {
+        if (ui_cards_iniciar_edicao(obter_caminho_jogo_atual()))
+            ui_som_tocar(UI_SOM_TROCA);
         return MENU_ACAO_NENHUMA;
     }
 
@@ -674,6 +1523,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
        Segurar PageUp ou PageDown + seta esquerda entra na lateral
        sem mexer no console/cartucho selecionado. */
     if (tecla == SDLK_PAGEUP || tecla == SDLK_PAGEDOWN) {
+        sidebar_visivel=1;
         int passo = tecla == SDLK_PAGEUP ? -1 : 1;
         if (foco != FOCO_SIDEBAR) {
             foco = FOCO_SIDEBAR;
@@ -681,28 +1531,34 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
             item_lateral = (item_lateral + passo + TOTAL_ACOES_LATERAIS)
                          % TOTAL_ACOES_LATERAIS;
         }
+        ui_som_tocar(UI_SOM_NAVEGACAO);
         return MENU_ACAO_NENHUMA;
     }
     if (tecla == SDLK_LEFT) {
         const Uint8 *teclas = SDL_GetKeyboardState(NULL);
         if (teclas && (teclas[SDL_SCANCODE_PAGEUP] ||
                        teclas[SDL_SCANCODE_PAGEDOWN])) {
+            sidebar_visivel=1;
             foco = FOCO_SIDEBAR;
             return MENU_ACAO_NENHUMA;
         }
     }
 
     if (tecla == SDLK_TAB) {
-        /* TAB passa o foco para a lateral fixa, sem abrir painel. */
-        foco = foco==FOCO_SIDEBAR ? FOCO_CARROSSEL : FOCO_SIDEBAR;
+        /* Tab: ocultar/mostrar; ao restaurar, a lateral recebe foco. */
+        sidebar_visivel = !sidebar_visivel;
+        foco = sidebar_visivel ? FOCO_SIDEBAR : FOCO_CARROSSEL;
+        ui_som_tocar(UI_SOM_NAVEGACAO);
         return MENU_ACAO_NENHUMA;
     }
 
     if (foco == FOCO_SIDEBAR) {
         if (tecla == SDLK_UP) {
             item_lateral = (item_lateral + TOTAL_ACOES_LATERAIS - 1) % TOTAL_ACOES_LATERAIS;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
         } else if (tecla == SDLK_DOWN) {
             item_lateral = (item_lateral + 1) % TOTAL_ACOES_LATERAIS;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
         } else if (tecla == SDLK_RIGHT || tecla == SDLK_ESCAPE) {
             foco = FOCO_CARROSSEL;
         } else if (tecla == SDLK_LEFT) {
@@ -734,8 +1590,8 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
 
     switch (foco) {
     case FOCO_CABECALHO:
-        if (tecla == SDLK_LEFT) trocar_console(-1);
-        else if (tecla == SDLK_RIGHT) trocar_console(+1);
+        if (tecla == SDLK_LEFT) { trocar_console(-1); ui_som_tocar(UI_SOM_NAVEGACAO); }
+        else if (tecla == SDLK_RIGHT) { trocar_console(+1); ui_som_tocar(UI_SOM_NAVEGACAO); }
         else if (tecla == SDLK_DOWN || tecla_confirmar(tecla)) foco = FOCO_CARROSSEL;
         else if (tecla == SDLK_h) {
             if (modificadores & KMOD_SHIFT) mostrar_todos_consoles();
@@ -744,10 +1600,19 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         break;
 
     case FOCO_CARROSSEL:
-        if (tecla == SDLK_LEFT) mover_carousel_esquerda();
-        else if (tecla == SDLK_RIGHT) mover_carousel_direita();
-        else if (tecla == SDLK_UP) foco = FOCO_CABECALHO;
-        else if (tecla == SDLK_DOWN) foco = FOCO_CARROSSEL;
+        if (tecla == SDLK_LEFT) { mover_carousel_esquerda(); if(carousel_total_visiveis()>1) ui_som_tocar(UI_SOM_NAVEGACAO); }
+        else if (tecla == SDLK_RIGHT) { mover_carousel_direita(); if(carousel_total_visiveis()>1) ui_som_tocar(UI_SOM_NAVEGACAO); }
+        else if (tecla == SDLK_UP) {
+            if(ui_game_view_get()==GAME_VIEW_CARD &&
+               ui_card_layout_get()==CARD_LAYOUT_GRID &&
+               carousel_mover_grade_vertical(-1)) ui_som_tocar(UI_SOM_NAVEGACAO);
+            else foco = FOCO_CABECALHO;
+        }
+        else if (tecla == SDLK_DOWN) {
+            if(ui_game_view_get()==GAME_VIEW_CARD &&
+               ui_card_layout_get()==CARD_LAYOUT_GRID &&
+               carousel_mover_grade_vertical(+1)) ui_som_tocar(UI_SOM_NAVEGACAO);
+        }
         else if (tecla_confirmar(tecla)) {
             if (total_visiveis > 0 && carousel_total_visiveis() > 0)
                 return MENU_ACAO_INICIAR_JOGO;
@@ -767,41 +1632,184 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
     return MENU_ACAO_NENHUMA;
 }
 
+/* Mesma geometria para renderizacao e hit-test (mouse/controle/teclado).
+   Nenhum item fica fora do painel quando a janela e menor. */
+typedef enum {
+    MODAL_NENHUM, MODAL_CONFIG, MODAL_CONTROLES, MODAL_CUSTOMIZACAO,
+    MODAL_BARRA_LATERAL, MODAL_CONSOLES, MODAL_JOGOS, MODAL_WALLPAPERS
+} MenuModal;
+
+static MenuModal menu_modal_atual(void) {
+    if(tela_controles) return MODAL_CONTROLES;
+    if(tela_wallpapers) return MODAL_WALLPAPERS;
+    if(tela_estilo_lateral) return MODAL_BARRA_LATERAL;
+    if(tela_estilo_consoles) return MODAL_CONSOLES;
+    if(tela_visualizacao) return MODAL_JOGOS;
+    if(tela_aparencia) return MODAL_CUSTOMIZACAO;
+    if(tela_configuracoes) return MODAL_CONFIG;
+    return MODAL_NENHUM;
+}
+static int menu_modal_quantidade(MenuModal m) {
+    switch(m) {
+    case MODAL_CONTROLES: return TOTAL_OPCOES_CONTROLES;
+    case MODAL_BARRA_LATERAL: return TOTAL_OPCOES_LATERAL;
+    case MODAL_CONSOLES: return TOTAL_OPCOES_CONSOLES;
+    case MODAL_JOGOS: return TOTAL_OPCOES_VISUALIZACAO;
+    case MODAL_WALLPAPERS: return TOTAL_OPCOES_WALLPAPERS;
+    case MODAL_CUSTOMIZACAO: return TOTAL_OPCOES_APARENCIA;
+    case MODAL_CONFIG: return tela_configuracoes==3?efeito_total():total_opcoes_config;
+    default: return 0;
+    }
+}
+static SDL_Rect menu_modal_geometria(MenuModal m,int vw,int vh,int *passo) {
+    int n=menu_modal_quantidade(m);
+    int largura=m==MODAL_CONTROLES?500:m==MODAL_BARRA_LATERAL?460:
+                m==MODAL_CONSOLES?450:
+                m==MODAL_JOGOS?460:
+                m==MODAL_WALLPAPERS?535:
+                m==MODAL_CUSTOMIZACAO?435:(m==MODAL_CONFIG && tela_configuracoes==3?540:m==MODAL_CONFIG && tela_configuracoes==2?480:340);
+    if(largura>vw-42) largura=vw-42;
+    if(largura<200) largura=200;
+    int altura=75+n*(m==MODAL_CONFIG?45:50);
+    if(altura>vh-46) altura=vh-46;
+    if(altura<90) altura=90;
+    int passo_linha=(altura-67)/(n?n:1);
+    if(passo_linha>50) passo_linha=50;
+    if(passo_linha<16) passo_linha=16;
+    if(passo) *passo=passo_linha;
+    return (SDL_Rect){(vw-largura)/2,(vh-altura)/2,largura,altura};
+}
+/* Geometria compartilhada do editor: dropdown sobreposto, setas e sliders reais. */
+typedef struct { SDL_Rect painel, linha[9], popup[3], esquerda, direita, paleta, slider[4], previa, moldura, teste; } EfeitoLayout;
+static EfeitoLayout efeito_layout(int vw,int vh) {
+    EfeitoLayout g={0};
+    int w=vw-40; if(w>1200) w=1200;
+    int lado=w>=780 && vh>=420;
+    int h=(efeito_nsliders()||lado)?640:250; if(h>vh-32) h=vh-32;
+    if(w<240 || h<160) return g;
+    g.painel=(SDL_Rect){(vw-w)/2,(vh-h)/2,w,h};
+    /* Reservar cabecalho e rodape antes de distribuir as linhas.
+       A variante recebe altura extra sem alterar a ordem de foco. */
+    int n=efeito_total(), extra=efeito_nsliders()?24:0;
+    int disponivel=h-100;
+    if(disponivel<n*24+extra) extra=0;
+    int passo=(disponivel-extra)/n;
+    int largura=lado?w*50/100-30:w-40;
+    if(lado) {
+        int pw=w-largura-92; if(pw>640) pw=640;
+        int ph=pw*144/160; if(ph>h-188) {ph=h-188; pw=ph*160/144;}
+        /* Escala inteira da cena 160x144: pixels do mesmo tamanho, sem sobras. */
+        if(pw>=160) {pw=pw/160*160; ph=pw/160*144;}
+        int px=g.painel.x+largura+40+(w-largura-60-pw)/2;
+        g.previa=(SDL_Rect){px,g.painel.y+96,pw,ph};
+        g.moldura=(SDL_Rect){px-14,g.previa.y-25,pw+28,ph+38};
+        /* Seletor de cena acima da moldura; some se nao houver espaco. */
+        if(g.moldura.y-(g.painel.y+50)>=20)
+            g.teste=(SDL_Rect){g.moldura.x+g.moldura.w-124,g.moldura.y-22,124,18};
+    }
+    int y=g.painel.y+54;
+    for(int i=0;i<n;++i) {
+        int altura=passo+(efeito_nsliders()&&i==1?extra:0);
+        g.linha[i]=(SDL_Rect){g.painel.x+20,y,largura,altura-6};
+        y+=altura;
+    }
+    if(lado) {
+        int aplicar=efeito_idx_aplicar(), cancelar=aplicar+1;
+        int bw=w/6, by=g.painel.y+h-48;
+        g.linha[aplicar]=(SDL_Rect){g.painel.x+w-bw-20,by,bw,36};
+        g.linha[cancelar]=(SDL_Rect){g.painel.x+w-2*bw-30,by,bw,36};
+        g.linha[0]=(SDL_Rect){g.painel.x+w-260,g.painel.y+12,240,36};
+    }
+    SDL_Rect l=g.linha[1]; int aw=l.h<40?l.h:40;
+    if(aw<0) aw=0;
+    g.esquerda=(SDL_Rect){l.x,l.y+(l.h-aw)/2,aw,aw};
+    g.direita=(SDL_Rect){l.x+l.w-aw,l.y+(l.h-aw)/2,aw,aw};
+    int ph=l.h-32; if(ph>24) ph=24; if(ph<0) ph=0;
+    g.paleta=(SDL_Rect){l.x+aw+12,l.y+l.h-ph-8,l.w-2*aw-24,ph};
+    for(int i=0;i<efeito_nsliders();++i) {
+        l=g.linha[i+2];
+        g.slider[i]=(SDL_Rect){l.x+l.w/2,l.y+l.h/2-4,l.w/2-64,8};
+    }
+    for(int i=0;i<3;++i) g.popup[i]=(SDL_Rect){g.linha[0].x+g.linha[0].w/2,g.linha[0].y+g.linha[0].h+i*36,g.linha[0].w/2,36};
+    return g;
+}
+static int efeito_dentro(SDL_Rect r,int x,int y) {
+    SDL_Point p={x,y}; return SDL_PointInRect(&p,&r);
+}
+static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
+    EfeitoLayout g=efeito_layout(vw,vh);
+    if(!g.painel.w) return MENU_ACAO_NENHUMA;
+    if(efeito_dropdown) {
+        for(int i=0;i<3;++i) if(efeito_dentro(g.popup[i],x,y)) {
+            efeito_selecionar_familia(i); return MENU_ACAO_NENHUMA;
+        }
+        efeito_dropdown=0; return MENU_ACAO_NENHUMA;
+    }
+    if(g.teste.w && efeito_dentro(g.teste,x,y)) { previa_cena_teste_alternar(); return MENU_ACAO_NENHUMA; }
+    if(g.previa.w && efeito_dentro(g.moldura,x,y)) { efeito_previa_foco=1; return MENU_ACAO_NENHUMA; }
+    efeito_previa_foco=0;
+    for(int i=0;i<efeito_total();++i) if(efeito_dentro(g.linha[i],x,y)) {
+        efeito_foco=i;
+        if(efeito_nsliders() && i==1) {
+            if(efeito_dentro(g.esquerda,x,y)) return ui_menu_tecla(SDLK_LEFT,0);
+            if(efeito_dentro(g.direita,x,y)) return ui_menu_tecla(SDLK_RIGHT,0);
+        } else if(i>=2 && i<2+efeito_nsliders()) {
+            SDL_Rect b=g.slider[i-2]; b.y=g.linha[i].y; b.h=g.linha[i].h;
+            if(b.w>0 && x>=b.x-6 && x<=b.x+b.w+6 && y>=b.y && y<b.y+b.h) {
+                int *campo=efeito_campo(i);
+                if(campo) {
+                    int dx=x-b.x; if(dx<0) dx=0; if(dx>b.w) dx=b.w;
+                    *campo=(int)(((long long)dx*100+b.w/2)/b.w);
+                }
+            }
+        } else return ui_menu_tecla(SDLK_RETURN,0);
+        return MENU_ACAO_NENHUMA;
+    }
+    return MENU_ACAO_NENHUMA;
+}
 /* Clique em qualquer cartucho lateral move o mesmo indice do titulo. */
 MenuAcao ui_menu_clique(int mx,int my) {
     int vw=0,vh=0;
     obter_tamanho_ui(&vw,&vh);
     if(vw<=0 || vh<=0) return MENU_ACAO_NENHUMA;
-    if(tela_previa_wallpaper) return MENU_ACAO_NENHUMA;
-    if(tela_aparencia || tela_configuracoes || tela_controles) {
-        if(capturando_controle) return MENU_ACAO_NENHUMA;
-        int controls=tela_controles;
-        int custom=!controls && tela_aparencia;
-        int n=controls?TOTAL_OPCOES_CONTROLES:(custom?6:3);
-        int pw=controls?470:(custom?360:340);
-        if(pw>vw-42) pw=vw-42;
-        int ph=controls?550:(custom?390:222);
-        if(ph>vh-46) ph=vh-46;
-        int x=(vw-pw)/2;
-        int y=(vh-ph)/2;
-        int height=controls?40:(custom?50:45);
-        if(mx>=x+11 && mx<x+pw-11 && my>=y+59 && my<y+59+n*height) {
-            int item=(my-y-59)/height;
-            if(controls) opcao_controles=item;
-            else if(custom) opcao_aparencia=item;
-            else opcao_configuracoes=item;
+    if(cores_ui_ativa()) { cores_ui_clique(mx,my); return MENU_ACAO_NENHUMA; }
+    if(ui_cards_editando() || tela_previa_wallpaper) return MENU_ACAO_NENHUMA;
+    if(tela_configuracoes==3) return efeito_clique(mx,my,vw,vh);
+    MenuModal modal=menu_modal_atual();
+    if(modal!=MODAL_NENHUM) {
+        int passo=0;
+        SDL_Rect painel=menu_modal_geometria(modal,vw,vh,&passo);
+        int n=menu_modal_quantidade(modal);
+        int y0=painel.y+59;
+        if(mx>=painel.x+11 && mx<painel.x+painel.w-11 &&
+           my>=y0 && my<y0+n*passo) {
+            int item=(my-y0)/passo;
+            if(item<0 || item>=n) return MENU_ACAO_NENHUMA;
+            switch(modal) {
+            case MODAL_BARRA_LATERAL: opcao_estilo_lateral=item; break;
+            case MODAL_CONSOLES: opcao_estilo_consoles=item; break;
+            case MODAL_JOGOS: opcao_visualizacao=item; break;
+            case MODAL_WALLPAPERS: opcao_wallpapers=item; break;
+            case MODAL_CUSTOMIZACAO: opcao_aparencia=item; break;
+            case MODAL_CONTROLES:
+                if(capturando_controle) return MENU_ACAO_NENHUMA;
+                opcao_controles=item; break;
+            case MODAL_CONFIG: opcao_configuracoes=item; break;
+            default: break;
+            }
             return ui_menu_tecla(SDLK_RETURN,0);
         }
         return MENU_ACAO_NENHUMA;
     }
     SDL_Rect painel_sidebar; int lista_y=0, h_item_sidebar=0;
     obter_geometria_sidebar(vh,&painel_sidebar,&lista_y,&h_item_sidebar,NULL);
-    if(mx>=painel_sidebar.x && mx<painel_sidebar.x+painel_sidebar.w &&
+    if(sidebar_visivel && mx>=painel_sidebar.x && mx<painel_sidebar.x+painel_sidebar.w &&
        my>=painel_sidebar.y && my<painel_sidebar.y+painel_sidebar.h) {
         for(int i=0;i<TOTAL_ACOES_LATERAIS;++i) {
             int cy=lista_y+i*h_item_sidebar+h_item_sidebar/2;
             int half=h_item_sidebar/2;
             if(my>=cy-half && my<cy+half) {
+                if (item_lateral != i || foco != FOCO_SIDEBAR) ui_som_tocar(UI_SOM_NAVEGACAO);
                 item_lateral=i;
                 foco=FOCO_SIDEBAR;
                 return ui_menu_tecla(SDLK_RETURN,0);
@@ -815,6 +1823,16 @@ MenuAcao ui_menu_clique(int mx,int my) {
     if(mx<faixa.x || mx>faixa.x+faixa.w || my<faixa.y || my>faixa.y+faixa.h+ALTURA_TITULO)
         return MENU_ACAO_NENHUMA;
     if(!carousel_total_visiveis()) return MENU_ACAO_NENHUMA;
+    if(ui_game_view_get()==GAME_VIEW_CARD &&
+       ui_card_layout_get()==CARD_LAYOUT_GRID) {
+        int resultado=carousel_clicar_grade(mx,my,faixa);
+        if(resultado) {
+            foco=FOCO_CARROSSEL;
+            if(resultado==2) return MENU_ACAO_INICIAR_JOGO;
+            ui_som_tocar(UI_SOM_NAVEGACAO);
+        }
+        return MENU_ACAO_NENHUMA;
+    }
     int cx=faixa.x+faixa.w/2;
     int cy=faixa.y+(int)(faixa.h*0.47f);
     int cart=(int)(faixa.h*0.62f);
@@ -823,26 +1841,32 @@ MenuAcao ui_menu_clique(int mx,int my) {
     if(cart<64) cart=64;
     int zona=cart*46/100;
     foco=FOCO_CARROSSEL;
-    if(mx<cx-zona) mover_carousel_esquerda();
-    else if(mx>cx+zona) mover_carousel_direita();
+    if(mx<cx-zona) { mover_carousel_esquerda(); if(carousel_total_visiveis()>1) ui_som_tocar(UI_SOM_NAVEGACAO); }
+    else if(mx>cx+zona) { mover_carousel_direita(); if(carousel_total_visiveis()>1) ui_som_tocar(UI_SOM_NAVEGACAO); }
     else if(my>=cy-cart/2 && my<cy+cart/2) return MENU_ACAO_INICIAR_JOGO;
     return MENU_ACAO_NENHUMA;
 }
+void ui_menu_arrastar(int mx,int my) { cores_ui_arrastar(mx,my); }
+void ui_menu_soltar(void) { cores_ui_soltar(); }
 void ui_menu_rolagem(int direcao) {
-    if(tela_previa_wallpaper || tela_aparencia || tela_configuracoes || tela_controles || !direcao) return;
+    if(tela_controles || cores_ui_ativa() || ui_cards_editando() || tela_previa_wallpaper ||
+       tela_aparencia || tela_configuracoes || tela_estilo_lateral ||
+       tela_estilo_consoles || tela_visualizacao || tela_wallpapers ||
+       !direcao) return;
     foco=FOCO_CARROSSEL;
     if(direcao>0) mover_carousel_esquerda();
     else mover_carousel_direita();
+    if(carousel_total_visiveis()>1) ui_som_tocar(UI_SOM_NAVEGACAO);
 }
 
-void ui_menu_animar_slot(void) { animacao_slot_inicio=SDL_GetTicks(); }
 
 /* Arrastar uma imagem para a janela abre a previa, sem modificar preferencias ate confirmar. */
 void ui_menu_wallpaper_solto(const char *caminho) {
+    if(cores_ui_ativa()) return;
     if(!caminho || !*caminho || !extensao_imagem(caminho)) {
-        ui_menu_aviso("Solte um arquivo PNG ou JPG"); return;
+        ui_menu_aviso("Solte um PNG, JPG ou GIF"); return;
     }
-    SDL_Texture *tex=IMG_LoadTexture(renderer,caminho);
+    SDL_Texture *tex=imagem_textura(renderer,caminho);
     if(!tex) {ui_menu_aviso("Imagem invalida");return;}
     if(preview_textura) SDL_DestroyTexture(preview_textura);
     preview_textura=tex;
@@ -868,7 +1892,8 @@ static void contorno(SDL_Rect r, int espessura, SDL_Color c) {
    Cache de geometrias evita reconstruir os paineis a cada frame. */
 #define LIMITE_CACHE_ARREDONDADO 96
 typedef struct {
-    int w, h, raio, borda;
+    int w, h;
+    float raio, borda;
     SDL_Color cor;
     SDL_Texture *tex;
 } EntradaArredondado;
@@ -879,16 +1904,23 @@ static int proximo_cache_arredondado=0;
 static float limite01(float n) {
     return n<0.0f?0.0f:(n>1.0f?1.0f:n);
 }
-static float cobertura_arredondada(float px,float py,int largura,int altura,int raio) {
-    float mx=largura*0.5f, my=altura*0.5f;
+/* Distancia com sinal ate a borda de um retangulo arredondado (negativa
+   dentro). */
+static float distancia_retangulo_arredondado(float px,float py,float w,float h,
+                                             float raio) {
+    float mx=w*0.5f,my=h*0.5f;
     float dx=fabsf(px-mx)-(mx-raio);
     float dy=fabsf(py-my)-(my-raio);
-    float dx_externo=dx>0.0f?dx:0.0f;
-    float dy_externo=dy>0.0f?dy:0.0f;
-    float externo=sqrtf(dx_externo*dx_externo+dy_externo*dy_externo);
-    float interno=fminf(fmaxf(dx,dy),0.0f);
-    float distancia=externo+interno-raio;
-    return limite01(0.5f-distancia);
+    float fx=dx>0.0f?dx:0.0f,fy=dy>0.0f?dy:0.0f;
+    return sqrtf(fx*fx+fy*fy)+fminf(fmaxf(dx,dy),0.0f)-raio;
+}
+/* Pixels reais por pixel logico. O menu usa 1280x720 logicos, ampliados pelo
+   SDL para o tamanho da janela. */
+static float escala_fisica_ui(void) {
+    float sx=1.0f,sy=1.0f;
+    SDL_RenderGetScale(renderer,&sx,&sy);
+    float s=fminf(sx,sy);
+    return s>0.0f?s:1.0f;
 }
 static void limpar_cache_arredondado(void) {
     for(int i=0;i<total_cache_arredondado;++i) {
@@ -897,7 +1929,8 @@ static void limpar_cache_arredondado(void) {
     }
     total_cache_arredondado=proximo_cache_arredondado=0;
 }
-static SDL_Texture *textura_arredondada(int w,int h,int raio,SDL_Color cor,int borda) {
+/* Todas as medidas aqui sao em pixels fisicos. borda=0 preenche a forma. */
+static SDL_Texture *textura_arredondada(int w,int h,float raio,SDL_Color cor,float borda) {
     for(int i=0;i<total_cache_arredondado;++i) {
         EntradaArredondado *e=&cache_arredondados[i];
         if(e->w==w && e->h==h && e->raio==raio && e->borda==borda &&
@@ -906,16 +1939,17 @@ static SDL_Texture *textura_arredondada(int w,int h,int raio,SDL_Color cor,int b
     SDL_Surface *superficie=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_RGBA32);
     if(!superficie) return NULL;
     if(SDL_LockSurface(superficie)!=0) {SDL_FreeSurface(superficie);return NULL;}
-    int interno_w=w-2*borda, interno_h=h-2*borda;
-    int interno_raio=raio-borda;
-    if(interno_raio<0) interno_raio=0;
+    float interno_w=w-2.0f*borda, interno_h=h-2.0f*borda;
+    float interno_raio=fmaxf(raio-borda,0.0f);
     for(int y=0;y<h;++y) {
         Uint32 *linha=(Uint32*)((Uint8*)superficie->pixels+y*superficie->pitch);
         for(int x=0;x<w;++x) {
             float px=x+0.5f, py=y+0.5f;
-            float cobertura=cobertura_arredondada(px,py,w,h,raio);
-            if(borda>0 && interno_w>0 && interno_h>0) {
-                float interior=cobertura_arredondada(px-borda,py-borda,interno_w,interno_h,interno_raio);
+            float cobertura=limite01(0.5f-distancia_retangulo_arredondado(
+                                           px,py,(float)w,(float)h,raio));
+            if(borda>0.0f && interno_w>0.0f && interno_h>0.0f) {
+                float interior=limite01(0.5f-distancia_retangulo_arredondado(
+                    px-borda,py-borda,interno_w,interno_h,interno_raio));
                 cobertura=limite01(cobertura-interior);
             }
             Uint8 alpha=(Uint8)(cor.a*cobertura+0.5f);
@@ -927,6 +1961,9 @@ static SDL_Texture *textura_arredondada(int w,int h,int raio,SDL_Color cor,int b
     SDL_FreeSurface(superficie);
     if(!tex) return NULL;
     SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND);
+#if SDL_VERSION_ATLEAST(2,0,12)
+    SDL_SetTextureScaleMode(tex,SDL_ScaleModeLinear);
+#endif
     int indice;
     if(total_cache_arredondado<LIMITE_CACHE_ARREDONDADO) indice=total_cache_arredondado++;
     else {
@@ -936,62 +1973,78 @@ static SDL_Texture *textura_arredondada(int w,int h,int raio,SDL_Color cor,int b
     cache_arredondados[indice]=(EntradaArredondado){w,h,raio,borda,cor,tex};
     return tex;
 }
-static void arredondado(SDL_Rect a,int raio,SDL_Color cor,int borda) {
+/* Recebe medidas logicas, mas gera a textura no tamanho em que ela aparece na
+   tela. Assim a curva nao e ampliada depois (causa do serrilhamento). */
+static void arredondado_traco(SDL_Rect a,int raio,SDL_Color cor,float borda) {
     if(a.w<=0 || a.h<=0) return;
     if(raio>a.w/2) raio=a.w/2;
     if(raio>a.h/2) raio=a.h/2;
     if(raio<0) raio=0;
-    if(borda<0) borda=0;
-    SDL_Texture *tex=textura_arredondada(a.w,a.h,raio,cor,borda);
+    if(borda<0.0f) borda=0.0f;
+    const float s=escala_fisica_ui();
+    int w=(int)lroundf(a.w*s), h=(int)lroundf(a.h*s);
+    if(w<1) w=1;
+    if(h<1) h=1;
+    SDL_Texture *tex=textura_arredondada(w,h,raio*s,cor,borda*s);
     if(tex) SDL_RenderCopy(renderer,tex,NULL,&a);
+}
+static void arredondado(SDL_Rect a,int raio,SDL_Color cor,int borda) {
+    arredondado_traco(a,raio,cor,(float)borda);
+}
+void ui_menu_retangulo(SDL_Rect r,int raio,SDL_Color cor,int borda) {
+    arredondado(r,raio,cor,borda);
 }
 static void desenhar_capsula(SDL_Rect r,SDL_Color fundo,SDL_Color borda) {
     arredondado(r,r.h/2,fundo,0);
     arredondado(r,r.h/2,borda,1);
 }
+/* Hora em texto e icone original da bateria, sem capsula ou relogio
+   decorativo. Posicionamento calculado a partir da largura real dos textos. */
 static void desenhar_relogio(int vw) {
-    time_t agora=time(NULL); struct tm *tm=localtime(&agora);
+    time_t agora=time(NULL);
+    struct tm *tm=localtime(&agora);
     if(!tm) return;
-    char horario[32]; strftime(horario,sizeof(horario),"%H:%M",tm);
+    char horario[32];
+    strftime(horario,sizeof(horario),"%H:%M",tm);
     int pct=-1;
 #ifdef _WIN32
     SYSTEM_POWER_STATUS energia;
     if(GetSystemPowerStatus(&energia) && energia.BatteryLifePercent!=255)
         pct=(int)energia.BatteryLifePercent;
 #endif
-    SDL_Rect area={vw-(pct>=0?192:128),14,pct>=0?176:112,39};
-    int claro=preset_ativo()!=PRESET_LIGHT;
-    SDL_Color tinta=claro?(SDL_Color){30,43,71,255}:(SDL_Color){246,247,255,255};
-    desenhar_capsula(area,claro?(SDL_Color){232,245,255,193}:(SDL_Color){22,34,75,191},
-                     claro?(SDL_Color){255,255,255,200}:(SDL_Color){192,213,251,98});
-    ui_texto_desenhar(horario,area.x+17,area.y+9,1,tinta,(SDL_Color){0,0,0,0});
-    if(pct>=0) {
-        SDL_Rect corpo={area.x+90,area.y+13,26,13};
-        arredondado(corpo,3,(SDL_Color){tinta.r,tinta.g,tinta.b,230},1);
-        preencher((SDL_Rect){corpo.x+26,corpo.y+4,2,5},(SDL_Color){tinta.r,tinta.g,tinta.b,215});
-        preencher((SDL_Rect){corpo.x+2,corpo.y+2,22*pct/100,9},(SDL_Color){110,210,160,240});
-        char valor[16]; snprintf(valor,sizeof(valor),"%d%%",pct);
-        ui_texto_desenhar(valor,area.x+126,area.y+9,1,tinta,(SDL_Color){0,0,0,0});
-    }
+    char porcentagem[16]="";
+    if(pct>=0) snprintf(porcentagem,sizeof(porcentagem),"%d%%",pct);
+    const int margem_direita=28, espacamento=18, largura_bateria=28;
+    const int largura_hora=ui_texto_largura(horario,1);
+    const int largura_percentual=pct>=0?ui_texto_largura(porcentagem,1):0;
+    const int largura_total=largura_hora+(pct>=0?espacamento+largura_bateria+8+largura_percentual:0);
+    const int inicio_x=vw-margem_direita-largura_total;
+    const int texto_y=19;
+    const int altura_texto=ui_texto_altura(1);
+    SDL_Rect faixa={inicio_x-5,texto_y-3,largura_total+10,altura_texto+8};
+    SDL_Color sombra, tinta=cor_legenda_local(faixa,0,&sombra);
+    ui_texto_desenhar(horario,inicio_x,texto_y,1,tinta,sombra);
+    if(pct<0) return;
+
+    const int bateria_x=inicio_x+largura_hora+espacamento;
+    const int bateria_y=texto_y+(altura_texto-13)/2;
+    SDL_Rect corpo={bateria_x,bateria_y,25,13};
+    /* Mantem a bateria anterior: corpo com cantos arredondados,
+       terminal lateral e preenchimento colorido. */
+    arredondado(corpo,3,(SDL_Color){tinta.r,tinta.g,tinta.b,230},1);
+    preencher((SDL_Rect){corpo.x+26,corpo.y+4,2,5},
+             (SDL_Color){tinta.r,tinta.g,tinta.b,215});
+    int capacidade=pct;
+    if(capacidade<0) capacidade=0;
+    if(capacidade>100) capacidade=100;
+    SDL_Color carga=capacidade<20 ? (SDL_Color){244,108,101,245}
+                                 : (SDL_Color){110,210,160,240};
+    SDL_Rect nivel={corpo.x+2,corpo.y+2,21*capacidade/100,9};
+    if(nivel.w>0) arredondado(nivel,2,carga,0);
+    ui_texto_desenhar(porcentagem,bateria_x+largura_bateria+8,texto_y,1,
+                     tinta,sombra);
 }
 
-static void desenhar_slot(int cx,int y) {
-    SDL_Color borda=icone_cor(LATERAL_CONFIGURACOES);
-    SDL_Rect base={cx-92,y,184,42};
-    desenhar_capsula(base,(SDL_Color){25,34,49,140},(SDL_Color){255,255,255,95});
-    SDL_Rect abertura={cx-68,y+13,136,14};
-    desenhar_capsula(abertura,(SDL_Color){8,14,28,195},(SDL_Color){220,231,244,78});
-    SDL_Rect brilho={cx-48,y+18,96,3};
-    preencher(brilho,(SDL_Color){borda.r,borda.g,borda.b,145});
-    Uint32 dt=SDL_GetTicks()-animacao_slot_inicio;
-    if(animacao_slot_inicio && dt<380) {
-        /* Cartucho esquematico descendo em direcao ao slot antes de abrir a ROM. */
-        int desloc=(int)(dt*24/380);
-        SDL_Rect cartucho={cx-23,y-26+desloc,46,26};
-        arredondado(cartucho,5,(SDL_Color){borda.r,borda.g,borda.b,235},0);
-        arredondado(cartucho,5,(SDL_Color){255,255,255,215},1);
-    }
-}
 /* Mantido por compatibilidade com o frontend; o rodape visual foi removido. */
 void ui_menu_controle_conectado(int sim) { (void)sim; }
 
@@ -999,6 +2052,7 @@ void ui_menu_controle_conectado(int sim) { (void)sim; }
 static void desenhar_fundo(int vw, int vh) {
     const UiTema *tema = ui_tema_atual();
 
+    SDL_Texture *wallpaper=ui_wallpaper_textura();
     if (!wallpaper) {
         preencher((SDL_Rect){ 0, 0, vw, vh }, tema->cor_fundo);
         return;
@@ -1100,9 +2154,15 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
         snprintf(rotulo, sizeof(rotulo), "%s", item->cfg->id);
         for (char *c = rotulo; *c; ++c)
             if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
-        ui_texto_desenhar_centro(rotulo, slot.x + slot.w / 2, y0 + SLOT_H + 4, 2,
-                                 selecionado ? cor_texto_ui() : cor_texto_suave_ui(),
-                                 selecionado ? cor_sombra_ui() : (SDL_Color){ 0, 0, 0, 0 });
+        int rotulo_y = y0 + SLOT_H + 4;
+        int rotulo_largura = ui_texto_largura(rotulo, 2);
+        SDL_Rect faixa_rotulo = {slot.x + (slot.w - rotulo_largura) / 2,
+                                 rotulo_y, rotulo_largura, ui_texto_altura(2)};
+        SDL_Color sombra_rotulo;
+        SDL_Color tinta_rotulo = cor_legenda_local(faixa_rotulo, !selecionado,
+                                                  &sombra_rotulo);
+        ui_texto_desenhar_centro(rotulo, slot.x + slot.w / 2, rotulo_y, 2,
+                                 tinta_rotulo, sombra_rotulo);
     }
 }
 
@@ -1115,7 +2175,13 @@ static void desenhar_linha_titulo(int x_area, int vw, int y) {
 
     int max_texto = vw - 2 * (SETA_TAM + 36);
     ui_texto_ajustar(bruto, max_texto, 2, nome, sizeof(nome));
-    ui_texto_desenhar_centro(nome, x_area + vw / 2, y - 15, 2, cor_texto_ui(), cor_sombra_ui());
+    int titulo_largura = ui_texto_largura(nome, 2);
+    SDL_Rect faixa_titulo = { x_area + (vw - titulo_largura) / 2, y - 15,
+                              titulo_largura, ui_texto_altura(2) };
+    SDL_Color sombra_titulo;
+    SDL_Color tinta_titulo = cor_legenda_local(faixa_titulo, 0, &sombra_titulo);
+    ui_texto_desenhar_centro(nome, x_area + vw / 2, y - 15, 2,
+                             tinta_titulo, sombra_titulo);
 
     if (carousel_total_visiveis() > 1) {
         int meio = ui_texto_largura(nome, 2) / 2;
@@ -1177,58 +2243,15 @@ static void desenhar_icone_fallback(int indice,SDL_Rect caixa,SDL_Color cor) {
     }
 }
 
-/* Contorno por linhas e arcos: nao depende da mascara RGBA da textura
-   arredondada, que em alguns backends cobria a legenda selecionada. */
-/* Contorno anti-aliased de dois pixels logicos, sem preenchimento.
-   Usa cobertura subpixel da textura ja existente (apenas a borda).
-   Os preenchimentos escuros antigos foram removidos dos itens e modais. */
-/* Distancia com sinal ate a borda de um retangulo arredondado (negativa
-   dentro). Mesmo calculo de cobertura_arredondada, mas em float. */
-static float distancia_retangulo_arredondado(float px,float py,float w,float h,
-                                             float raio) {
-    float mx=w*0.5f,my=h*0.5f;
-    float dx=fabsf(px-mx)-(mx-raio);
-    float dy=fabsf(py-my)-(my-raio);
-    float fx=dx>0.0f?dx:0.0f,fy=dy>0.0f?dy:0.0f;
-    return sqrtf(fx*fx+fy*fy)+fminf(fmaxf(dx,dy),0.0f)-raio;
-}
-
-/* Contorno anti-aliased, SEM preenchimento: cada pixel recebe alfa pela
-   cobertura do anel (borda externa menos borda interna), entao nao ha
-   falhas nos cantos nem trechos "tracejados". Desenha somente pontos da
-   propria borda; o miolo nunca e tocado. Espessura em pixels logicos. */
+/* Contorno anti-aliased, sem preenchimento. Usa a mesma textura em resolucao
+   fisica dos paineis; desenhar ponto a ponto em coordenadas logicas fazia cada
+   ponto virar um bloco quando a janela era ampliada. Espessura em px logicos. */
 #define ESPESSURA_SIDEBAR 1.8f  /* ~traco dos icones: ~30px/512 * 29px */
 static void contorno_selecao_esp(SDL_Rect r,int raio,SDL_Color cor,float esp) {
     if(r.w<=2 || r.h<=2) return;
-    if(raio>r.w/2) raio=r.w/2;
-    if(raio>r.h/2) raio=r.h/2;
     if(raio<2) raio=2;
-
     if(esp<1.0f) esp=1.0f;
-    float raio_f=(float)raio;
-    float raio_in=raio_f-esp;
-    if(raio_in<0.0f) raio_in=0.0f;
-    float w_in=(float)r.w-2.0f*esp,h_in=(float)r.h-2.0f*esp;
-
-    SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
-    for(int y=0;y<r.h;++y) {
-        for(int x=0;x<r.w;++x) {
-            float px=x+0.5f,py=y+0.5f;
-            float ext=limite01(0.5f-distancia_retangulo_arredondado(
-                                         px,py,(float)r.w,(float)r.h,raio_f));
-            if(ext<=0.0f) continue;
-            float inte=0.0f;
-            if(w_in>0.0f && h_in>0.0f)
-                inte=limite01(0.5f-distancia_retangulo_arredondado(
-                                       px-esp,py-esp,w_in,h_in,raio_in));
-            float cobertura=limite01(ext-inte);
-            Uint8 a=(Uint8)(cor.a*cobertura+0.5f);
-            if(a==0) continue;
-            SDL_SetRenderDrawColor(renderer,cor.r,cor.g,cor.b,a);
-            SDL_RenderDrawPoint(renderer,r.x+x,r.y+y);
-        }
-    }
-    SDL_SetRenderDrawColor(renderer,255,255,255,255);
+    arredondado_traco(r,raio,cor,esp);
 }
 
 /* Demais usos (modais/listas) mantem o traco fino de antes. */
@@ -1241,21 +2264,26 @@ static void desenhar_sidebar(int vh) {
     SDL_Rect painel;
     int lista_y=0,h_item=0;
     obter_geometria_sidebar(vh,&painel,&lista_y,&h_item,NULL);
-    /* Vidro suave: preserva mais wallpaper do que a lateral anterior. */
-    arredondado((SDL_Rect){painel.x+2,painel.y+3,painel.w,painel.h},
-                painel.w/2,(SDL_Color){12,23,45,22},0);
+    /* Janela redimensionada ou tela cheia: refazer os icones na nova escala. */
+    if(lado_textura_lateral!=(int)lroundf(SIDEBAR_ICON*escala_fisica_ui()))
+        carregar_icones_preset();
+    /* Vidro opcional: os icones podem flutuar diretamente no wallpaper. */
     SDL_Color vidro = preset==PRESET_LIGHT
         ? (SDL_Color){25,37,73,142}
         : (SDL_Color){221,238,251,148};
     SDL_Color borda = preset==PRESET_LIGHT
         ? (SDL_Color){218,231,255,100}
         : (SDL_Color){255,255,255,153};
-    desenhar_capsula(painel,vidro,borda);
+    if(sidebar_pilula) {
+        arredondado((SDL_Rect){painel.x+2,painel.y+3,painel.w,painel.h},
+                    painel.w/2,(SDL_Color){12,23,45,22},0);
+        desenhar_capsula(painel,vidro,borda);
+    }
     for(int i=0;i<TOTAL_ACOES_LATERAIS;++i) {
         int cy=lista_y+i*h_item+h_item/2;
         SDL_Rect item={painel.x+8,cy-21,painel.w-16,42};
         SDL_Color cor=icone_cor(i);
-        if(i==LATERAL_SAIR)
+        if(i==LATERAL_SAIR && sidebar_pilula)
             preencher((SDL_Rect){painel.x+15,cy-h_item/2-4,
                                   painel.w-30,1},
                      preset==PRESET_LIGHT ? (SDL_Color){228,235,255,82}
@@ -1283,6 +2311,27 @@ static void desenhar_sidebar(int vh) {
     }
 }
 
+void ui_menu_animar_slot(void) { animacao_slot_inicio=SDL_GetTicks(); }
+
+static void desenhar_slot(int cx,int y) {
+    SDL_Color borda=icone_cor(LATERAL_CONFIGURACOES);
+    SDL_Rect base={cx-92,y,184,42};
+    arredondado(base,21,(SDL_Color){25,34,49,140},0);
+    arredondado(base,21,(SDL_Color){255,255,255,95},1);
+    SDL_Rect abertura={cx-68,y+13,136,14};
+    arredondado(abertura,7,(SDL_Color){8,14,28,195},0);
+    arredondado(abertura,7,(SDL_Color){220,231,244,78},1);
+    SDL_Rect brilho={cx-48,y+18,96,3};
+    preencher(brilho,(SDL_Color){borda.r,borda.g,borda.b,145});
+    Uint32 dt=SDL_GetTicks()-animacao_slot_inicio;
+    if(animacao_slot_inicio && dt<380) {
+        /* Cartucho esquematico descendo em direcao ao slot antes de abrir a ROM. */
+        int desloc=(int)(dt*24/380);
+        SDL_Rect cartucho={cx-23,y-26+desloc,46,26};
+        arredondado(cartucho,5,(SDL_Color){borda.r,borda.g,borda.b,235},0);
+        arredondado(cartucho,5,(SDL_Color){255,255,255,215},1);
+    }
+}
 void ui_menu_desenhar(void) {
     const UiTema *tema = ui_tema_atual();
     int vw = 800, vh = 600;
@@ -1292,7 +2341,8 @@ void ui_menu_desenhar(void) {
     if (vh <= 0) vh = 600;
 
     desenhar_fundo(vw, vh);
-    desenhar_sidebar(vh);
+    cores_brilho_passo(luminancia_atras_dos_cartuchos(), SDL_GetTicks());
+    if(sidebar_visivel) desenhar_sidebar(vh);
     desenhar_relogio(vw);
 
     /* Nunca recalcular as posicoes do carrossel ao expandir a lateral. */
@@ -1300,7 +2350,8 @@ void ui_menu_desenhar(void) {
     int largura_area = vw - SIDEBAR_RECOLHIDA;
     if (largura_area < 1) largura_area = 1;
 
-    desenhar_cabecalho(x_area, largura_area);
+    if(consoles_cabecalho_visivel)
+        desenhar_cabecalho(x_area, largura_area);
 
     SDL_Rect area = { x_area, ALTURA_CABECALHO, largura_area,
                       vh - ALTURA_CABECALHO - ALTURA_TITULO - AREA_ANIMACAO_FUTURA };
@@ -1328,16 +2379,48 @@ void ui_menu_desenhar(void) {
     if(cart_box>340) cart_box=340;
     if(cart_box<64) cart_box=64;
     int titulo_y=area.y+(int)(area.h*0.47f)+cart_box/2+29;
+    if(ui_game_view_get()==GAME_VIEW_CARD) {
+        if(ui_card_layout_get()==CARD_LAYOUT_GRID) {
+            titulo_y=area.y+area.h+7;
+        } else {
+            int lado=(int)(area.h*(ui_card_layout_get()==CARD_LAYOUT_5?0.46f:0.52f));
+            if(lado>245) lado=245;
+            titulo_y=area.y+(int)(area.h*0.47f)+lado/2+34;
+        }
+    }
     desenhar_linha_titulo(x_area, largura_area, titulo_y);
-    desenhar_slot(x_area+largura_area/2,titulo_y+31);
+    if (animacao_slot_inicio && SDL_GetTicks()-animacao_slot_inicio<380)
+        desenhar_slot(x_area+largura_area/2,titulo_y+31);
 
     if (aviso[0] && SDL_GetTicks() < aviso_ate) {
-        int larg = ui_texto_largura(aviso, 2) + 48;
+        int larg = ui_texto_largura(aviso, 2) + 24;
         SDL_Rect faixa = { x_area + (largura_area - larg) / 2, area.y + 4,
-                           larg, ui_texto_altura(2) + 20 };
-        desenhar_capsula(faixa, tema->painel, tema->aviso);
-        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2, faixa.y + 10, 2,
+                           larg, ui_texto_altura(2) + 12 };
+        preencher(faixa, tema->painel);
+        contorno(faixa, 1, tema->aviso);
+        ui_texto_desenhar_centro(aviso, x_area + largura_area / 2,
+                                 ui_texto_y_no_meio(faixa.y + faixa.h / 2, 2), 2,
                                  tema->aviso, (SDL_Color){ 0, 0, 0, 0 });
+    }
+
+    if (ui_cards_editando()) {
+        UiCardAjuste ajuste=ui_cards_edicao_atual();
+        SDL_Rect painel={x_area+65,vh-90,largura_area-130,79};
+        arredondado(painel,16,(SDL_Color){15,22,41,220},0);
+        arredondado(painel,16,(SDL_Color){229,240,255,130},1);
+        const SDL_Color branco={244,248,255,255};
+        const SDL_Color sem_sombra={0,0,0,0};
+        char descricao[180];
+        snprintf(descricao,sizeof(descricao),
+                 "MODO: %s    ZOOM: %d%%    X: %d    Y: %d",
+                 ajuste.encaixar?"ENCAIXAR":"PREENCHER",
+                 ajuste.zoom_pct,ajuste.desloc_x,ajuste.desloc_y);
+        ui_texto_desenhar_centro("AJUSTAR CAPA  |  SETAS: MOVER  +/-: ZOOM  F: MODO  R: RESET",
+             x_area+largura_area/2,painel.y+9,1,branco,sem_sombra);
+        ui_texto_desenhar_centro(descricao,
+             x_area+largura_area/2,painel.y+30,1,branco,sem_sombra);
+        ui_texto_desenhar_centro("ENTER: SALVAR     ESC: CANCELAR     (ZOOM EM PREENCHER)",
+             x_area+largura_area/2,painel.y+51,1,branco,sem_sombra);
     }
 
     if(tela_previa_wallpaper) {
@@ -1347,46 +2430,265 @@ void ui_menu_desenhar(void) {
             int w,h; SDL_QueryTexture(preview_textura,NULL,NULL,&w,&h);
             desenhar_encaixado(preview_textura,w,h,(SDL_Rect){caixa.x+20,caixa.y+25,420,225},255);
         }
-        ui_texto_desenhar_centro("<  PREVIA DO WALLPAPER  >",vw/2,caixa.y+258,1,(SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
+        char cabecalho_previa[128];
+        const ConsoleConfig *c=console_selecionado();
+        snprintf(cabecalho_previa,sizeof(cabecalho_previa),
+                 "WALLPAPER: %s",
+                 wallpaper_escopo_console && c?c->id:"UNIVERSAL");
+        ui_texto_desenhar_centro(cabecalho_previa,vw/2,caixa.y+258,1,
+                 (SDL_Color){255,255,255,255},(SDL_Color){0,0,0,0});
         ui_texto_desenhar_centro("ENTER Aplicar   ESC Cancelar",vw/2,caixa.y+284,1,(SDL_Color){220,225,235,255},(SDL_Color){0,0,0,0});
-    } else if(tela_configuracoes || tela_aparencia || tela_controles) {
-        const int controls=tela_controles;
-        const int custom=!controls && tela_aparencia;
-        const int n=controls?TOTAL_OPCOES_CONTROLES:(custom?6:3);
-        const int claro=preset_ativo()!=PRESET_LIGHT;
-        SDL_Color tinta=claro?(SDL_Color){27,43,72,255}:(SDL_Color){245,247,255,255};
-        SDL_Color fundo=claro?(SDL_Color){236,246,255,255}:(SDL_Color){22,35,72,255};
-        SDL_Color borda=claro?(SDL_Color){255,255,255,240}:(SDL_Color){194,209,245,115};
-        int pw=controls?470:(custom?360:340);
-        if(pw>vw-42) pw=vw-42;
-        int ph=controls?550:(custom?390:222);
-        if(ph>vh-46) ph=vh-46;
-        /* O mesmo modal, contorno e paleta visual aprovados. */
-        SDL_Rect painel={(vw-pw)/2,(vh-ph)/2,pw,ph};
-        preencher((SDL_Rect){0,0,vw,vh},(SDL_Color){8,12,24,claro?70:120});
+    } else if(cores_ui_ativa()) {
+        cores_ui_desenhar(renderer, vw, vh);
+    } else if(tela_configuracoes==3) {
+        EfeitoLayout g=efeito_layout(vw,vh);
+        if(!g.painel.w) return;
+        UiEstiloJanela e=ui_menu_estilo_janela();
+        SDL_Color sem={0,0,0,0};
+        preencher((SDL_Rect){0,0,vw,vh},e.veu);
+        arredondado(g.painel,25,e.fundo,0); arredondado(g.painel,25,e.borda,1);
+        char titulo[64];
+        ui_texto_ajustar("EDITOR DE EFEITOS",g.painel.w-60,2,titulo,sizeof(titulo));
+        ui_texto_desenhar(titulo,g.painel.x+27,ui_texto_y_no_meio(g.painel.y+28,2),2,e.tinta,sem);
+        for(int i=0;i<efeito_total();++i) {
+            SDL_Rect l=g.linha[i];
+            arredondado(l,10,e.campo,0);
+            if(i==0) {
+                ui_texto_desenhar("Tipo de efeito",l.x+10,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                char nome[48]; snprintf(nome,sizeof(nome),"%s  v",efeito_familias[efeito_familia()]);
+                ui_texto_desenhar_centro(nome,l.x+3*l.w/4,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+            } else if(efeito_gbc_ativo() && i==1) {
+                char nome[64]; snprintf(nome,sizeof(nome),"%s  (%d/%d)",efeito_gbc_nomes[efeito_gbc_variante],efeito_gbc_variante+1,GBC_VARIANTES);
+                char ajustado[64];
+                ui_texto_ajustar(nome,g.paleta.w>0?g.paleta.w:l.w-2*g.esquerda.w-24,1,ajustado,sizeof(ajustado));
+                ui_texto_desenhar_centro(ajustado,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                arredondado(g.esquerda,8,e.botao,0); arredondado(g.direita,8,e.botao,0);
+                ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,1),1,e.botao_tinta,sem);
+                ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,ui_texto_y_no_meio(g.direita.y+g.direita.h/2,1),1,e.botao_tinta,sem);
+            } else if(efeito_lcd() && i==1) {
+                static const SDL_Color pal[DMG_VARIANTES][4]={
+                    {{213,205,73,255},{162,171,56,255},{88,107,37,255},{38,60,22,255}},
+                    {{196,229,139,255},{140,184,93,255},{72,120,68,255},{24,60,37,255}},
+                    {{220,229,227,255},{163,178,180,255},{99,115,120,255},{32,41,47,255}},
+                    {{108,255,116,255},{45,211,89,255},{15,130,58,255},{5,48,24,255}}
+                };
+                int k=efeito_modo-SHADER_DMG_ORIGINAL;
+                char nome[64]; snprintf(nome,sizeof(nome),"DMG %s  (%d/%d)",efeito_variantes[k],k+1,DMG_VARIANTES);
+                char ajustado[64];
+                ui_texto_ajustar(nome,g.paleta.w,1,ajustado,sizeof(ajustado));
+                int cy=g.paleta.h>0?l.y+(g.paleta.y-l.y)/2:l.y+l.h/2;
+                ui_texto_desenhar_centro(ajustado,l.x+l.w/2,ui_texto_y_no_meio(cy,1),1,e.tinta,sem);
+                if(g.paleta.w>=16 && g.paleta.h>0) {
+                    /* Base arredondada e blocos internos: somente extremidades curvas. */
+                    arredondado(g.paleta,6,pal[k][0],0);
+                    int x3=g.paleta.x+3*g.paleta.w/4;
+                    SDL_Rect ultimo={x3-6,g.paleta.y,g.paleta.x+g.paleta.w-x3+6,g.paleta.h};
+                    arredondado(ultimo,6,pal[k][3],0);
+                    for(int j=1;j<=2;++j) {
+                        int ini=g.paleta.x+j*g.paleta.w/4;
+                        int fim=g.paleta.x+(j+1)*g.paleta.w/4;
+                        preencher((SDL_Rect){ini,g.paleta.y,fim-ini,g.paleta.h},pal[k][j]);
+                    }
+                }
+                arredondado(g.esquerda,8,e.botao,0); arredondado(g.direita,8,e.botao,0);
+                ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,1),1,e.botao_tinta,sem);
+                ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,ui_texto_y_no_meio(g.direita.y+g.direita.h/2,1),1,e.botao_tinta,sem);
+            } else if(i>=2 && i<2+efeito_nsliders()) {
+                const char *nomes_dmg[]={"Ghosting","Grade LCD","Sombras"};
+                const char *const *nomes=efeito_gbc_ativo()?efeito_gbc_sliders:nomes_dmg;
+                int *campo=efeito_campo(i); int valor=campo?*campo:0;
+                SDL_Rect b=g.slider[i-2];
+                ui_texto_desenhar(nomes[i-2],l.x+10,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                if(b.w>0) {
+                    arredondado(b,4,e.borda,0);
+                    int x=b.x+b.w*valor/100;
+                    if(x>b.x) arredondado((SDL_Rect){b.x,b.y,x-b.x,b.h},4,e.destaque,0);
+                    arredondado((SDL_Rect){x-6,b.y-3,12,14},6,e.destaque,0);
+                }
+                char pct[16]; snprintf(pct,sizeof(pct),"%d%%",valor);
+                ui_texto_desenhar_centro(pct,l.x+l.w-28,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+            } else {
+                int aplicar=i==efeito_idx_aplicar();
+                const char *nome=aplicar?"Aplicar":efeito_nsliders()&&i==efeito_idx_restaurar()?"Restaurar variante":"Cancelar";
+                if(aplicar) arredondado(l,10,e.botao,0);
+                ui_texto_desenhar_centro(nome,l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,aplicar?e.botao_tinta:e.tinta,sem);
+            }
+            if(!efeito_dropdown && !efeito_previa_foco && i==efeito_foco) contorno_selecao(l,10,e.destaque);
+        }
+        if(g.previa.w) {
+            DmgAjustes a=efeito_lcd()?efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL]:(DmgAjustes){20,62,34};
+            GbcAjustes gb=efeito_gbc[efeito_gbc_variante];
+            arredondado(g.moldura,16,e.borda,0);
+            ui_texto_desenhar_centro("FOFITA LCD",g.previa.x+g.previa.w/2,g.previa.y-18,1,e.tinta,sem);
+            int ok=previa_cena_desenhar(renderer,g.previa,efeito_modo,a,gb,efeito_previa_foco);
+            if(g.teste.w) {
+                arredondado(g.teste,9,previa_cena_teste_ativa()?e.destaque:e.campo,0);
+                ui_texto_desenhar_centro(previa_cena_teste_ativa()?"Cena: Teste":"Cena: Fazenda",g.teste.x+g.teste.w/2,ui_texto_y_no_meio(g.teste.y+g.teste.h/2,1),1,previa_cena_teste_ativa()?e.botao_tinta:e.tinta,sem);
+            }
+            if(efeito_previa_foco) contorno_selecao(g.moldura,16,e.destaque);
+            ui_texto_desenhar_centro(ok?(efeito_previa_foco?"Setas  X: pular  T: cena  Esc: sair":"Clique ou Tab para jogar"):"Previa sem efeito (falha)",g.previa.x+g.previa.w/2,g.moldura.y+g.moldura.h+6,1,e.suave,sem);
+        } else {
+            efeito_previa_foco=0;
+        }
+        if(efeito_dropdown) {
+            for(int i=0;i<3;++i) {
+                SDL_Rect l=g.popup[i];
+                arredondado(l,6,e.fundo,0); arredondado(l,6,e.borda,1);
+                ui_texto_desenhar_centro(efeito_familias[i],l.x+l.w/2,ui_texto_y_no_meio(l.y+l.h/2,1),1,e.tinta,sem);
+                if(i==efeito_escolha) contorno_selecao(l,6,e.destaque);
+            }
+        }
+        char rodape[128];
+        ui_texto_ajustar("Setas: navegar / ajustar   Enter: confirmar   Esc: cancelar",
+                         (g.previa.w?g.painel.w*2/3-52:g.painel.w-48),1,rodape,sizeof(rodape));
+        ui_texto_desenhar_centro(rodape,g.painel.x+(g.previa.w?g.painel.w/3-16:g.painel.w/2),
+            ui_texto_y_no_meio(g.painel.y+g.painel.h-23,1),1,e.suave,sem);
+    } else if(menu_modal_atual()!=MODAL_NENHUM) {
+        const MenuModal modal=menu_modal_atual();
+        const int n=menu_modal_quantidade(modal);
+        const UiEstiloJanela estilo=ui_menu_estilo_janela();
+        SDL_Color tinta=estilo.tinta;
+        SDL_Color fundo=estilo.fundo;
+        SDL_Color borda=estilo.borda;
+        int altura_linha=0;
+        SDL_Rect painel=menu_modal_geometria(modal,vw,vh,&altura_linha);
+        preencher((SDL_Rect){0,0,vw,vh},estilo.veu);
         arredondado((SDL_Rect){painel.x+3,painel.y+5,painel.w,painel.h},25,
                     (SDL_Color){10,24,46,35},0);
         arredondado(painel,25,fundo,0);
         arredondado(painel,25,borda,1);
-        ui_texto_desenhar(controls?"CONTROLES":custom?"APARÊNCIA":"CONFIGURAÇÕES",
-                          painel.x+20,painel.y+17,2,tinta,(SDL_Color){0,0,0,0});
-        int altura_linha=controls?40:(custom?50:45);
+        const char *cabecalho=modal==MODAL_CONTROLES?"CONTROLES":modal==MODAL_BARRA_LATERAL?"BARRA LATERAL":
+                              modal==MODAL_CONSOLES?"CONSOLES":
+                              modal==MODAL_JOGOS?"VISUALIZACAO DOS JOGOS":
+                              modal==MODAL_WALLPAPERS?"WALLPAPERS":
+                              modal==MODAL_CUSTOMIZACAO?"CUSTOMIZAÇÃO":
+                              (tela_configuracoes==3?"EDITOR DE EFEITOS":"CONFIGURAÇÕES");
+        ui_texto_desenhar(cabecalho,painel.x+20,painel.y+17,2,tinta,
+                          (SDL_Color){0,0,0,0});
+        for(int i=0;i<n;++i) {
+            char nome[180]={0};
+            int selecionado=0;
+            switch(modal) {
+            case MODAL_BARRA_LATERAL:
+                selecionado=opcao_estilo_lateral==i;
+                switch(i) {
+                case 0:
+                    snprintf(nome,sizeof(nome),"Icones padrao: %s (%s)",
+                             contraste_automatico?"Automatico":"Manual",
+                             nomes_presets[preset_ativo()]);
+                    break;
+                case 1:
+                    snprintf(nome,sizeof(nome),"Preset manual: %s%s",
+                             nomes_presets[manual_preset],
+                             contraste_automatico?" (inativo)":"");
+                    break;
+                case 2:
+                    snprintf(nome,sizeof(nome),"Pacote de icones: %s",
+                             pacote_usuario_selecionado[0]?
+                             pacote_usuario_selecionado:"Padrao");
+                    break;
+                case 3:
+                    snprintf(nome,sizeof(nome),"Fundo lateral: %s",
+                             sidebar_pilula?"Pilula":"Somente icones");
+                    break;
+                case 4:
+                    snprintf(nome,sizeof(nome),"Atualizar pacotes (%d)",
+                             total_pacotes_usuario);
+                    break;
+                default: snprintf(nome,sizeof(nome),"Voltar"); break;
+                }
+                break;
+            case MODAL_CONSOLES:
+                selecionado=opcao_estilo_consoles==i;
+                switch(i) {
+                case 0:
+                    snprintf(nome,sizeof(nome),"Pacote de icones: %s",
+                             pacote_consoles[0]?pacote_consoles:"Padrao");
+                    break;
+                case 1:
+                    snprintf(nome,sizeof(nome),"Consoles no topo: %s",
+                             consoles_cabecalho_visivel?"Mostrar":"Ocultar");
+                    break;
+                case 2:
+                    snprintf(nome,sizeof(nome),"Atualizar pacotes (%d)",
+                             total_pacotes_consoles);
+                    break;
+                default: snprintf(nome,sizeof(nome),"Voltar"); break;
+                }
+                break;
+            case MODAL_JOGOS:
+                selecionado=opcao_visualizacao==i;
+                switch(i) {
+                case 0:
+                    snprintf(nome,sizeof(nome),"Exibicao: %s",
+                             ui_game_view_get()==GAME_VIEW_CARD?"Cards":"Cartuchos");
+                    break;
+                case 1:
+                    snprintf(nome,sizeof(nome),"3 cards por carrossel%s",
+                             ui_card_layout_get()==CARD_LAYOUT_3?"  (selecionado)":"");
+                    break;
+                case 2:
+                    snprintf(nome,sizeof(nome),"5 cards por carrossel%s",
+                             ui_card_layout_get()==CARD_LAYOUT_5?"  (selecionado)":"");
+                    break;
+                case 3:
+                    snprintf(nome,sizeof(nome),"Visualizacao em grade%s",
+                             ui_card_layout_get()==CARD_LAYOUT_GRID?"  (selecionado)":"");
+                    break;
+                case 4: snprintf(nome,sizeof(nome),"Recarregar capas digitais"); break;
+                default: snprintf(nome,sizeof(nome),"Voltar"); break;
+                }
+                break;
+            case MODAL_WALLPAPERS: {
+                selecionado=opcao_wallpapers==i;
+                const ConsoleConfig *c=console_selecionado();
+                switch(i) {
+                case 0:
+                    if(wallpaper_escopo_console && c)
+                        snprintf(nome,sizeof(nome),
+                                 "Aplicar somente em: %s",c->nome);
+                    else snprintf(nome,sizeof(nome),
+                                  "Aplicar para: Todos os consoles");
+                    break;
+                case 1:
+                    snprintf(nome,sizeof(nome),
+                             "Escolher wallpaper (PNG / JPG / GIF)");
+                    break;
+                case 2:
+                    snprintf(nome,sizeof(nome),"%s",
+                        wallpaper_escopo_console && c
+                        ? "Usar wallpaper universal neste console"
+                        : "Restaurar wallpaper universal padrao");
+                    break;
+                case 3:
+                    snprintf(nome,sizeof(nome),"GIFs animados: %s",
+                             wallpapers_animados?"Ligados":"Desligados");
+                    break;
+                default: snprintf(nome,sizeof(nome),"Voltar");
+                }
+                break;
+            }
+            case MODAL_CUSTOMIZACAO:
+                selecionado=opcao_aparencia==i;
+                switch(i) {
+                case 0: snprintf(nome,sizeof(nome),"Barra lateral"); break;
+                case 1: snprintf(nome,sizeof(nome),"Consoles"); break;
+                case 2: snprintf(nome,sizeof(nome),"Visualizacao dos jogos"); break;
+                case 3:
+                    snprintf(nome,sizeof(nome),"Cor dos titulos: %s",
+                             nomes_modos_texto[modo_texto]);
+                    break;
+                case 4: snprintf(nome,sizeof(nome),"Wallpapers"); break;
+                case 5: snprintf(nome,sizeof(nome),"Cor do cartucho"); break;
+                default: snprintf(nome,sizeof(nome),"Voltar"); break;
+                }
+                break;
+            case MODAL_CONTROLES: {
+                selecionado=opcao_controles==i;
         static const char *const labels[INPUT_BIND_COUNT]={
             "Cima", "Baixo", "Esquerda", "Direita", "Botao A", "Botao B",
             "Start", "Select", "Botao X", "Botao Y", "Botao L", "Botao R"
         };
-        int first=0, last=n;
-        if(controls) {
-            int visible=(ph-88)/altura_linha;
-            if(visible<1) visible=1;
-            if(visible>n) visible=n;
-            first=opcao_controles-visible+1;
-            if(first<0) first=0;
-            last=first+visible;
-        }
-        for(int i=first;i<last;++i) {
-            char nome[150];
-            if(controls) {
                 if(i<INPUT_BIND_COUNT) {
                     if(capturando_controle && i==opcao_controles) {
                         snprintf(nome,sizeof(nome),"%s: Pressione %s...",
@@ -1406,39 +2708,32 @@ void ui_menu_desenhar(void) {
                 else if(i==INPUT_BIND_COUNT+1)
                     snprintf(nome,sizeof(nome),"Restaurar botoes padrao");
                 else snprintf(nome,sizeof(nome),"Voltar");
-            } else if(custom) {
-                switch(i) {
-                case 0: snprintf(nome,sizeof(nome),"Contraste automático: %s",contraste_automatico?"Ligado":"Desligado"); break;
-                case 1: snprintf(nome,sizeof(nome),"Preset manual: %s",nomes_presets[manual_preset]); break;
-                case 2:
-                    snprintf(nome,sizeof(nome),"Visualização: %s",
-                             ui_game_view_get()==GAME_VIEW_CARD?"Cards":"Cartuchos");
-                    break;
-                case 3: snprintf(nome,sizeof(nome),"Escolher wallpaper"); break;
-                case 4: snprintf(nome,sizeof(nome),"Restaurar wallpaper padrão"); break;
-                default: snprintf(nome,sizeof(nome),"Voltar");
-                }
-            } else {
-                snprintf(nome,sizeof(nome),"%s",
-                         i==0?"Restaurar consoles ocultos":
-                         i==1?"Remapear controles":"Voltar");
+                break;
             }
-            SDL_Rect linha={painel.x+11,painel.y+59+(i-first)*altura_linha,painel.w-22,altura_linha-6};
-            if((controls?opcao_controles:
-                 custom?opcao_aparencia:opcao_configuracoes)==i) {
-                /* Sem camada escura atras da legenda selecionada. */
-                SDL_Color borda_ativa=preset_ativo()==PRESET_COLORFUL
-                    ? (SDL_Color){0xC8,0x46,0x82,235}
-                    : claro ? (SDL_Color){38,68,116,225}
-                            : (SDL_Color){207,220,255,230};
-                contorno_selecao(linha,14,borda_ativa);
+            case MODAL_CONFIG:
+                selecionado=opcao_configuracoes==i;
+                if(tela_configuracoes==2) {
+                    switch(i) {
+                    case 0: snprintf(nome,sizeof(nome),"Proporcao: %s",video_proporcao==VIDEO_PROP_CONVENCIONAL?"Widescreen":"Original do console"); break;
+                    case 1: snprintf(nome,sizeof(nome),"Editor de efeitos: %s%s",shader_temporal(video_shader)?"LCD":video_shader==SHADER_GBC_LCD?"LCD GBC":"Nenhum",shader_falhou()?" - falhou":""); break;
+                    case 2: snprintf(nome,sizeof(nome),"Restaurar padroes"); break;
+                    default: snprintf(nome,sizeof(nome),"Voltar"); break;
+                    }
+                } else snprintf(nome,sizeof(nome),"%s",i==0?"Restaurar consoles ocultos":i==1?"Configurações de vídeo":i==2?"Remapear controles":"Voltar");
+                break;
+            default: break;
             }
-            ui_texto_desenhar(nome,linha.x+11,linha.y+10,1,tinta,(SDL_Color){0,0,0,0});
+            SDL_Rect linha={painel.x+11,painel.y+59+i*altura_linha,
+                            painel.w-22,altura_linha-6};
+            if(selecionado) {
+                contorno_selecao(linha,14,estilo.destaque);
+            }
+            char nome_ajustado[180];
+            ui_texto_ajustar(nome,linha.w-22,1,
+                             nome_ajustado,sizeof(nome_ajustado));
+            ui_texto_desenhar(nome_ajustado,linha.x+11,
+                              ui_texto_y_no_meio(linha.y+linha.h/2,1),1,
+                              tinta,(SDL_Color){0,0,0,0});
         }
-        if(controls)
-            ui_texto_desenhar(capturando_controle?"ESC cancela a captura":
-                              "ESC sai  |  ESC/Espaco voltam do jogo",
-                              painel.x+20,painel.y+ph-23,1,tinta,(SDL_Color){0,0,0,0});
-
     }
 }

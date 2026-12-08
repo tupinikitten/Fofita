@@ -1,9 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <string.h>
+#include <math.h>
 #include <SDL2/SDL.h>
 #include "video_audio.h"
 #include "game_session.h"
+#include "game_video.h"
+#include "shader_manager.h"
 #include "libretro_core.h"
 #include "input.h"
 #include "input_rules.h"
@@ -70,19 +74,6 @@ static void aviso_savestate(const char *texto) {
     titulo_estado_ate=SDL_GetTicks()+2600u;
 }
 
-/*
- * Desenha o frame do Libretro sem alterar sua proporcao.
- * Em telas mais largas/altas que o jogo, centraliza a imagem e deixa
- * barras pretas nas areas restantes (letterbox/pillarbox).
- */
-static void desenhar_jogo_com_proporcao(void) {
-    if (!textura_jogo) return;
-
-    SDL_Rect destino;
-    if(!game_video_rect(&destino)) return;
-    SDL_RenderCopy(renderer, textura_jogo, NULL, &destino);
-}
-
 /* Inicia uma ROM especifica, depois de validar que nao existe outro core. */
 static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,const char *rom) {
     if(!core || !rom || !core[0] || !rom[0]) return false;
@@ -95,6 +86,7 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
     active_console=console;
     active_core=core;
     descartar_textura_jogo();
+    shader_limpar_falha(); /* cada jogo tenta o shader escolhido novamente */
     limpar_audio();
     pausar_audio(false);
     configurar_video_jogo();
@@ -273,6 +265,10 @@ int main(int argc, char *argv[]) {
     SDL_Event event;
     SDL_GameController *controle = NULL;
     Uint32 repeticao_analogica = 0;
+    /* SDL envia BUTTONDOWN uma unica vez para o D-pad. Repetimos enquanto
+       a direcao estiver pressionada, como uma tecla segurada no PC. */
+    int direcao_dpad = 0;
+    Uint32 repetir_dpad_em = 0;
     if(SDL_NumJoysticks()>0 && SDL_IsGameController(0))
         controle=SDL_GameControllerOpen(0);
     ui_menu_controle_conectado(controle!=NULL);
@@ -286,6 +282,15 @@ int main(int argc, char *argv[]) {
                gamepad em Enter/Esc enquanto Configuracoes espera uma entrada. */
             if(em_menu && ui_menu_capturar_remapeamento(&event)) continue;
             if (event.type == SDL_QUIT) {
+                rodando = false;
+                continue;
+            }
+            /* Os shaders usam uma segunda janela, oculta. No SDL2 classico o
+               SDL_QUIT so chega quando a ultima janela fecha: tratar o botao
+               fechar da janela principal explicitamente. */
+            if(event.type==SDL_WINDOWEVENT &&
+               event.window.event==SDL_WINDOWEVENT_CLOSE &&
+               event.window.windowID==SDL_GetWindowID(window)) {
                 rodando = false;
                 continue;
             }
@@ -313,6 +318,14 @@ int main(int argc, char *argv[]) {
                     controle=NULL;
                 }
                 ui_menu_controle_conectado(controle!=NULL);
+                direcao_dpad=0;
+                continue;
+            }
+            if(event.type==SDL_CONTROLLERBUTTONUP) {
+                if((event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_LEFT &&
+                    direcao_dpad==-1) ||
+                   (event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_RIGHT &&
+                    direcao_dpad==1)) direcao_dpad=0;
                 continue;
             }
             if(event.type==SDL_MOUSEWHEEL) {
@@ -341,6 +354,18 @@ int main(int argc, char *argv[]) {
                         iniciar_apos=SDL_GetTicks()+380;
                     }
                 }
+                continue;
+            }
+            if(event.type==SDL_MOUSEMOTION) {
+                if(em_menu && (event.motion.state & SDL_BUTTON_LMASK)) {
+                    float lx=0.0f,ly=0.0f;
+                    SDL_RenderWindowToLogical(renderer,event.motion.x,event.motion.y,&lx,&ly);
+                    ui_menu_arrastar((int)lx,(int)ly);
+                }
+                continue;
+            }
+            if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
+                ui_menu_soltar();
                 continue;
             }
             SDL_Keycode tecla=SDLK_UNKNOWN;
@@ -373,6 +398,11 @@ int main(int argc, char *argv[]) {
                         voltar_ao_menu();
                     continue;
                 }
+                if(em_menu && (event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
+                   event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) {
+                    direcao_dpad=event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_LEFT?-1:1;
+                    repetir_dpad_em=SDL_GetTicks()+270;
+                }
                 switch(event.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT: tecla=SDLK_LEFT; break;
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: tecla=SDLK_RIGHT; break;
@@ -380,9 +410,13 @@ int main(int argc, char *argv[]) {
                 case SDL_CONTROLLER_BUTTON_DPAD_DOWN: tecla=SDLK_DOWN; break;
                 case SDL_CONTROLLER_BUTTON_A: tecla=SDLK_RETURN; break;
                 case SDL_CONTROLLER_BUTTON_B: tecla=SDLK_ESCAPE; break;
+                case SDL_CONTROLLER_BUTTON_Y: tecla=game_session_state()==GAME_SESSION_PAUSED?SDLK_DELETE:SDLK_e; break;
+                case SDL_CONTROLLER_BUTTON_X: tecla=SDLK_f; break; /* enquadramento */
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: tecla=SDLK_MINUS; break;
+                case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: tecla=SDLK_EQUALS; break;
+                case SDL_CONTROLLER_BUTTON_BACK: tecla=SDLK_r; break;
                 case SDL_CONTROLLER_BUTTON_START: tecla=SDLK_TAB; break;
                 case SDL_CONTROLLER_BUTTON_GUIDE: if(ui_quick_menu_is_open()) tecla=SDLK_TAB; break;
-                case SDL_CONTROLLER_BUTTON_Y: if(em_menu) tecla=SDLK_DELETE; break;
                 default: break;
                 }
             } else if(event.type==SDL_CONTROLLERAXISMOTION &&
@@ -478,6 +512,18 @@ int main(int argc, char *argv[]) {
         if(!playing || fps!=previous_fps || deadline==0.0 || now-deadline>0.1)
             deadline=now;
         previous_fps=playing?fps:0.0;
+        if (em_menu && controle && direcao_dpad &&
+            SDL_GetTicks()>=repetir_dpad_em) {
+            SDL_GameControllerButton botao=direcao_dpad<0
+                ? SDL_CONTROLLER_BUTTON_DPAD_LEFT : SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+            if (SDL_GameControllerGetButton(controle,botao)) {
+                ui_menu_tecla(direcao_dpad<0?SDLK_LEFT:SDLK_RIGHT,0);
+                repetir_dpad_em=SDL_GetTicks()+120;
+            } else direcao_dpad=0;
+        }
+
+        if (!rodando) break;
+
         /* O fundo preto tambem preenche as barras do video em letterbox. */
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -487,7 +533,7 @@ int main(int argc, char *argv[]) {
             desenhar_dialogo_dashboard();
         } else {
             game_session_run_frame();
-            desenhar_jogo_com_proporcao();
+            game_video_desenhar(active_console ? active_console->id : NULL);
             ui_quick_menu_draw(renderer);
         }
 

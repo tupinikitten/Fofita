@@ -26,6 +26,19 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(ci_quality.reviewed(lines.replace("AUD-PRIV:", "PRIV:")))
         self.assertFalse(ci_quality.reviewed(lines.replace("+###", " ###")))
 
+    def test_historical_heading_only_for_exact_commit(self):
+        commit = "37d662355a1d3140c3d4e5c36fc4afbf4052c34c"
+        lines = "\n".join(("+## V2.6c.1 — LCD GBC e quarta variante DMG",
+                           "+AUD-PERF: review",
+                           "+AUD-PRIV: review",
+                           "+AUD-GATE: review"))
+        self.assertTrue(ci_quality.reviewed(lines, commit))
+        self.assertFalse(ci_quality.reviewed(lines, "0" * 40))
+        self.assertFalse(ci_quality.reviewed(lines, commit[:12]))
+        self.assertFalse(ci_quality.reviewed(lines.replace("AUD-PRIV:", "PRIV:"), commit))
+        self.assertFalse(ci_quality.reviewed(lines.replace("+##", " ##"), commit))
+        self.assertFalse(ci_quality.reviewed(lines.replace("V2.6c.1", "V2.6c.2"), commit))
+
     def test_code_changes_and_other_files(self):
         self.assertTrue(ci_quality.review_required(["main.c"]))
         self.assertTrue(ci_quality.review_required(["tools/x.py"]))

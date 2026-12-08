@@ -1,42 +1,21 @@
-# Desenvolvimento do Fofita com GitHub Actions e Codespaces
+# Desenvolvimento do Fofita — Visual Engine
 
-Esta configuração foi criada numa branch separada para não modificar o dashboard sem revisão.
+Esta branch usa builds de fonte verificada. Não executar binários de commits antigos nem copiar DLLs legadas para o pacote.
 
-## Gerar Fofita.exe automaticamente
+## Obter uma build de desenvolvimento
 
-1. Abra **Actions > Build Fofita - Windows**.
-2. Quando houver uma execução concluída com sucesso, abra a execução.
-3. Em **Artifacts**, baixe `Fofita-Windows`.
-4. Extraia os ZIPs e execute `Fofita.exe` no Windows.
+1. Abra Actions > Build Fofita - Windows e selecione a branch feature/visual-engine.
+2. Confira o commit e todos os jobs da execução. Use somente artefatos de CI aprovado para testes autorizados.
+3. Baixe Fofita-Windows, confira o SHA-256 do ZIP com os metadados do artefato, extraia em pasta separada e confira SHA256SUMS.txt (Git Bash: sha256sum -c SHA256SUMS.txt, na pasta Fofita).
+4. Verifique com o antivírus ativo. Se houver alerta, não execute nem restaure da quarentena; registre o incidente.
+5. Para testes autorizados, use suas ROMs legalmente obtidas em roms/nes, roms/gb ou roms/gbc. Gambatte é usado apenas nos testes CI, não integra o pacote.
 
-O pacote inclui recursos presentes no repositório (`ui/`, `assets/`, `labels/`, `templates/`, `cores/`) e as DLLs MinGW/SDL2 localizadas. **ROMs não são incluídas.**
-Se os recursos do projeto usarem subpastas diferentes, ajuste a seção de empacotamento no workflow.
+## Reproduzir a compilação
 
-O Windows build usa MSYS2 + MinGW64, SDL2 e SDL2_image. A execução do build, a abertura da janela e o lançamento de jogos precisam ser validados na aba Actions e no seu PC.
+A receita de referência é .github/workflows/build-windows.yml: MSYS2 MINGW64, GCC, SDL2-compat/SDL3, SDL2_image 2.8.12 compilado com PNG/JPEG/GIF, FCEUmm de commit fixado, librashader compilado em Windows MSVC via tools/compilar_librashader.sh. Replicar os comandos e versões da execução desejada; pacotes do MSYS2 e imagens dos runners ainda podem variar. Não é uma promessa de reprodução bit a bit. Não há script local único de empacotamento validado.
 
-## Abrir o Codespaces
+Em Linux/Codespaces, bash .devcontainer/check-linux.sh verifica módulos portáveis; bash tests/run_unit.sh executa testes unitários com as dependências SDL2/OpenGL instaladas. Não substituem o CI Windows.
 
-1. Acesse o repositório no GitHub.
-2. Selecione a branch `setup/ci-windows-codespaces`.
-3. Clique em **Code > Codespaces > Create codespace on ...**.
-4. Depois da configuração inicial, abra o terminal.
-5. Execute `bash .devcontainer/check-linux.sh`.
+## Segurança
 
-No Codespaces/Linux, o script verifica a sintaxe dos módulos portáveis. **Não compila nem executa a aplicação completa**, porque `libretro_core.c` depende de APIs do Windows. Para obter um EXE Windows, use o workflow de Actions.
-
-## Próximos passos
-
-- Validar o primeiro build no GitHub Actions.
-- Incorporar a versão mais recente do redesign em uma branch de trabalho sem sobrescrever a main.
-- Ajustar dependências e empacotamento conforme os erros reais do build.
-- Posteriormente acrescentar um ambiente e compilação nativa para o Nintendo Switch via devkitPro.
-
-### Teste do framebuffer Libretro OpenGL
-
-Com SDL2 de desenvolvimento e um driver OpenGL instalado, compile e execute a sonda com um core sintético a partir da raiz do projeto. Em Linux sem monitor, o driver `offscreen` do SDL pode usar Mesa.
-
-```sh
-gcc -std=gnu11 -Wall -Wextra -Werror -o /tmp/fofita-core-gl-test \
-    core_gl.c tests/test_core_gl.c $(pkg-config --cflags --libs sdl2)
-SDL_VIDEODRIVER=offscreen /tmp/fofita-core-gl-test
-```
+Consultar docs/ROTINA_REVISAO.md, docs/AUDITORIA_SEGURANCA.md e docs/INVENTARIO_LEGADO.md. Não versionar ROMs ou binários compilados localmente. O pacote contém relatórios SHA256SUMS.txt, SBOM.cdx.json, PE-IMPORTS.json e relatórios de vulnerabilidades. CI aprovado não autoriza distribuição pública.

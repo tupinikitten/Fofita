@@ -9,3 +9,6 @@ A branch `feature/backend-foundation` exige revisão incremental documentada **n
 ## AUD-PERF, AUD-PRIV, AUD-GATE
 
 Toda alteração nesta branch deve respeitar os três critérios de `docs/ROTINA_REVISAO.md`. O build Windows depende de `quality-gate` e de revisão por commit; a conclusão automática não equivale a auditoria de segurança ou aprovação de distribuição pública.
+
+## Preservacao de funcionalidades e colaboracao
+Antes de editar, consultar HEAD real, commits recentes (inclusive de outras IAs), diff e testes da branch. Inventariar comportamentos afetados; usar alterações mínimas sobre o HEAD, nunca versões antigas de arquivos. Não remover, ocultar, desativar ou substituir funcionalidade existente sem autorização explícita. Pausar desenvolvimento significa preservar o comportamento atual, não desativá-lo. Comparar diff final com baseline estável e registrar regressões e testes pendentes. Se houver mudança concorrente, interromper atualização e reconciliar sem force-push.

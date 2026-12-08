@@ -1,4 +1,6 @@
+#include "imagem_segura.h"
 #include "image_processor.h"
+#include "margem_arte.h"
 #include <SDL2/SDL_image.h>
 #include <stdio.h>
 #include <math.h>
@@ -9,9 +11,10 @@
    (diferenca de ate 5%) o pequeno excesso e recortado. */
 #define TOLERANCIA_PROPORCAO_AUTO 0.05f
 
-/* Arredonda os dois cantos inferiores da etiqueta com bordas suaves:
-   o alfa de cada pixel vira a cobertura dele dentro do arco (0 a 255). */
-static void aplicar_mascara_cantos_inferiores(SDL_Surface *surface, int raio) {
+/* Arredonda os dois cantos de cima (topo=1) ou de baixo (topo=0) da etiqueta
+   com bordas suaves: o alfa de cada pixel vira a cobertura dele dentro do
+   arco (0 a 255). */
+static void aplicar_mascara_cantos(SDL_Surface *surface, int raio, int topo) {
     if (!surface || surface->format->BytesPerPixel != 4 || raio <= 0)
         return;
 
@@ -24,7 +27,10 @@ static void aplicar_mascara_cantos_inferiores(SDL_Surface *surface, int raio) {
     if (SDL_LockSurface(surface) != 0)
         return;
 
-    for (int y = h - raio; y < h; ++y) {
+    int primeira = topo ? 0 : h - raio;
+    float cy = topo ? (float)raio : (float)(h - raio);
+
+    for (int y = primeira; y < primeira + raio; ++y) {
         for (int x = 0; x < w; ++x) {
             float cx;
             if (x < raio) cx = (float)raio;
@@ -32,7 +38,7 @@ static void aplicar_mascara_cantos_inferiores(SDL_Surface *surface, int raio) {
             else continue;
 
             float dx = (x + 0.5f) - cx;
-            float dy = (y + 0.5f) - (float)(h - raio);
+            float dy = (y + 0.5f) - cy;
             float cobertura = (float)raio - sqrtf(dx * dx + dy * dy) + 0.5f;
             if (cobertura >= 1.0f) continue;
             if (cobertura < 0.0f) cobertura = 0.0f;
@@ -142,13 +148,13 @@ SDL_Texture *image_processor_load_cover(
     if (console->pasta_capas) {
         snprintf(caminho, sizeof(caminho), "%s/%s.png",
                  console->pasta_capas, nome_sem_extensao);
-        carregada = IMG_Load(caminho);
+        carregada = imagem_carregar(caminho);
     }
 
     if (!carregada) {
         snprintf(caminho, sizeof(caminho), "assets/%s.png",
                  nome_sem_extensao);
-        carregada = IMG_Load(caminho);
+        carregada = imagem_carregar(caminho);
     }
 
     if (!carregada) {
@@ -173,6 +179,27 @@ SDL_Texture *image_processor_load_cover(
     if (!original || original->w < 1 || original->h < 1) {
         if (original) SDL_FreeSurface(original);
         return NULL;
+    }
+
+    /* Artes com margem transparente (ou borda suavizada) deixariam frestas
+       entre a etiqueta e o encaixe do cartucho: a margem vazia e removida. */
+    if (SDL_MUSTLOCK(original) == 0) {
+        int mx, my, mw, mh;
+        if (margem_arte_caixa((const unsigned char *)original->pixels, original->w,
+                              original->h, original->pitch, &mx, &my, &mw, &mh) &&
+            (mw != original->w || mh != original->h)) {
+            SDL_Surface *aparada = criar_superficie_rgba(mw, mh);
+            SDL_Rect util = {mx, my, mw, mh};
+            if (aparada) {
+                SDL_SetSurfaceBlendMode(original, SDL_BLENDMODE_NONE);
+                if (SDL_BlitSurface(original, &util, aparada, NULL) == 0) {
+                    SDL_FreeSurface(original);
+                    original = aparada;
+                } else {
+                    SDL_FreeSurface(aparada);
+                }
+            }
+        }
     }
 
     SDL_Surface *etiqueta = criar_superficie_rgba(w, h);
@@ -248,8 +275,8 @@ SDL_Texture *image_processor_load_cover(
         SDL_FreeSurface(arte);
     }
 
-    aplicar_mascara_cantos_inferiores(
-        etiqueta, console->raio_cantos_inferiores);
+    aplicar_mascara_cantos(etiqueta, console->raio_cantos_inferiores, 0);
+    aplicar_mascara_cantos(etiqueta, console->raio_cantos_superiores, 1);
 
     SDL_SetSurfaceBlendMode(etiqueta, SDL_BLENDMODE_BLEND);
 

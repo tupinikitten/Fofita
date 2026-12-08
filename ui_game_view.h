@@ -14,4 +14,13 @@ GameViewMode ui_game_view_get(void);
 /* Fallback automatico para jogos sem molde: nao altera a preferencia. */
 bool ui_game_view_use_card(bool has_cartridge_template);
 
+/* Opcao separada, aplicada SOMENTE ao modo digital (nao aos cartuchos). */
+typedef enum {
+    CARD_LAYOUT_3 = 0,
+    CARD_LAYOUT_5 = 1,
+    CARD_LAYOUT_GRID = 2
+} CardLayout;
+void ui_card_layout_set(CardLayout layout);
+CardLayout ui_card_layout_get(void);
+
 #endif

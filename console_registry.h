@@ -32,6 +32,7 @@ typedef struct {
     const char *core_legado;
     const char *nome_core_principal;
     const char *nome_core_alternativo;
+    int raio_cantos_superiores;
 } ConsoleConfig;
 
 const ConsoleConfig *console_registry_get_all(size_t *quantidade);

@@ -38,6 +38,52 @@ static bool keyboard_action(InputBindAction action) {
     return (keyboard && keyboard[scancode]) || input_latch_key(scancode);
 }
 
+static int16_t input_joypad_mapped(unsigned id, bool n64) {
+    /* O mesmo mapa e usado para qualquer core: NES, GB/GBC e futuros.
+       O remapeamento nao interfere com foco/atalhos do dashboard. */
+    static const unsigned ids[INPUT_BIND_COUNT]={
+        RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN,
+        RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+        RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B,
+        RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT,
+        RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
+        RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_R
+    };
+    int action=-1;
+    for(int a=0;a<INPUT_BIND_COUNT;++a)
+        if(id==ids[a]) { action=a; break; }
+    if(action<0) return 0;
+
+    /* No N64 as setas do teclado representam o stick; o D-pad fisico
+       continua independente. Nao enviar os mesmos eventos duas vezes. */
+    if(!(n64 && action>=INPUT_BIND_UP && action<=INPUT_BIND_RIGHT) &&
+       keyboard_action((InputBindAction)action)) return 1;
+
+    SDL_GameController *pad=first_gamepad();
+    if(!pad) return 0;
+    SDL_GameControllerButton button=input_bindings_gamepad((InputBindAction)action);
+    if(button!=SDL_CONTROLLER_BUTTON_INVALID &&
+       (SDL_GameControllerGetButton(pad,button) ||
+        input_latch_button(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)),button)))
+        return 1;
+
+    if(n64) return 0; /* stick esquerdo nao duplica o D-pad */
+
+    /* Analógico esquerdo permanece um segundo direcional, independente
+       do botao fisico escolhido para UP/DOWN/LEFT/RIGHT. */
+    Sint16 ax=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX);
+    Sint16 ay=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY);
+    switch(action) {
+    case INPUT_BIND_UP: return input_stick_direction(ay,false);
+    case INPUT_BIND_DOWN: return input_stick_direction(ay,true);
+    case INPUT_BIND_LEFT: return input_stick_direction(ax,false);
+    case INPUT_BIND_RIGHT: return input_stick_direction(ax,true);
+    default: return 0;
+    }
+}
+
+int16_t input_joypad(unsigned id) { return input_joypad_mapped(id,false); }
+
 int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if(em_menu || port!=0) return 0;
     if(device==RETRO_DEVICE_POINTER) {
@@ -103,45 +149,5 @@ int16_t retro_input_state_cb(unsigned port, unsigned device, unsigned index, uns
         }
     }
 
-    /* O mesmo mapa e usado para qualquer core: NES, GB/GBC e futuros.
-       O remapeamento nao interfere com foco/atalhos do dashboard. */
-    static const unsigned ids[INPUT_BIND_COUNT]={
-        RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN,
-        RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
-        RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B,
-        RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT,
-        RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
-        RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_R
-    };
-    int action=-1;
-    for(int a=0;a<INPUT_BIND_COUNT;++a)
-        if(id==ids[a]) { action=a; break; }
-    if(action<0) return 0;
-
-    /* No N64 as setas do teclado representam o stick; o D-pad fisico
-       continua independente. Nao enviar os mesmos eventos duas vezes. */
-    if(!(n64_profile && action>=INPUT_BIND_UP && action<=INPUT_BIND_RIGHT) &&
-       keyboard_action((InputBindAction)action)) return 1;
-
-    SDL_GameController *pad=first_gamepad();
-    if(!pad) return 0;
-    SDL_GameControllerButton button=input_bindings_gamepad((InputBindAction)action);
-    if(button!=SDL_CONTROLLER_BUTTON_INVALID &&
-       (SDL_GameControllerGetButton(pad,button) ||
-        input_latch_button(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)),button)))
-        return 1;
-
-    if(n64_profile) return 0; /* stick esquerdo nao duplica o D-pad */
-
-    /* Analógico esquerdo permanece um segundo direcional, independente
-       do botao fisico escolhido para UP/DOWN/LEFT/RIGHT. */
-    Sint16 ax=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX);
-    Sint16 ay=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY);
-    switch(action) {
-    case INPUT_BIND_UP: return input_stick_direction(ay,false);
-    case INPUT_BIND_DOWN: return input_stick_direction(ay,true);
-    case INPUT_BIND_LEFT: return input_stick_direction(ax,false);
-    case INPUT_BIND_RIGHT: return input_stick_direction(ax,true);
-    default: return 0;
-    }
+    return input_joypad_mapped(id,n64_profile);
 }
