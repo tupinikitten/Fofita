@@ -565,3 +565,11 @@ Unir os commits aprovados do backend e da Visual Engine em branch de trabalho de
 - AUD-PERF: preservar relógio do backend, seus limites de áudio e as rotinas de cópia de quadros e miniaturas. Medição manual de desempenho e memória pendente.
 - AUD-PRIV: preservar o isolamento de saves por core/jogo e os testes sintéticos de perfil. Caminhos de cores restritos à pasta do executável.
 - AUD-GATE: rodar testes das duas frentes no build Windows, preservando verificações de licença/SBOM e os testes de GPU. Teste manual de ROMs, shaders, áudio de UI e alternância de cores no pacote integrado pendente.
+
+### Revisao incremental — 08/12/2026 — prioridade do áudio de jogo na integração
+
+A sonda SDL com driver dummy reproduziu a recusa de um segundo dispositivo após o áudio da interface. Se a abertura do dispositivo de jogo falhar com o dispositivo da UI aberto, fechar apenas o dispositivo da UI e tentar novamente. Drivers que aceitam duas aberturas mantêm as duas filas.
+
+- AUD-PERF: uma tentativa adicional somente na falha da abertura inicial.
+- AUD-PRIV: nenhuma mudança em dados do usuário, rede ou gravação.
+- AUD-GATE: executar testes AV/sessão e acompanhar o build Windows da integração.

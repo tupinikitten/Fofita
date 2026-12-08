@@ -153,6 +153,12 @@ bool configurar_audio_core(int rate) {
     spec.samples=1024;
     if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
     dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    /* Alguns drivers abrem apenas um dispositivo. O jogo tem prioridade. */
+    if(!dispositivo_audio && dispositivo_ui) {
+        SDL_CloseAudioDevice(dispositivo_ui);
+        dispositivo_ui=0;
+        dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    }
     audio_rate=dispositivo_audio?rate:0;
     if(!dispositivo_audio) return false;
     SDL_PauseAudioDevice(dispositivo_audio,audio_paused?1:0);
