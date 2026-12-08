@@ -1,5 +1,6 @@
 #include "imagem_segura.h"
 #include "image_processor.h"
+#include "margem_arte.h"
 #include <SDL2/SDL_image.h>
 #include <stdio.h>
 #include <math.h>
@@ -178,6 +179,27 @@ SDL_Texture *image_processor_load_cover(
     if (!original || original->w < 1 || original->h < 1) {
         if (original) SDL_FreeSurface(original);
         return NULL;
+    }
+
+    /* Artes com margem transparente (ou borda suavizada) deixariam frestas
+       entre a etiqueta e o encaixe do cartucho: a margem vazia e removida. */
+    if (SDL_MUSTLOCK(original) == 0) {
+        int mx, my, mw, mh;
+        if (margem_arte_caixa((const unsigned char *)original->pixels, original->w,
+                              original->h, original->pitch, &mx, &my, &mw, &mh) &&
+            (mw != original->w || mh != original->h)) {
+            SDL_Surface *aparada = criar_superficie_rgba(mw, mh);
+            SDL_Rect util = {mx, my, mw, mh};
+            if (aparada) {
+                SDL_SetSurfaceBlendMode(original, SDL_BLENDMODE_NONE);
+                if (SDL_BlitSurface(original, &util, aparada, NULL) == 0) {
+                    SDL_FreeSurface(original);
+                    original = aparada;
+                } else {
+                    SDL_FreeSurface(aparada);
+                }
+            }
+        }
     }
 
     SDL_Surface *etiqueta = criar_superficie_rgba(w, h);

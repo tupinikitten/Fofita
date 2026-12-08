@@ -36,9 +36,9 @@ static const ConsoleConfig consoles[] = {
        NES: cartucho em x=24..713; etiqueta em x=301..622, y=30..547. */
     {"nes", "Nintendo Entertainment System", ext_nes, sizeof(ext_nes)/sizeof(ext_nes[0]), "roms/nes", "labels/nes", "assets/nes/body/cartridge_base.png", 730,835, 301,30,321,517, CAPA_AUTO, 9, "cores/fceumm_libretro.dll", "ui/consoles/nes_icon.png", 0},
     {"snes", "Super Nintendo", ext_snes, sizeof(ext_snes)/sizeof(ext_snes[0]), "roms/snes", "assets/snes", "templates/snes_template.png", 400,400, 40,100,320,220, CAPA_CONTAIN, 0, NULL, NULL, 0},
-    /* GB: cartucho em x=32..698; etiqueta em x=118..611, y=252..689,
+    /* GB: cartucho em x=32..698; etiqueta em x=119..610, y=254..686 (medida),
        com os quatro cantos arredondados. */
-    {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "labels/gb", "assets/gb/body/cartridge_base.png", 730,835, 118,252,493,437, CAPA_AUTO, 18, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", 18},
+    {"gb", "Game Boy", ext_gb, sizeof(ext_gb)/sizeof(ext_gb[0]), "roms/gb", "labels/gb", "assets/gb/body/cartridge_base.png", 730,835, 119,254,492,433, CAPA_AUTO, 18, "cores/gambatte_libretro.dll", "ui/consoles/gb_icon.png", 18},
     /* GBC: cartucho em x=40..689; etiqueta no painel central, em x=131..598,
        y=282..709, com os quatro cantos arredondados. */
     {"gbc", "Game Boy Color", ext_gbc, sizeof(ext_gbc)/sizeof(ext_gbc[0]), "roms/gbc", "labels/gbc", "assets/gbc/body/cartridge_base.png", 730,835, 131,282,468,428, CAPA_AUTO, 19, "cores/gambatte_libretro.dll", "ui/consoles/gbc_icon.png", 19},

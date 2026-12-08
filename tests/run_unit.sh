@@ -16,7 +16,7 @@ FLAGS="-std=gnu11 -g -Wall -Wextra -Werror ${EXTRA_CFLAGS:-}"
 $CC $FLAGS -shared -fPIC -DSTUB_ABI=99 tests/stub_librashader.c -o "$OUT/stub_abi.$EXT"
 $CC $FLAGS -shared -fPIC tests/stub_librashader.c -o "$OUT/stub_incompleto.$EXT"
 $CC $FLAGS $SDL_CFLAGS tests/test_unit.c video_math.c video_config.c \
-    shader_manager.c slang_backend.c -o "$OUT/test_unit" $SDL_LIBS $GL_LIBS -lm
+    shader_manager.c slang_backend.c margem_arte.c -o "$OUT/test_unit" $SDL_LIBS $GL_LIBS -lm
 cd "$OUT"
 ./test_unit . "$PWD/stub_abi.$EXT" "$PWD/stub_incompleto.$EXT"
 (cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_cores.c cartridge_color.c \

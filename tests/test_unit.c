@@ -8,6 +8,7 @@
 #include "../frame_clock.h"
 #include "../video_config.h"
 #include "../shader_manager.h"
+#include "../margem_arte.h"
 #include "test_util.h"
 
 static void destino(int jw, int jh, int gw, int gh, const char *id, float core,
@@ -17,6 +18,31 @@ static void destino(int jw, int jh, int gw, int gh, const char *id, float core,
     VERIFICAR(ok && r.x == x && r.y == y && r.w == w && r.h == h,
               "%s %dx%d em %dx%d modo=%d escala=%d -> %d,%d %dx%d (esperado %d,%d %dx%d)",
               id ? id : "?", gw, gh, jw, jh, modo, escala, r.x, r.y, r.w, r.h, x, y, w, h);
+}
+
+static void testar_margem_arte(void) {
+    enum { W = 40, H = 30 };
+    static unsigned char px[W * H * 4];
+    int x, y, w, h;
+    memset(px, 0, sizeof(px));
+    for (int j = 0; j < H; ++j) for (int i = 0; i < W; ++i) px[(j * W + i) * 4 + 3] = 255;
+    VERIFICAR(margem_arte_caixa(px, W, H, W * 4, &x, &y, &w, &h) && x == 0 && y == 0 && w == W && h == H,
+              "arte opaca fica inteira");
+    for (int i = 0; i < W; ++i) { px[(1 * W + i) * 4 + 3] = 0; px[0 * W * 4 + i * 4 + 3] = 0; }
+    for (int j = 0; j < H; ++j) px[(j * W + (W - 1)) * 4 + 3] = 100;
+    VERIFICAR(margem_arte_caixa(px, W, H, W * 4, &x, &y, &w, &h) && x == 0 && y == 2 && w == W - 1 && h == H - 2,
+              "margens transparentes e suavizada removidas (%d,%d %dx%d)", x, y, w, h);
+    /* cantos arredondados nao contam como margem */
+    memset(px, 0, sizeof(px));
+    for (int j = 0; j < H; ++j) for (int i = 0; i < W; ++i) px[(j * W + i) * 4 + 3] = 255;
+    for (int j = 0; j < 3; ++j) for (int i = 0; i < 3 - j; ++i) { px[(j * W + i) * 4 + 3] = 0; px[(j * W + W - 1 - i) * 4 + 3] = 0; }
+    VERIFICAR(margem_arte_caixa(px, W, H, W * 4, &x, &y, &w, &h) && y == 0 && w == W,
+              "cantos arredondados preservados");
+    memset(px, 0, sizeof(px));
+    VERIFICAR(margem_arte_caixa(px, W, H, W * 4, &x, &y, &w, &h) && w >= W / 2 && h >= H / 2,
+              "arte vazia limitada a 25%% por lado");
+    VERIFICAR(!margem_arte_caixa(NULL, W, H, W * 4, &x, &y, &w, &h) && !margem_arte_caixa(px, 0, H, 0, &x, &y, &w, &h),
+              "argumentos invalidos");
 }
 
 static void testar_relogio(void) {
@@ -295,6 +321,7 @@ int main(int argc, char **argv) {
     SDL_SetMainReady();
     if (SDL_Init(0) != 0) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
     testar_relogio();
+    testar_margem_arte();
     testar_proporcao();
     testar_config(argv[1]);
     testar_gbc_config(argv[1]);
