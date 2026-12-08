@@ -356,7 +356,7 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
         }
     }
 
-    if(ui_game_view_get()==GAME_VIEW_CARD || !molde) {
+    if(ui_game_view_use_card(molde != NULL)) {
         ui_cards_desenhar(renderer,
                           jogos[index].arte_card ? jogos[index].arte_card
                                                  : jogos[index].arte_capa,

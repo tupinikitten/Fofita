@@ -573,3 +573,11 @@ A sonda SDL com driver dummy reproduziu a recusa de um segundo dispositivo após
 - AUD-PERF: uma tentativa adicional somente na falha da abertura inicial.
 - AUD-PRIV: nenhuma mudança em dados do usuário, rede ou gravação.
 - AUD-GATE: executar testes AV/sessão e acompanhar o build Windows da integração.
+
+### Revisao incremental — 08/12/2026 — estado dos layouts de cards integrado
+
+Preservar os três layouts da Visual Engine e a opção automática de cards quando o console não tem molde, reunindo as duas APIs no mesmo módulo. O teste do menu real SDL em Linux sem janela (loader Win32 simulado) compilou e passou 53 verificações de navegação, edição de efeitos e persistência.
+
+- AUD-PERF: manter um único estado de layout e a mesma lista de jogos.
+- AUD-PRIV: nenhuma alteração no formato ou destino dos dados da interface.
+- AUD-GATE: recompilar o aplicativo e preservar os testes de carrossel, menu e vídeo no workflow.
