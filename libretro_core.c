@@ -604,13 +604,25 @@ bool init_core(const char* core_path) {
     return true;
 }
 
+/* Preserva o limite de ROMs pequenas implementado originalmente para NES/GB/GBC. */
+static size_t core_rom_limit(void) {
+    const char *const small_rom_cores[] = {
+        "fceumm_libretro.dll", "nestopia_libretro.dll",
+        "gambatte_libretro.dll", "sameboy_libretro.dll"
+    };
+    for(size_t i=0;i<sizeof(small_rom_cores)/sizeof(small_rom_cores[0]);++i)
+        if(_stricmp(nome_core_atual,small_rom_cores[i])==0)
+            return 32u * 1024u * 1024u;
+    return 0;
+}
+
 bool load_game(const char* game_path) {
     if(!core_dll || !core_inicializado || !core_load_game ||
        jogo_carregado || !game_path || !game_path[0])
         return false;
 
     if(!core_options_load_allowed()) return false;
-    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo)) {
+    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo,core_rom_limit())) {
         fprintf(stderr,"Nao foi possivel abrir o arquivo do jogo.\n");
         return false;
     }

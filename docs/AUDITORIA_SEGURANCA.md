@@ -589,3 +589,11 @@ Os builds 48187615727 e 48187633054 concluíram os testes de GPU em quatro rende
 - AUD-PERF: a proteção verifica um ponteiro antes de iniciar os recursos; evita reinicialização redundante.
 - AUD-PRIV: preservar os saves e a partida ativa após uma chamada rejeitada, inclusive quando a DLL de destino não existe.
 - AUD-GATE: manter a asserção original do teste NES, GB e GBC e verificar também as chamadas durante uma partida ativa e a continuação do vídeo após rejeição. Reexecutar a CI das duas branches.
+
+### Revisao incremental — 10/12/2026 — restaurar limite das ROMs pequenas
+
+A revisão dos testes de core mostrou outra divergência da integração: o limite original de 32 MiB de NES, GB e GBC não era aplicado pelo carregador compartilhado. Restaurar o limite para FCEUmm, Nestopia, Gambatte e SameBoy antes de alocar ou entregar o caminho ao core. O código do Gambatte fixado na CI aceita o tipo de cartucho 0x00 e calcula os bancos a partir do tamanho recebido; depender da rejeição pelo core não preserva a proteção. Cores de outros sistemas mantêm a política anterior; imagens grandes fullpath continuam sem cópia em memória.
+
+- AUD-PERF: limitar alocações dos cores de ROM pequena e preservar o fluxo fullpath de arquivos grandes.
+- AUD-PRIV: sem dados de usuário adicionais; nenhuma mudança no armazenamento de saves.
+- AUD-GATE: testar limite inferior, tamanho exatamente permitido, rejeição acima do teto e arquivo vazio nos dois modos do carregador. Preservar os testes de core reais da CI.

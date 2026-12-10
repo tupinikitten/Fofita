@@ -13,8 +13,9 @@ typedef struct {
 } CoreContent;
 
 /* Exige *out inicialmente zerado; em falha, deixa-o zerado.
-   need_fullpath: valida arquivo mas nao o carrega para a RAM. */
-bool core_content_open(CoreContent *out, const char *path, bool need_fullpath);
+   need_fullpath: valida arquivo mas nao o carrega para a RAM.
+   max_bytes: teto opcional em bytes (0 = sem teto adicional). */
+bool core_content_open(CoreContent *out, const char *path, bool need_fullpath, size_t max_bytes);
 void core_content_release(CoreContent *content);
 
 #endif
