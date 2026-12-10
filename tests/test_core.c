@@ -188,6 +188,11 @@ int main(int argc, char **argv) {
         remove(invalida);
         VERIFICAR(load_game(rom), "ROM valida apos falhas");
         VERIFICAR(!load_game(rom), "segundo jogo simultaneo rejeitado");
+        VERIFICAR(!init_core(nucleo), "core duplicado durante a partida rejeitado");
+        VERIFICAR(!init_core("cores/ausente_fofita.dll"), "troca de core ativo rejeitada");
+        descartar_textura_jogo();
+        for (int i = 0; i < 3; ++i) run_core();
+        VERIFICAR(textura_jogo != NULL, "partida preservada apos tentativa de troca");
         close_core(); close_core(); run_core();
         descartar_textura_jogo(); limpar_audio();
     } else VERIFICAR(0,"core para testes negativos");

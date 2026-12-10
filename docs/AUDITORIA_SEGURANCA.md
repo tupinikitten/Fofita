@@ -581,3 +581,11 @@ Preservar os três layouts da Visual Engine e a opção automática de cards qua
 - AUD-PERF: manter um único estado de layout e a mesma lista de jogos.
 - AUD-PRIV: nenhuma alteração no formato ou destino dos dados da interface.
 - AUD-GATE: recompilar o aplicativo e preservar os testes de carrossel, menu e vídeo no workflow.
+
+### Revisao incremental — 10/12/2026 — rejeição da inicialização duplicada
+
+Os builds 48187615727 e 48187633054 concluíram os testes de GPU em quatro renderers (209 verificações por renderer), mas falharam no teste de core NES: uma chamada duplicada de init_core fechava o core ativo. Restaurar o contrato da Visual Engine: rejeitar a inicialização enquanto houver um core carregado, antes de alterar saves, opções, estado ou recursos. A troca continua sob controle do gerenciador de sessão, que fecha o core explicitamente.
+
+- AUD-PERF: a proteção verifica um ponteiro antes de iniciar os recursos; evita reinicialização redundante.
+- AUD-PRIV: preservar os saves e a partida ativa após uma chamada rejeitada, inclusive quando a DLL de destino não existe.
+- AUD-GATE: manter a asserção original do teste NES, GB e GBC e verificar também as chamadas durante uma partida ativa e a continuação do vídeo após rejeição. Reexecutar a CI das duas branches.

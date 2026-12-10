@@ -497,8 +497,8 @@ static HMODULE carregar_core(const char *path) {
     return dll;
 }
 bool init_core(const char* core_path) {
-    if(!core_path || !core_path[0]) return false;
-    if(core_dll) close_core();
+    /* O dono da sessao deve fechar o core explicitamente antes de trocar. */
+    if(core_dll || !core_path || !core_path[0]) return false;
     clear_option_defaults();
     capacidades = (CoreCapabilities){0};
     precisa_caminho_completo = false;
