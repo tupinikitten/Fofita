@@ -402,6 +402,13 @@ jobs:
             test -s "dist/Fofita/roms/$system/LEIA-ME.txt"
           done
           cp cores/README.md dist/Fofita/cores/README.md
+          printf '%s\n' \
+            'Este build inclui SOMENTE o core do NES. Os 14 sistemas estao cadastrados.' \
+            'Para atualizar de um build anterior, copie seus cores ja validados para cores/ ao lado de Fofita.exe.' \
+            'Preserve suas ROMs e configuracoes; nao substitua a DLL NES compilada neste build.' \
+            'Extraia DLLs diretamente em cores/, sem subpastas. Reinicie o Fofita.' \
+            'Consoles sem core instalado permanecem ocultos. Veja cores/README.md.' \
+            > dist/Fofita/LEIA-ME-CORES.txt
           cp docs/B1_VALIDACAO_WINDOWS.md dist/Fofita/VALIDACAO-CORES.md
 
           # Nao publicar arquivos de estilo antigos nem presets incompletos.
@@ -504,9 +511,10 @@ jobs:
           set -euo pipefail
           rm -rf build/abrir && mkdir -p build/abrir
           cp -a dist/Fofita/. build/abrir/
-          cd build/abrir
+          # Simula atalho com diretorio de trabalho diferente da instalacao.
+          cd build
           codigo=0
-          PATH=/c/Windows/System32:/c/Windows /usr/bin/timeout 8 ./Fofita.exe || codigo=$?
+          PATH=/c/Windows/System32:/c/Windows /usr/bin/timeout 8 ./abrir/Fofita.exe || codigo=$?
           [ "$codigo" = 124 ] || { echo "::error::Fofita.exe encerrou sozinho (codigo $codigo)"; exit 1; }
           echo "Fofita.exe do pacote permaneceu aberto por 8 s"
 
@@ -583,7 +591,7 @@ jobs:
           (cd "$acentos" && ./test_core.exe nes cores/fceumm_libretro.dll tmp) || exit 1
           echo "::endgroup::"
           echo "::group::test_menu"
-          ./test_menu.exe
+          (cd .. && "./Área de teste ção/test_menu.exe" --copia-ci)
           echo "::endgroup::"
 
       - name: Registrar integridade e procedencia do pacote

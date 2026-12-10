@@ -597,3 +597,11 @@ A revisão dos testes de core mostrou outra divergência da integração: o limi
 - AUD-PERF: limitar alocações dos cores de ROM pequena e preservar o fluxo fullpath de arquivos grandes.
 - AUD-PRIV: sem dados de usuário adicionais; nenhuma mudança no armazenamento de saves.
 - AUD-GATE: testar limite inferior, tamanho exatamente permitido, rejeição acima do teto e arquivo vazio nos dois modos do carregador. Preservar os testes de core reais da CI.
+
+### Revisao incremental — 10/12/2026 — descoberta dos consoles no pacote integrado
+
+A comparação com feature/backend-foundation confirmou que o registro dos 14 sistemas, a seleção de cores alternativos, o menu rápido, o gerenciador de sessão e os caminhos de saves foram preservados. A integração passou a carregar DLLs por caminho absoluto junto ao executável, mas a descoberta do Dashboard e a biblioteca ainda consultavam caminhos relativos ao diretório de trabalho inicial. Unificar a raiz da instalação antes de inicializar SDL e carregar configurações; em falha, abortar a abertura em vez de usar diretório arbitrário. O pacote novo inclui somente FCEUmm compilado da fonte fixada; os outros cores testados localmente não são copiados pelo workflow. Adicionar aviso de migração, sem distribuir DLLs não triadas e sem mudar a regra de esconder consoles sem core.
+
+- AUD-PERF: uma alocação temporária limitada a 32768 caracteres wide na inicialização, liberada imediatamente; nenhuma busca por arquivos em novos diretórios ou custo por frame.
+- AUD-PRIV: os caminhos relativos de configuração e mídia ficam na instalação do executável. Não alterar o SDL_GetPrefPath dos saves, não copiar nem subir dados de usuário. Nenhum caminho absoluto é registrado pelo novo código; sem dependências, permissões ou rede adicionais.
+- AUD-GATE: teste de registro compilado e executado em Linux; CI abre o executável a partir de outro diretório e percorre os 14 consoles com ROMs e DLLs sentinela em uma cópia descartável com acentos no caminho, preservando os testes reais de core e efeitos. Os sentinelas não são executados ou incluídos no artefato. Exercitar ausência de DLL, alternativo, navegação, ROMs por pasta e ocultação/restauração. Testes completos de Windows dependem da CI; testes reais dos cores e revisão de licenças/segurança do pacote continuam distintos.

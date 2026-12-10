@@ -10,6 +10,8 @@
 #include "../ui_carousel.h"
 #include "../ui_menu.h"
 #include "../shader_manager.h"
+#include "../app_paths.h"
+#include "../console_registry.h"
 #include "test_util.h"
 
 bool em_menu = true; /* definido em mini_frontend.c no app */
@@ -36,8 +38,73 @@ static int config_contem(const char *esperado) {
     return achou;
 }
 
-int main(void) {
+/* Somente na copia descartavel da CI: arquivos sentinela, nunca carregados
+   como DLL nem executados como ROM. Nao sobrescrever cores reais do pacote. */
+static int criar_sentinela(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) { fclose(f); return 1; }
+    f = fopen(path, "wb");
+    if (!f) return 0;
+    int ok = fputs("UI fixture only", f) >= 0;
+    return fclose(f) == 0 && ok;
+}
+
+static int preparar_consoles(void) {
+    size_t count = 0;
+    const ConsoleConfig *all = console_registry_get_all(&count);
+    for (size_t i=0; i<count; ++i) {
+        const ConsoleConfig *c=&all[i];
+        /* SNES exercita a descoberta do alternativo sem o principal. */
+        const char *core = !strcmp(c->id,"snes") ? c->core_alternativo : c->caminho_core;
+        if (!criar_sentinela(core)) return 0;
+        char path[256];
+        int n=snprintf(path,sizeof(path),"%s/teste_ui%s",c->pasta_roms,c->extensoes[0]);
+        if (n<=0 || (size_t)n>=sizeof(path) || !criar_sentinela(path)) return 0;
+    }
+    return 1;
+}
+
+static void testar_lista_consoles(void) {
+    size_t count=0;
+    const ConsoleConfig *all=console_registry_get_all(&count);
+    VERIFICAR(count==14,"cadastro dos 14 consoles");
+    tecla(SDLK_UP);
+    for(size_t i=0; i<count; ++i) {
+        const ConsoleConfig *c=ui_menu_console_atual();
+        VERIFICAR(c==&all[i],"navegacao esperava %s",all[i].id);
+        VERIFICAR(carousel_total_visiveis()==1,"ROM isolada em %s",all[i].id);
+        const char *rom=obter_caminho_jogo_atual();
+        VERIFICAR(rom && !strncmp(rom,all[i].pasta_roms,strlen(all[i].pasta_roms)),
+                  "pasta de ROM de %s",all[i].id);
+        desenhar();
+        tecla(SDLK_RIGHT);
+    }
+    VERIFICAR(ui_menu_console_atual()==&all[0],"volta ao primeiro console");
+    tecla(SDLK_h);
+    VERIFICAR(ui_menu_console_atual()==&all[1],"ocultar preserva os demais");
+    VERIFICAR(config_contem("oculto=atari2600"),"persistencia do console oculto");
+    VERIFICAR(ui_menu_tecla(SDLK_h,KMOD_SHIFT)==MENU_ACAO_NENHUMA,"restaurar ocultos");
+    VERIFICAR(!config_contem("oculto=atari2600"),"restaurar remove a preferencia");
+    tecla(SDLK_LEFT);
+    VERIFICAR(ui_menu_console_atual()==&all[0],"Atari restaurado");
+    tecla(SDLK_DOWN);
+}
+
+int main(int argc, char **argv) {
+    /* Impede uso acidental do teste numa instalacao pessoal. */
+    if (argc!=2 || strcmp(argv[1],"--copia-ci")!=0) return 2;
     SDL_SetMainReady();
+    if (!app_enter_install_directory()) return 2;
+    /* A pasta de teste contém apenas os dois cores reais do workflow. */
+    size_t count=0;
+    const ConsoleConfig *all=console_registry_get_all(&count);
+    for (size_t i=0;i<count;++i) {
+        int esperado=!strcmp(all[i].id,"nes") || !strcmp(all[i].id,"gb") ||
+                     !strcmp(all[i].id,"gbc");
+        VERIFICAR(console_registry_esta_ativo(&all[i])==esperado,
+                  "visibilidade sem DLL: %s",all[i].id);
+    }
+    if (!preparar_consoles()) return 2;
     remove("fofita_menu.cfg");
     FILE *cfg=fopen("fofita_menu.cfg","w");
     if(!cfg) return 2;
@@ -46,6 +113,7 @@ int main(void) {
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
     init_carousel();
     if (!ui_menu_init()) return 2;
+    testar_lista_consoles();
     VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
     VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
 

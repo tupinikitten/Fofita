@@ -1,5 +1,7 @@
 # Cores Libretro do Fofita
 
+**Atualização de builds integrados:** o ZIP de desenvolvimento contém apenas o FCEUmm (NES), compilado na CI. Os 14 sistemas estão registrados, mas os demais cores são instalados localmente. Ao extrair um novo build em outra pasta, copie as DLLs previamente verificadas da pasta `cores/` da instalação anterior diretamente para a nova `cores/`, sem substituir o FCEUmm fornecido. Preserve sua biblioteca `roms/`, preferências e saves; não apague a instalação anterior até verificar a atualização. O menu só mostra sistemas com core instalado e não ocultados pelo usuário. Em Configurações, use Restaurar consoles ocultos se necessário. No Windows, os caminhos locais são resolvidos a partir da pasta de Fofita.exe, inclusive quando aberto por um atalho.
+
 A pasta contém somente cores cujas licenças e distribuições foram verificadas. Nunca inclua ROMs, arquivos de BIOS proprietários, senhas ou tokens do RetroAchievements.
 
 ## Cores configurados

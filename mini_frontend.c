@@ -23,6 +23,7 @@
 #include "ui_overlay_palette.h"
 #include "state_thumbnail.h"
 #include "instance_guard_policy.h"
+#include "app_paths.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -247,6 +248,13 @@ int main(int argc, char *argv[]) {
 
     int guard_status=single_instance_enter();
     if(guard_status<=0) return guard_status==0 ? 0 : 1;
+    if (!app_enter_install_directory()) {
+#ifdef _WIN32
+        MessageBoxA(NULL, "Nao foi possivel acessar a pasta do Fofita.", "Fofita", MB_OK|MB_ICONERROR);
+#endif
+        single_instance_leave();
+        return 1;
+    }
     if (!init_video_audio()) { single_instance_leave(); return 1; }
 
     input_bindings_initialize(); /* Carrega preferencia antes do primeiro jogo. */
