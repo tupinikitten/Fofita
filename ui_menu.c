@@ -1767,6 +1767,29 @@ static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
     }
     return MENU_ACAO_NENHUMA;
 }
+/* Mesma geometria para desenho e mouse: a faixa comporta menos de 14
+   consoles. Reservar as pontas para navegar sem depender de teclado. */
+typedef struct {
+    int inicio, mostrados, x0;
+    SDL_Rect esquerda, direita;
+} CabecalhoLayout;
+static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
+    CabecalhoLayout g={0};
+    int max_slots=(largura_area-112)/SLOT_W;
+    if(max_slots<1) max_slots=1;
+    if(total_visiveis>max_slots) {
+        g.inicio=sel-max_slots/2;
+        if(g.inicio<0) g.inicio=0;
+        if(g.inicio>total_visiveis-max_slots) g.inicio=total_visiveis-max_slots;
+    }
+    g.mostrados=total_visiveis-g.inicio;
+    if(g.mostrados>max_slots) g.mostrados=max_slots;
+    g.x0=x_area+(largura_area-g.mostrados*SLOT_W)/2;
+    g.esquerda=(SDL_Rect){x_area+4,38,44,46};
+    g.direita=(SDL_Rect){x_area+largura_area-48,38,44,46};
+    return g;
+}
+
 /* Clique em qualquer cartucho lateral move o mesmo indice do titulo. */
 MenuAcao ui_menu_clique(int mx,int my) {
     int vw=0,vh=0;
@@ -1816,6 +1839,21 @@ MenuAcao ui_menu_clique(int mx,int my) {
             }
         }
         foco=FOCO_SIDEBAR;
+        return MENU_ACAO_NENHUMA;
+    }
+    if(consoles_cabecalho_visivel && my>=0 && my<ALTURA_CABECALHO &&
+       mx>=SIDEBAR_RECOLHIDA && mx<vw && total_visiveis>0) {
+        CabecalhoLayout g=cabecalho_layout(SIDEBAR_RECOLHIDA,vw-SIDEBAR_RECOLHIDA);
+        SDL_Point ponto={mx,my};
+        if(total_visiveis>g.mostrados && SDL_PointInRect(&ponto,&g.esquerda)) {
+            foco=FOCO_CABECALHO; trocar_console(-1); ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(total_visiveis>g.mostrados && SDL_PointInRect(&ponto,&g.direita)) {
+            foco=FOCO_CABECALHO; trocar_console(1); ui_som_tocar(UI_SOM_NAVEGACAO);
+        } else if(mx>=g.x0 && mx<g.x0+g.mostrados*SLOT_W) {
+            int novo=g.inicio+(mx-g.x0)/SLOT_W;
+            foco=FOCO_CABECALHO;
+            if(novo!=sel) { sel=novo; aplicar_selecao(); ui_som_tocar(UI_SOM_NAVEGACAO); }
+        }
         return MENU_ACAO_NENHUMA;
     }
     SDL_Rect faixa={SIDEBAR_RECOLHIDA,ALTURA_CABECALHO,vw-SIDEBAR_RECOLHIDA,
@@ -2107,20 +2145,20 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
         return;
     }
 
-    int max_slots = (vw - 40) / SLOT_W;
-    if (max_slots < 1) max_slots = 1;
-
-    int inicio = 0;
-    if (total_visiveis > max_slots) {
-        inicio = sel - max_slots / 2;
-        if (inicio < 0) inicio = 0;
-        if (inicio > total_visiveis - max_slots) inicio = total_visiveis - max_slots;
+    CabecalhoLayout g=cabecalho_layout(x_area,vw);
+    int inicio=g.inicio, mostrados=g.mostrados, x0=g.x0;
+    if(total_visiveis>mostrados) {
+        ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,
+                                 ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,3),3,
+                                 cor_texto_ui(),cor_sombra_ui());
+        ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,
+                                 ui_texto_y_no_meio(g.direita.y+g.direita.h/2,3),3,
+                                 cor_texto_ui(),cor_sombra_ui());
     }
-
-    int mostrados = total_visiveis - inicio;
-    if (mostrados > max_slots) mostrados = max_slots;
-
-    int x0 = x_area + (vw - mostrados * SLOT_W) / 2;
+    char contador[32];
+    snprintf(contador,sizeof(contador),"%d/%d",sel+1,total_visiveis);
+    ui_texto_desenhar_centro(contador,g.esquerda.x+g.esquerda.w/2,7,1,
+                             cor_texto_ui(),cor_sombra_ui());
     const int y0 = 6;
 
     for (int k = 0; k < mostrados; ++k) {

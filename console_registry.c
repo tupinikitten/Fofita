@@ -1,4 +1,5 @@
 #include "console_registry.h"
+#include "app_paths.h"
 #include <string.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -71,12 +72,26 @@ const ConsoleConfig *console_registry_get_all(size_t *quantidade) {
 }
 
 static int core_disponivel(const char *caminho) {
+#ifdef _WIN32
+    wchar_t *full=app_core_absolute_path(caminho);
+    if(!full) return 0;
+    DWORD attrs=GetFileAttributesW(full);
+    HANDLE file=INVALID_HANDLE_VALUE;
+    if(attrs!=INVALID_FILE_ATTRIBUTES && !(attrs&FILE_ATTRIBUTE_DIRECTORY))
+        file=CreateFileW(full,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                         NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    free(full);
+    if(file==INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(file);
+    return 1;
+#else
     struct stat st;
     if (!caminho || stat(caminho, &st) != 0 || (st.st_mode & S_IFMT) != S_IFREG) return 0;
     FILE *arquivo = fopen(caminho, "rb");
     if (!arquivo) return 0;
     fclose(arquivo);
     return 1;
+#endif
 }
 
 const char *console_registry_core_instalado(const ConsoleConfig *console) {

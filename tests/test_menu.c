@@ -80,6 +80,22 @@ static void testar_lista_consoles(void) {
         tecla(SDLK_RIGHT);
     }
     VERIFICAR(ui_menu_console_atual()==&all[0],"volta ao primeiro console");
+    /* A faixa tem menos espaco do que 14 slots: mouse chega aos ultimos
+       sistemas pelas setas e seleciona os icones sem precisar de teclado. */
+    for(size_t i=1;i<count;++i) {
+        VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique avancar");
+        VERIFICAR(ui_menu_console_atual()==&all[i],"mouse avancar: %s",all[i].id);
+    }
+    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique volta inicio");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse circula");
+    VERIFICAR(ui_menu_clique(104,60)==MENU_ACAO_NENHUMA,"clique anterior");
+    VERIFICAR(ui_menu_console_atual()==&all[count-1],"mouse retorna Dreamcast");
+    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique inicio novamente");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse reinicia selecao");
+    /* No layout inicial, o segundo slot representa NES. */
+    VERIFICAR(ui_menu_clique(343,35)==MENU_ACAO_NENHUMA,"clique NES");
+    VERIFICAR(ui_menu_console_atual()==&all[1],"selecao direta NES");
+    tecla(SDLK_LEFT);
     tecla(SDLK_h);
     VERIFICAR(ui_menu_console_atual()==&all[1],"ocultar preserva os demais");
     VERIFICAR(config_contem("oculto=atari2600"),"persistencia do console oculto");
@@ -94,7 +110,8 @@ int main(int argc, char **argv) {
     /* Impede uso acidental do teste numa instalacao pessoal. */
     if (argc!=2 || strcmp(argv[1],"--copia-ci")!=0) return 2;
     SDL_SetMainReady();
-    if (!app_enter_install_directory()) return 2;
+    /* O runner inicia de outra pasta no Windows: detectar mesmo antes de
+       normalizar o CWD; a resolucao e identica a do loader Libretro. */
     /* A pasta de teste contém apenas os dois cores reais do workflow. */
     size_t count=0;
     const ConsoleConfig *all=console_registry_get_all(&count);
@@ -104,6 +121,7 @@ int main(int argc, char **argv) {
         VERIFICAR(console_registry_esta_ativo(&all[i])==esperado,
                   "visibilidade sem DLL: %s",all[i].id);
     }
+    if (!app_enter_install_directory()) return 2;
     if (!preparar_consoles()) return 2;
     remove("fofita_menu.cfg");
     FILE *cfg=fopen("fofita_menu.cfg","w");

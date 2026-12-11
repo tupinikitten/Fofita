@@ -6,6 +6,7 @@
 #include "core_content.h"
 #include "core_gl.h"
 #include "core_paths.h"
+#include "app_paths.h"
 #include "save_manager.h"
 #include "state_store.h"
 #include <stdio.h>
@@ -469,30 +470,10 @@ static void core_video_refresh(const void *data, unsigned width,
 /* Somente nomes de core na pasta cores ao lado do executavel.
    Nao usar CWD/PATH como fallback. Caminho Unicode para perfis do Windows. */
 static HMODULE carregar_core(const char *path) {
-    if (!path || strncmp(path,"cores/",6)!=0) return NULL;
-    const char *nome=path+6;
-    size_t n=strlen(nome);
-    if(n<5 || n>128 || strcmp(nome+n-4,".dll")!=0) return NULL;
-    for(size_t i=0;i<n-4;++i) {
-        unsigned char c=(unsigned char)nome[i];
-        if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
-             (c>='0'&&c<='9')||c=='_'||c=='-')) return NULL;
-    }
-    wchar_t *full=calloc(32768,sizeof(*full));
+    wchar_t *full=app_core_absolute_path(path);
     if(!full) return NULL;
-    DWORD len=GetModuleFileNameW(NULL,full,32768);
-    HMODULE dll=NULL;
-    if(len && len<32768) {
-        wchar_t *sep=wcsrchr(full,L'\\');
-        if(sep && (size_t)(sep-full)+7+n<32768) {
-            wchar_t *dst=sep+1;
-            const wchar_t prefix[]=L"cores\\";
-            for(size_t i=0;i<6;++i) *dst++=prefix[i];
-            for(size_t i=0;i<=n;++i) *dst++=(wchar_t)(unsigned char)nome[i];
-            dll=LoadLibraryExW(full,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                LOAD_LIBRARY_SEARCH_SYSTEM32);
-        }
-    }
+    HMODULE dll=LoadLibraryExW(full,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+        LOAD_LIBRARY_SEARCH_SYSTEM32);
     free(full);
     return dll;
 }

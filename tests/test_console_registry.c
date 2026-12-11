@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../console_registry.h"
+#include "../app_paths.h"
 
 static const ConsoleConfig *find_id(const char *id) {
     size_t count=0;
@@ -86,10 +87,28 @@ int main(void) {
     for(size_t i=0; i<count; ++i)
         assert(all[i].caminho_core);
 
-    /* Usar o proprio fonte como arquivo legivel, sem DLL nem estado externo. */
-    const char principal[]=__FILE__;
-    const char alternativo[]=__FILE__;
-    const char legado[]=__FILE__;
+    /* Sentinelas descartaveis; a descoberta nao executa DLLs.
+       Apenas no ambiente de teste, sem sobrescrever arquivos existentes. */
+    assert(app_enter_install_directory());
+#ifdef _WIN32
+    assert(!app_core_absolute_path("cores/../bad.dll"));
+    assert(!app_core_absolute_path("cores/sub/bad.dll"));
+    assert(!app_core_absolute_path("bad.dll"));
+    assert(!app_core_absolute_path("cores/bad.exe"));
+    wchar_t *full=app_core_absolute_path("cores/test_registry_main.dll");
+    assert(full);
+    free(full);
+#endif
+    const char principal[]="cores/test_registry_main.dll";
+    const char alternativo[]="cores/test_registry_alt.dll";
+    const char legado[]="cores/test_registry_legacy.dll";
+    const char *fixtures[]={principal,alternativo,legado};
+    for(size_t i=0;i<3;++i) {
+        FILE *f=fopen(fixtures[i],"rb");
+        assert(!f);
+        f=fopen(fixtures[i],"wb");
+        assert(f && fputs("test only",f)>=0 && fclose(f)==0);
+    }
     ConsoleConfig prova={0};
     assert(!console_registry_esta_ativo(&prova));
     prova.caminho_core=".";
@@ -107,6 +126,7 @@ int main(void) {
     assert(console_registry_core_preferido(&prova,true)==principal);
     prova.caminho_core=NULL;
     assert(console_registry_core_preferido(&prova,true)==legado);
+    for(size_t i=0;i<3;++i) assert(remove(fixtures[i])==0);
     puts("B1: registro e selecao de cores OK");
     return 0;
 }
