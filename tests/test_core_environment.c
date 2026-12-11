@@ -183,6 +183,12 @@ int main(int argc, char **argv) {
     geometry.base_height = 0;
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
     assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, NULL));
+    geometry.base_height=160;
+    geometry.base_width=4097;
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
+    geometry.base_width=240;
+    geometry.aspect_ratio=17.0f;
+    assert(!retro_environment_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
     assert(proporcao_video == 1.5f);
     assert(!retro_environment_cb(999999U, &can_dupe));
 

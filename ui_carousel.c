@@ -1,9 +1,11 @@
+#include "imagem_segura.h"
 #include "ui_carousel.h"
 #include "ui_game_view.h"
 #include "ui_cards.h"
 #include "video_audio.h"
 #include "console_registry.h"
 #include "image_processor.h"
+#include "cartridge_visual.h"
 #include <SDL2/SDL_image.h>
 #include <dirent.h>
 #include <string.h>
@@ -19,13 +21,37 @@ typedef struct {
     char nome_arquivo[256];
     char caminho_completo_rom[MAX_PATH_SIZE];
     SDL_Texture *arte_capa;
+    SDL_Texture *arte_card; /* Arte quadrada opcional, independente do cartucho. */
     const ConsoleConfig *sistema;
 } Jogo;
 
 typedef struct {
     const ConsoleConfig *config;
     SDL_Texture *textura_molde;
+    CartuchoCamadas camadas;    /* carregadas quando algum jogo usa cor */
+    int camadas_estado;         /* 0 nao tentou, 1 abertas, -1 falhou */
 } ConsoleRuntime;
+
+/* Texturas coloridas reaproveitadas entre jogos de mesmo console e cor.
+   Sai a usada ha mais tempo; a tela mostra no maximo 3 cartuchos. */
+#define CACHE_CORES 8
+static struct { CartuchoVisual visual; Uint32 uso; } cache_cores[CACHE_CORES];
+static Uint32 relogio_cache = 0;
+
+static CartuchoVisual *visual_da_cor(const CartuchoCamadas *camadas,
+                                     const CorCartucho *cor) {
+    int destino = 0;
+    for (int i = 0; i < CACHE_CORES; ++i) {
+        if (cartucho_visual_serve(&cache_cores[i].visual, camadas, cor)) {
+            destino = i;
+            break;
+        }
+        if (cache_cores[i].uso < cache_cores[destino].uso) destino = i;
+    }
+    cache_cores[destino].uso = ++relogio_cache;
+    cartucho_visual_aplicar(&cache_cores[destino].visual, camadas, renderer, cor);
+    return &cache_cores[destino].visual;
+}
 
 static Jogo *jogos = NULL;
 static size_t total_jogos = 0;
@@ -36,6 +62,7 @@ static size_t total_visiveis = 0;
 static const ConsoleConfig *console_filtro = NULL;
 static ConsoleRuntime *runtime_consoles = NULL;
 static size_t total_consoles = 0;
+static int colunas_grade_atual = 5;
 
 static int caminho_e_diretorio(const char *path) {
     struct stat info;
@@ -75,6 +102,20 @@ static int adicionar_jogo(const char *nome, const char *caminho, const ConsoleCo
     base[base_len] = '\0';
 
     jogo->arte_capa = image_processor_load_cover(renderer, console, base);
+    /* labels/<console>/cards/<ROM sem extensao>.png, com fallback legado.
+       Nomes iguais sao esperados: as pastas distinguem as duas artes.
+       O carregamento tambem pode ser repetido depois de copiar novos PNGs. */
+    char caminho_card[MAX_PATH_SIZE];
+    int comprimento=snprintf(caminho_card,sizeof(caminho_card),
+                             "labels/%s/cards/%s.png",console->id,base);
+    if(comprimento>0 && (size_t)comprimento<sizeof(caminho_card))
+        jogo->arte_card=imagem_textura(renderer,caminho_card);
+    if(!jogo->arte_card) {
+        comprimento=snprintf(caminho_card,sizeof(caminho_card),
+                             "labels/cards/%s/%s.png",console->id,base);
+        if(comprimento>0 && (size_t)comprimento<sizeof(caminho_card))
+            jogo->arte_card=imagem_textura(renderer,caminho_card);
+    }
 
     total_jogos++;
     return 1;
@@ -146,6 +187,8 @@ static void escanear_pasta_console(const ConsoleConfig *console, const char *pas
 }
 
 void init_carousel(void) {
+    ui_cards_carregar_ajustes();
+    cores_carregar(CORES_ARQUIVO);
     const ConsoleConfig *configs = console_registry_get_all(&total_consoles);
 
     runtime_consoles = (ConsoleRuntime *)calloc(total_consoles, sizeof(ConsoleRuntime));
@@ -161,7 +204,7 @@ void init_carousel(void) {
 
         if (configs[i].caminho_molde) {
             runtime_consoles[i].textura_molde =
-                IMG_LoadTexture(renderer, configs[i].caminho_molde);
+                imagem_textura(renderer, configs[i].caminho_molde);
 
             if (!runtime_consoles[i].textura_molde) {
                 printf("Aviso: molde %s nao encontrado.\n", configs[i].caminho_molde);
@@ -228,6 +271,46 @@ void carousel_definir_console(const ConsoleConfig *console) {
 
 size_t carousel_total_visiveis(void) { return total_visiveis; }
 
+/* Recarrega somente capas digitais do console atual, sem mexer no foco,
+   nas ROMs, nas etiquetas fisicas nem no cartucho selecionado. */
+void carousel_recarregar_cards(void) {
+    for(size_t i=0;i<total_jogos;++i) {
+        Jogo *j=&jogos[i];
+        if(console_filtro && j->sistema!=console_filtro) continue;
+        const char *ext=strrchr(j->nome_arquivo,'.');
+        size_t len=ext?(size_t)(ext-j->nome_arquivo):strlen(j->nome_arquivo);
+        if(len>=sizeof(j->nome_arquivo)) continue;
+        char base[sizeof(j->nome_arquivo)];
+        memcpy(base,j->nome_arquivo,len);
+        base[len]='\0';
+        char path[MAX_PATH_SIZE];
+        SDL_Texture *nova=NULL;
+        int n=snprintf(path,sizeof(path),"labels/%s/cards/%s.png",
+                       j->sistema->id,base);
+        if(n>0 && (size_t)n<sizeof(path))
+            nova=imagem_textura(renderer,path);
+        if(!nova) {
+            n=snprintf(path,sizeof(path),"labels/cards/%s/%s.png",
+                       j->sistema->id,base);
+            if(n>0 && (size_t)n<sizeof(path))
+                nova=imagem_textura(renderer,path);
+        }
+        if(j->arte_card) SDL_DestroyTexture(j->arte_card);
+        j->arte_card=nova;
+    }
+}
+
+
+/* A contagem nao inclui etiquetas fisicas utilizadas como fallback. */
+size_t carousel_contar_cards_exclusivos(void) {
+    size_t quantidade=0;
+    for(size_t i=0;i<total_jogos;++i) {
+        if(console_filtro && jogos[i].sistema!=console_filtro) continue;
+        if(jogos[i].arte_card) ++quantidade;
+    }
+    return quantidade;
+}
+
 size_t carousel_posicao_atual(void) { return foco_atual; }
 
 int carousel_nome_jogo_atual(char *saida, size_t capacidade) {
@@ -245,6 +328,14 @@ int carousel_nome_jogo_atual(char *saida, size_t capacidade) {
     return 1;
 }
 
+const ConsoleConfig *carousel_console_atual(void) {
+    return total_visiveis > 0 ? jogos[indices[foco_atual]].sistema : NULL;
+}
+
+SDL_Texture *carousel_capa_atual(void) {
+    return total_visiveis > 0 ? jogos[indices[foco_atual]].arte_capa : NULL;
+}
+
 const char *obter_caminho_jogo_atual(void) {
     return total_visiveis > 0
         ? jogos[indices[foco_atual]].caminho_completo_rom
@@ -255,22 +346,25 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
     /* Mesma selecao e mesma lista de jogos: somente troca o renderizador. */
     const ConsoleConfig *sis = jogos[index].sistema;
     SDL_Texture *molde = NULL;
+    ConsoleRuntime *runtime = NULL;
 
     for (size_t i = 0; i < total_consoles; ++i) {
         if (runtime_consoles[i].config == sis) {
-            molde = runtime_consoles[i].textura_molde;
+            runtime = &runtime_consoles[i];
+            molde = runtime->textura_molde;
             break;
         }
     }
 
-    /* GB/GBC ainda nao possuem molde. Mesmo no modo cartucho, exibir
-       card digital em vez de um espaco vazio; o NES nao muda. */
     if(ui_game_view_use_card(molde != NULL)) {
-        ui_cards_desenhar(renderer,jogos[index].arte_capa,jogos[index].nome_arquivo,
+        ui_cards_desenhar(renderer,
+                          jogos[index].arte_card ? jogos[index].arte_card
+                                                 : jogos[index].arte_capa,
+                          jogos[index].nome_arquivo,
+                          jogos[index].caminho_completo_rom,
                           pos_molde,intensidade,intensidade==255);
         return;
     }
-
     /* Tamanho de referencia do molde: o do PNG carregado (real). O valor do
        registro so e usado se nao houver textura, assim um molde_w/molde_h
        errado no registro nao desloca mais a etiqueta. */
@@ -304,9 +398,26 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
             pos_molde.h = render_h;
         }
 
-        SDL_SetTextureColorMod(molde, (Uint8)intensidade, (Uint8)intensidade, (Uint8)intensidade);
-        SDL_RenderCopy(renderer, molde, NULL, &pos_molde);
-        SDL_SetTextureColorMod(molde, 255, 255, 255);
+        const CorCartucho *cor = cores_do_jogo(jogos[index].caminho_completo_rom);
+        int colorido = 0;
+        if (cor->material != MAT_ORIGINAL && runtime) {
+            if (!runtime->camadas_estado)
+                runtime->camadas_estado =
+                    cartucho_camadas_abrir(&runtime->camadas, sis) ? 1 : -1;
+            if (runtime->camadas_estado > 0) {
+                CartuchoVisual *v = visual_da_cor(&runtime->camadas, cor);
+                if (v->base) {
+                    cartucho_visual_desenhar(v, renderer, &pos_molde,
+                                             intensidade, cores_brilho_atual());
+                    colorido = 1;
+                }
+            }
+        }
+        if (!colorido) {
+            SDL_SetTextureColorMod(molde, (Uint8)intensidade, (Uint8)intensidade, (Uint8)intensidade);
+            SDL_RenderCopy(renderer, molde, NULL, &pos_molde);
+            SDL_SetTextureColorMod(molde, 255, 255, 255);
+        }
     }
 
     if (jogos[index].arte_capa &&
@@ -330,8 +441,132 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
     }
 }
 
+/* Geometria compartilhada entre desenho, mouse e navegacao da grade. */
+static void grade_geometria(SDL_Rect area,int *colunas,int *lado,
+                            int *gap_x,int *gap_y,int *y0) {
+    int cols=area.w>=860?5:(area.w>=650?4:3);
+    colunas_grade_atual=cols;
+    int gx=20,gy=20;
+    int sz=(area.w-30-(cols-1)*gx)/cols;
+    int max_h=(area.h-54-gy)/2;
+    if(sz>max_h) sz=max_h;
+    if(sz>174) sz=174;
+    if(sz<32) sz=32;
+    if(colunas) *colunas=cols;
+    if(lado) *lado=sz;
+    if(gap_x) *gap_x=gx;
+    if(gap_y) *gap_y=gy;
+    if(y0) *y0=area.y+(area.h-(2*sz+gy))/2;
+}
+static SDL_Rect grade_celula(SDL_Rect area,int cols,int lado,
+                             int gap_x,int gap_y,int y0,
+                             size_t pagina_inicio,size_t pos) {
+    const int linha=(int)(pos/(size_t)cols);
+    const int coluna=(int)(pos%(size_t)cols);
+    size_t inicio_linha=pagina_inicio+(size_t)linha*(size_t)cols;
+    size_t restantes=total_visiveis>inicio_linha
+        ? total_visiveis-inicio_linha : 0;
+    int quantidade=restantes>(size_t)cols?cols:(int)restantes;
+    int largura=quantidade*lado+(quantidade-1)*gap_x;
+    return (SDL_Rect){
+        area.x+(area.w-largura)/2+coluna*(lado+gap_x),
+        y0+linha*(lado+gap_y),lado,lado
+    };
+}
+int carousel_mover_grade_vertical(int direcao) {
+    if(!total_visiveis || !direcao) return 0;
+    /* O movimento percorre a mesma ordem da grade com 5 colunas. */
+    size_t passo=(size_t)colunas_grade_atual;
+    if(direcao<0) {
+        if(foco_atual<passo) return 0;
+        foco_atual-=passo;
+    } else {
+        if(foco_atual+passo>=total_visiveis) return 0;
+        foco_atual+=passo;
+    }
+    return 1;
+}
+int carousel_clicar_grade(int x,int y,SDL_Rect area) {
+    if(!total_visiveis || area.w<=0 || area.h<=0) return 0;
+    int cols,lado,gx,gy,y0;
+    grade_geometria(area,&cols,&lado,&gx,&gy,&y0);
+    size_t tamanho_pagina=(size_t)cols*2;
+    size_t inicio=(foco_atual/tamanho_pagina)*tamanho_pagina;
+    size_t fim=inicio+tamanho_pagina;
+    if(fim>total_visiveis) fim=total_visiveis;
+    for(size_t i=inicio;i<fim;++i) {
+        SDL_Rect r=grade_celula(area,cols,lado,gx,gy,y0,inicio,i-inicio);
+        if(x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h) {
+            if(i==foco_atual) return 2;
+            foco_atual=i;
+            return 1;
+        }
+    }
+    return 0;
+}
 void desenhar_carousel(SDL_Rect area) {
     if (total_visiveis == 0 || area.w <= 0 || area.h <= 0) return;
+
+    if (ui_game_view_get()==GAME_VIEW_CARD) {
+        CardLayout layout=ui_card_layout_get();
+        if(layout==CARD_LAYOUT_GRID) {
+            int cols,lado,gx,gy,y0;
+            grade_geometria(area,&cols,&lado,&gx,&gy,&y0);
+            size_t tamanho_pagina=(size_t)cols*2;
+            size_t inicio=(foco_atual/tamanho_pagina)*tamanho_pagina;
+            size_t fim=inicio+tamanho_pagina;
+            if(fim>total_visiveis) fim=total_visiveis;
+            for(size_t i=inicio;i<fim;++i) {
+                SDL_Rect pos=grade_celula(area,cols,lado,gx,gy,y0,
+                                          inicio,i-inicio);
+                desenhar_jogo(indices[i],pos,i==foco_atual?255:230);
+            }
+            return;
+        }
+
+        /* Cartuchos nao entram nestes modos: aqui so variam capas digitais. */
+        int cinco=layout==CARD_LAYOUT_5 && total_visiveis>=5;
+        int lado=(int)(area.h*(cinco?0.46f:0.52f));
+        if(lado>245) lado=245;
+        if(lado<64) lado=64;
+        int vizinho,externo,gap,dist1,dist2;
+        for(;;) {
+            vizinho=lado*87/100;
+            externo=lado*82/100;
+            gap=lado*(cinco?18:22)/100;
+            if(gap<8) gap=8;
+            dist1=(lado+vizinho)/2+gap;
+            dist2=dist1+(vizinho+externo)/2+gap;
+            int alcance=cinco?2*dist2+externo:2*dist1+vizinho;
+            if(alcance<=area.w-25 || lado<=64) break;
+            lado-=2;
+        }
+        const int cx=area.x+area.w/2;
+        const int cy=area.y+(int)(area.h*0.47f);
+        if(cinco) {
+            size_t e2=(foco_atual+total_visiveis-2)%total_visiveis;
+            size_t d2=(foco_atual+2)%total_visiveis;
+            desenhar_jogo(indices[e2],(SDL_Rect){cx-dist2-externo/2,
+                        cy-externo/2,externo,externo},210);
+            desenhar_jogo(indices[d2],(SDL_Rect){cx+dist2-externo/2,
+                        cy-externo/2,externo,externo},210);
+        }
+        if(total_visiveis>=3) {
+            size_t esq=(foco_atual+total_visiveis-1)%total_visiveis;
+            size_t dir=(foco_atual+1)%total_visiveis;
+            desenhar_jogo(indices[esq],(SDL_Rect){cx-dist1-vizinho/2,
+                         cy-vizinho/2,vizinho,vizinho},235);
+            desenhar_jogo(indices[dir],(SDL_Rect){cx+dist1-vizinho/2,
+                         cy-vizinho/2,vizinho,vizinho},235);
+        } else if(total_visiveis==2) {
+            size_t outro=(foco_atual+1)%total_visiveis;
+            desenhar_jogo(indices[outro],(SDL_Rect){cx+dist1-vizinho/2,
+                         cy-vizinho/2,vizinho,vizinho},235);
+        }
+        desenhar_jogo(indices[foco_atual],(SDL_Rect){cx-lado/2,
+                       cy-lado/2,lado,lado},255);
+        return;
+    }
 
     /*
      * O tamanho deixa de acompanhar toda a altura disponivel. O layout de
@@ -344,9 +579,10 @@ void desenhar_carousel(SDL_Rect area) {
     if (cart_box > 340) cart_box = 340;
     if (cart_box < 64) cart_box = 64;
 
-    /* Laterais menores e mais proximas, sem competir com o cartucho em foco. */
+    /* Laterais menores, com respiro visual ao redor do cartucho em foco.
+       Mantem o centro e o tamanho das artes; muda somente a distancia lateral. */
     const int side_box = cart_box * 76 / 100;
-    const int side_offset = cart_box * 82 / 100;
+    const int side_offset = cart_box * 108 / 100;
 
     const int center_x = area.x + area.w / 2;
     const int center_y = area.y + (int)(area.h * 0.47f);
@@ -366,9 +602,9 @@ void desenhar_carousel(SDL_Rect area) {
                        center_y - side_box / 2, side_box, side_box}, 100);
     }
 
+    /* Flutuacao sutil exclusiva do cartucho em destaque. */
     float tempo = SDL_GetTicks() / 300.0f;
     int flutuacao_y = (int)(sin(tempo) * 5.0f);
-
     desenhar_jogo(indices[foco_atual],
         (SDL_Rect){main_x, main_y + flutuacao_y, cart_box, cart_box}, 255);
 }
@@ -384,14 +620,23 @@ void mover_carousel_direita(void) {
 }
 
 void fechar_carousel(void) {
+    ui_cards_liberar_ajustes();
+    for (int i = 0; i < CACHE_CORES; ++i) {
+        cartucho_visual_liberar(&cache_cores[i].visual);
+        cache_cores[i].uso = 0;
+    }
     for (size_t i = 0; i < total_consoles; ++i) {
         if (runtime_consoles && runtime_consoles[i].textura_molde)
             SDL_DestroyTexture(runtime_consoles[i].textura_molde);
+        if (runtime_consoles && runtime_consoles[i].camadas_estado > 0)
+            cartucho_camadas_fechar(&runtime_consoles[i].camadas);
     }
 
     for (size_t i = 0; i < total_jogos; ++i) {
         if (jogos[i].arte_capa)
             SDL_DestroyTexture(jogos[i].arte_capa);
+        if (jogos[i].arte_card)
+            SDL_DestroyTexture(jogos[i].arte_card);
     }
 
     free(runtime_consoles);

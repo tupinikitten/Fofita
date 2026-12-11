@@ -8,9 +8,7 @@
 
 extern SDL_Window *window;
 extern SDL_Renderer *renderer;
-extern SDL_Texture *textura_jogo;
-extern int formato_de_cor;
-extern float proporcao_video; /* aspect ratio informado pelo core Libretro, se disponivel */
+#include "game_video.h"
 
 /* Dashboard: layout em coordenadas 1280x720, projetado uniformemente pelo SDL
    nas resolucoes de saida 720p/1080p. A referencia visual 1920x1080
@@ -38,6 +36,8 @@ void pausar_audio(bool pausado);
 SDL_Surface *copiar_frame_jogo_atual(void);
 
 void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch);
+typedef enum { UI_SOM_NAVEGACAO, UI_SOM_TROCA } UiSom;
+void ui_som_tocar(UiSom som);
 void retro_audio_sample_cb(int16_t left, int16_t right);
 size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames);
 

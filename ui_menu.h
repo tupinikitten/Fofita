@@ -33,12 +33,29 @@ const ConsoleConfig *ui_menu_console_atual(void);
 void ui_menu_focar_carrossel(void);
 
 /* Mensagem temporaria no topo da area do carrossel. */
+void ui_menu_animar_slot(void);
 void ui_menu_aviso(const char *mensagem);
 
 /* Arrastar PNG/JPG para a janela abre a previa de wallpaper. */
 void ui_menu_wallpaper_solto(const char *caminho);
-void ui_menu_animar_slot(void);
 MenuAcao ui_menu_clique(int mx, int my);
+/* Arrastar com o botao esquerdo (roda de cores) e soltar. */
+void ui_menu_arrastar(int mx, int my);
+void ui_menu_soltar(void);
+/* Cores das janelas conforme o estilo ativo da barra lateral. */
+typedef struct {
+    SDL_Color veu;       /* escurece o fundo atras da janela */
+    SDL_Color fundo, borda;
+    SDL_Color tinta, suave;
+    SDL_Color campo;     /* botoes e areas internas */
+    SDL_Color destaque;  /* contorno do item em foco */
+    SDL_Color alerta;    /* mensagens */
+    SDL_Color botao, botao_tinta;
+    int botao_cheio;     /* botoes preenchidos com o destaque (colorful) */
+} UiEstiloJanela;
+UiEstiloJanela ui_menu_estilo_janela(void);
+/* Retangulo arredondado suave; borda=0 preenche. */
+void ui_menu_retangulo(SDL_Rect r, int raio, SDL_Color cor, int borda);
 void ui_menu_rolagem(int direcao);
 void ui_menu_controle_conectado(int sim);
 

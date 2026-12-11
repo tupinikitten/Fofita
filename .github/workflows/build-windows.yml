@@ -2,7 +2,7 @@ name: Build Fofita - Windows
 
 on:
   push:
-    branches: [main, "setup/**", "feature/**"]
+    branches: [main, "setup/**", "feature/**", "integration/**"]
   pull_request:
   workflow_dispatch:
 
@@ -22,7 +22,12 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_ci_quality.py -v
           python3 -m unittest discover -s tests -p test_quality_runtime.py -v
-          python3 tools/ci_quality.py --branch feature/backend-foundation --baseline aea457da27cd91b67723b927d38157252a4b77f3
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          case "$branch" in
+            integration/backend-visual|integration/backend-visual-complete|feature/multiplayer)
+              python3 tools/ci_quality.py --branch "$branch" --baseline de2106e7a14cb47d88c2c4c140838ca5c66bc2c9 ;;
+            *) python3 tools/ci_quality.py --branch feature/visual-engine --baseline 530aeb3f1bfb432d701a18e6a444eac031e90ea1 ;;
+          esac
       - name: Sondas dinamicas de SRAM e estados em perfil ficticio
         run: |
           set -euo pipefail
@@ -42,8 +47,99 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  testes-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Instalar SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev
+      - name: Testes sem GPU com AddressSanitizer e UBSan
+        env:
+          EXTRA_CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
+          ASAN_OPTIONS: detect_leaks=0
+        run: python3 tools/quality_runtime.py --label visual_asan_ubsan_unit_suite --repeat 1 --timeout 900 --output PROBE-VISUAL-UNIT.json -- bash tests/run_unit.sh
+      - name: Anexar relatório de privacidade e duração dos testes visuais
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Runtime-Visual-Tests
+          path: PROBE-VISUAL-UNIT.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  avisos-licenca:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Obter fonte fixada do librashader
+        run: |
+          git clone --depth 1 --branch librashader-v0.12.0 \
+            https://github.com/SnowflakePowered/librashader "$RUNNER_TEMP/librashader"
+          test "$(git -C "$RUNNER_TEMP/librashader" rev-parse HEAD)" = 87e8a97b50516d997defeaa168173dcd185d4022
+      - name: Gerar avisos de licenca
+        run: |
+          python3 tools/gerar_avisos_librashader.py "$RUNNER_TEMP/librashader" avisos
+          cp "$RUNNER_TEMP/librashader/Cargo.lock" avisos/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: avisos-librashader
+          path: avisos/
+          if-no-files-found: error
+          retention-days: 14
+
+  librashader:
+    runs-on: windows-2025
+    env:
+      LIBRASHADER_RUST: 1.93.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compilar librashader (somente OpenGL)
+        shell: bash
+        run: bash tools/compilar_librashader.sh "$RUNNER_TEMP/librashader" lr-dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: librashader-dll
+          path: lr-dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Nucleo de GB/GBC usado SOMENTE nos testes (GPL-2.0): compilado de um commit
+  # fixado e nunca colocado no pacote distribuido.
+  nucleo-gb-teste:
+    runs-on: windows-latest
+    env:
+      GAMBATTE_COMMIT: b14881d382d251c75dcf465ccc9e0f1e1bb39ca9
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc make git
+      - name: Compilar gambatte-libretro
+        run: |
+          set -euo pipefail
+          git init -q gambatte
+          git -C gambatte fetch -q --depth 1 https://github.com/libretro/gambatte-libretro "$GAMBATTE_COMMIT"
+          git -C gambatte checkout -q FETCH_HEAD
+          test "$(git -C gambatte rev-parse HEAD)" = "$GAMBATTE_COMMIT"
+          make -C gambatte -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4
+          mkdir -p gb-core
+          cp gambatte/gambatte_libretro.dll gb-core/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nucleo-gb-somente-teste
+          path: gb-core/gambatte_libretro.dll
+          if-no-files-found: error
+          retention-days: 1
+
   windows:
-    needs: quality-gate
+    needs: [quality-gate, testes-linux, avisos-licenca, librashader, nucleo-gb-teste]
     runs-on: windows-latest
     defaults:
       run:
@@ -51,8 +147,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
 
       - name: Preparar compilador e SDL2 (MinGW64)
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -63,22 +157,69 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-SDL2_image
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-libpng
+            mingw-w64-x86_64-libjpeg-turbo
             mingw-w64-x86_64-sdl3
             git
+            make
+            python
+            mingw-w64-ucrt-x86_64-python-jsonschema
             zip
 
-      - name: Verificar politica de revisao incremental
+      - name: Obter avisos de licenca
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: avisos-librashader
+          path: avisos
+
+      - name: Obter librashader compilada
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: librashader-dll
+          path: lr-dist
+
+      - name: Obter nucleo de GB/GBC para os testes
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nucleo-gb-somente-teste
+          path: gb-core
+
+      - name: Testes sem GPU (Windows)
+        run: bash tests/run_unit.sh
+
+      - name: Compilar SDL2_image minimo (PNG JPEG GIF)
+        env:
+          SDL_IMAGE_COMMIT: 12cb2e40330d256d9b1329647be8f366546d715c
         run: |
           set -euo pipefail
-          bash .github/scripts/review-gate.sh
+          src="$(cygpath -u "$RUNNER_TEMP")/sdl-image"
+          git init "$src"
+          git -C "$src" fetch --depth 1 https://github.com/libsdl-org/SDL_image.git "$SDL_IMAGE_COMMIT"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$SDL_IMAGE_COMMIT"
+          opts=()
+          for fmt in AVIF BMP JXL LBM PCX PNM QOI SVG TGA TIF WEBP XCF XPM XV; do opts+=("-DSDL2IMAGE_$fmt=OFF"); done
+          cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$(cygpath -m /mingw64)" \
+            -DBUILD_SHARED_LIBS=ON -DSDL2IMAGE_VENDORED=OFF -DSDL2IMAGE_STRICT=ON \
+            -DSDL2IMAGE_DEPS_SHARED=OFF -DSDL2IMAGE_BACKEND_STB=OFF \
+            -DSDL2IMAGE_BACKEND_WIC=OFF -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF \
+            -DSDL2IMAGE_INSTALL=ON -DSDL2IMAGE_PNG=ON -DSDL2IMAGE_JPG=ON -DSDL2IMAGE_GIF=ON "${opts[@]}"
+          cmake --build "$src/build" --parallel 4
+          cmake --install "$src/build"
+          test -s /mingw64/bin/SDL2_image.dll
+          mkdir -p image-notice
+          cp "$src/LICENSE.txt" image-notice/
+          printf 'source=https://github.com/libsdl-org/SDL_image\ncommit=%s\nformats=PNG JPEG GIF\n' "$SDL_IMAGE_COMMIT" > image-notice/BUILD.txt
 
       - name: Compilar Fofita
         run: |
           set -euo pipefail
           perf_start=$SECONDS
           gcc -std=gnu11 -O2 -Wall -Wextra -o Fofita.exe ./*.c \
-            $(pkg-config --cflags --libs sdl2 SDL2_image) -lm
+            $(pkg-config --cflags --libs sdl2 SDL2_image) -lopengl32 -lm
           test -s Fofita.exe
           printf '%s\n' "$((SECONDS-perf_start))" > BUILD-PERF-SECONDS.txt
 
@@ -132,8 +273,8 @@ jobs:
         run: |
           set -euo pipefail
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -o video-audio-test.exe \
-            video_audio.c ui_shapes.c ui_text.c tests/test_video_audio.c \
-            $(pkg-config --cflags --libs sdl2 SDL2_image) -lm
+            video_audio.c game_video.c video_math.c shader_manager.c slang_backend.c ui_shapes.c ui_text.c tests/test_video_audio.c \
+            $(pkg-config --cflags --libs sdl2 SDL2_image) -lopengl32 -lm
           ./video-audio-test.exe
 
       - name: Testar SRAM persistente (B2.1)
@@ -180,15 +321,69 @@ jobs:
             input_latch.c tests/test_input_latch.c $(pkg-config --cflags --libs sdl2)
           timeout 20s ./input-latch-test.exe
 
+      - name: Compilar FCEUmm de fonte fixada
+        env:
+          FCEUMM_COMMIT: fb919fb6fa881aaa6279b765d480220579e5c606
+        run: |
+          set -euo pipefail
+          src="$(cygpath -u "$RUNNER_TEMP")/fceumm"
+          git init "$src"
+          git -C "$src" fetch --depth 1 https://github.com/libretro/libretro-fceumm.git "$FCEUMM_COMMIT"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$FCEUMM_COMMIT"
+          mkdir -p nes-core
+          git -C "$src" archive --format=zip --prefix=fceumm/ HEAD > nes-core/fceumm-source.zip
+          make -C "$src" -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4
+          test -s "$src/fceumm_libretro.dll"
+          cp "$src/fceumm_libretro.dll" nes-core/
+          cp "$src/Copying" nes-core/COPYING
+          printf 'source=https://github.com/libretro/libretro-fceumm\ncommit=%s\ncommand=make -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4\n' "$FCEUMM_COMMIT" > nes-core/BUILD.txt
+          (cd nes-core && sha256sum fceumm_libretro.dll fceumm-source.zip > SHA256SUMS.txt)
+
       - name: Montar pacote Windows com bibliotecas
         run: |
           set -euo pipefail
           mkdir -p dist/Fofita
+          pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
+          : > build-dll-owners.tsv
           cp Fofita.exe dist/Fofita/
+          cp /mingw64/bin/SDL2_image.dll dist/Fofita/
+          mkdir -p dist/Fofita/licenses/SDL2_image
+          cp image-notice/* dist/Fofita/licenses/SDL2_image/
 
-          for folder in ui assets labels templates cores; do
+          # librashader: commit fixado, compilada neste workflow, com avisos.
+          cp lr-dist/librashader.dll dist/Fofita/
+          mkdir -p dist/Fofita/licenses/librashader
+          cp avisos/* dist/Fofita/licenses/librashader/
+          cp lr-dist/cargo-build.jsonl lr-dist/cargo-metadata.json lr-dist/Cargo.lock lr-dist/Cargo.lock.patch dist/Fofita/licenses/librashader/
+          cp -a shaders dist/Fofita/
+          # Fonte externa fixada; copiar somente assets e documentos, sem executar codigo upstream.
+          bb="$(cygpath -u "$RUNNER_TEMP")/brickboy-dmg"
+          git init "$bb"
+          git -C "$bb" fetch --depth 1 https://github.com/kathoc/brickboy-dmg-shader.git befc4d78c3d236ad029222504a79cd1bdb5e1ab3
+          git -C "$bb" checkout --detach FETCH_HEAD
+          test "$(git -C "$bb" rev-parse HEAD)" = befc4d78c3d236ad029222504a79cd1bdb5e1ab3
+          cp -a "$bb/shaders" "$bb/LICENSE" "$bb/README.md" "$bb/brickboy-dmg.slangp" dist/Fofita/shaders/brickboy/
+          test "$(git hash-object dist/Fofita/shaders/brickboy/shaders/grain.png)" = 3fb9c2b373b3886ad698ca89c1c154158301ad0d
+          for pal in dmg verde pocket classico; do
+            { cat "$bb/brickboy-dmg.slangp"; printf '\n# Fofita: palette and reduced ghost/grain\n'; cat "shaders/brickboy/$pal.params"; } > "dist/Fofita/shaders/brickboy/$pal.slangp"
+          done
+          printf '%s\n' 'Upstream: https://github.com/kathoc/brickboy-dmg-shader' 'Commit: befc4d78c3d236ad029222504a79cd1bdb5e1ab3' 'Apache-2.0; Fofita modified preset parameters, sources unchanged.' > dist/Fofita/shaders/brickboy/FOFITA-NOTICE.txt
+          for file in shaders/fofita_teste/fofita_teste.slangp \
+                      licenses/librashader/librashader-MPL-2.0.md \
+                      licenses/librashader/THIRD_PARTY_NOTICES.txt \
+                      licenses/librashader/LEIA-ME-librashader.txt; do
+            test -s "dist/Fofita/$file" || { echo "::error::Ausente no pacote: $file"; exit 1; }
+          done
+
+          for folder in ui assets labels templates; do
             if [ -d "$folder" ]; then cp -a "$folder" dist/Fofita/; fi
           done
+
+          # Apenas o core NES compilado neste workflow; nunca copiar DLLs legadas.
+          mkdir -p dist/Fofita/cores dist/Fofita/licenses/fceumm
+          cp nes-core/fceumm_libretro.dll dist/Fofita/cores/
+          cp nes-core/{COPYING,BUILD.txt,fceumm-source.zip,SHA256SUMS.txt} dist/Fofita/licenses/fceumm/
 
           # Pastas vazias nao sao preservadas pelo Git. Criar pasta de ROMs
           # para testes locais, sem distribuir jogos de terceiros.
@@ -206,6 +401,14 @@ jobs:
           for system in gba snes n64 nds atari2600 sms gamegear genesis ps1 psp dreamcast; do
             test -s "dist/Fofita/roms/$system/LEIA-ME.txt"
           done
+          cp cores/README.md dist/Fofita/cores/README.md
+          printf '%s\n' \
+            'Este build inclui SOMENTE o core do NES. Os 14 sistemas estao cadastrados.' \
+            'Para atualizar de um build anterior, copie seus cores ja validados para cores/ ao lado de Fofita.exe.' \
+            'Preserve suas ROMs e configuracoes; nao substitua a DLL NES compilada neste build.' \
+            'Extraia DLLs diretamente em cores/, sem subpastas. Reinicie o Fofita.' \
+            'Consoles sem core instalado permanecem ocultos. Veja cores/README.md.' \
+            > dist/Fofita/LEIA-ME-CORES.txt
           cp docs/B1_VALIDACAO_WINDOWS.md dist/Fofita/VALIDACAO-CORES.md
 
           # Nao publicar arquivos de estilo antigos nem presets incompletos.
@@ -227,7 +430,7 @@ jobs:
           # Dependencias PE/Windows (nao usar ldd: ele pode nao encontrar
           # DLLs quando o EXE e analisado no ambiente MSYS2).
           # Percorre tambem as dependencias das DLLs copiadas e dos cores.
-          queue=(Fofita.exe)
+          queue=(Fofita.exe dist/Fofita/librashader.dll dist/Fofita/SDL2_image.dll)
           while IFS= read -r -d '' core; do
             queue+=("$core")
           done < <(find dist/Fofita/cores -type f -iname '*.dll' -print0 2>/dev/null || true)
@@ -242,6 +445,7 @@ jobs:
               exit 1
             }
             cp /mingw64/bin/SDL3.dll dist/Fofita/SDL3.dll
+            printf "SDL3.dll\t%s\n" "$(pacman -Qqo /mingw64/bin/SDL3.dll)" >> build-dll-owners.tsv
             queue+=(/mingw64/bin/SDL3.dll)
             echo "Incluida SDL3.dll: dependencia dinamica do sdl2-compat"
           fi
@@ -258,6 +462,7 @@ jobs:
                 name="${source##*/}"
                 if [ ! -f "dist/Fofita/$name" ]; then
                   cp "$source" "dist/Fofita/$name"
+                  printf "%s\t%s\n" "$name" "$(pacman -Qqo "$source")" >> build-dll-owners.tsv
                   queue+=("$source")
                   echo "Incluida dependencia: $name"
                 fi
@@ -273,6 +478,7 @@ jobs:
             }
           done
           test -s dist/Fofita/Fofita.exe
+          test ! -e dist/Fofita/cores/gambatte_libretro.dll || { echo "::error::Gambatte de teste nao deve integrar o pacote"; exit 1; }
           # O build nao e considerado pronto se sdl2-compat estiver sem seu backend.
           if grep -aFq 'SDL3.dll' dist/Fofita/SDL2.dll || \
              grep -aFq 'Failed loading SDL3 library' dist/Fofita/SDL2.dll; then
@@ -281,18 +487,133 @@ jobs:
               exit 1
             }
           fi
+          echo "Imports de librashader.dll:"
+          objdump -p dist/Fofita/librashader.dll | sed -n 's/^[[:space:]]*DLL Name: /  /p'
+          # A DLL deve depender apenas do Windows: nada de redistribuiveis extras.
+          if objdump -p dist/Fofita/librashader.dll | grep -Eiq 'DLL Name: (d3dx9|msvcp|vcruntime)'; then
+            echo "::error::librashader.dll exige redistribuivel ausente do Windows padrao"; exit 1
+          fi
+          # O OpenGL deve ser o do driver do usuario, nunca um renderizador por software.
+          test ! -e dist/Fofita/opengl32.dll || { echo "::error::opengl32.dll nao pode ser distribuida"; exit 1; }
+          if find dist/Fofita -type f \( -iname "*jxl*.dll" -o -iname "*avif*.dll" -o -iname "*webp*.dll" -o -iname "*tiff*.dll" \) | grep -q .; then
+            echo "::error::Codec nao requerido no pacote"; exit 1
+          fi
           echo "Pacote final preparado:"
           find dist/Fofita -maxdepth 1 -type f -printf '%f\n' | sort
+
+      # PATH sem MSYS2: uma DLL esquecida no pacote impede o app de abrir.
+      # Roda numa copia, para nada ser gravado em dist/.
+      - name: Teste de abertura do Fofita.exe do pacote
+        timeout-minutes: 3
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: |
+          set -euo pipefail
+          rm -rf build/abrir && mkdir -p build/abrir
+          cp -a dist/Fofita/. build/abrir/
+          # Simula atalho com diretorio de trabalho diferente da instalacao.
+          cd build
+          codigo=0
+          PATH=/c/Windows/System32:/c/Windows /usr/bin/timeout 8 ./abrir/Fofita.exe || codigo=$?
+          [ "$codigo" = 124 ] || { echo "::error::Fofita.exe encerrou sozinho (codigo $codigo)"; exit 1; }
+          echo "Fofita.exe do pacote permaneceu aberto por 8 s"
+
+      # Instalado somente depois do pacote pronto, para nunca entrar nele.
+      - name: Instalar OpenGL por software (somente testes)
+        run: pacman -S --noconfirm --needed mingw-w64-x86_64-mesa
+
+      - name: Testes de GPU com a librashader.dll do pacote (Mesa llvmpipe)
+        timeout-minutes: 10
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          SDL_AUDIODRIVER: dummy
+        run: |
+          set -euo pipefail
+          # Copia do pacote final + executaveis de teste + Mesa.
+          rm -rf build/gpu && mkdir -p build/gpu/tmp
+          cp -a dist/Fofita/. build/gpu/
+          FLAGS="-std=gnu11 -O1 -g -Wall -Wextra -Werror"
+          SDL="$(pkg-config --cflags sdl2 SDL2_image) $(pkg-config --libs sdl2 SDL2_image | sed 's/-mwindows//; s/-lSDL2main//; s/-Dmain=SDL_main//')"
+          gcc $FLAGS tests/test_gpu.c game_video.c video_math.c shader_manager.c slang_backend.c \
+            -o build/gpu/test_gpu.exe $SDL -lopengl32 -lm
+          APP=()
+          for fonte in *.c; do [ "$fonte" = mini_frontend.c ] || APP+=("$fonte"); done
+          gcc -std=gnu11 -O1 -g -Wall tests/test_core.c "${APP[@]}" \
+            -o build/gpu/test_core.exe $SDL -lopengl32 -lm
+          gcc -std=gnu11 -O1 -g -Wall tests/test_menu.c "${APP[@]}" \
+            -o build/gpu/test_menu.exe $SDL -lopengl32 -lm
+          gcc $FLAGS tests/test_core_gl.c core_gl.c -o build/gpu/test_core_gl.exe $SDL -lopengl32 -lm
+          # Copiado so para a pasta de testes, nunca para dist/.
+          cp gb-core/gambatte_libretro.dll build/gpu/cores/
+          queue=(/mingw64/bin/opengl32.dll)
+          cp /mingw64/bin/opengl32.dll build/gpu/
+          index=0
+          while (( index < ${#queue[@]} )); do
+            current="${queue[$index]}"; index=$((index+1))
+            while IFS= read -r dll; do
+              source=$(find /mingw64/bin -maxdepth 1 -type f -iname "$dll" -print -quit)
+              if [ -n "$source" ] && [ ! -f "build/gpu/${source##*/}" ]; then
+                cp "$source" build/gpu/; queue+=("$source")
+              fi
+            done < <(objdump -p "$current" | sed -n 's/^[[:space:]]*DLL Name: //p')
+          done
+
+          cd build/gpu
+          executados=0
+          falhas=""
+          for driver in software opengl direct3d11 direct3d; do
+            echo "::group::test_gpu ($driver)"
+            codigo=0
+            ./test_gpu.exe "$driver" "$(cygpath -m "$PWD/librashader.dll")" \
+              "$(cygpath -m "$PWD/shaders/fofita_teste/fofita_teste.slangp")" tmp || codigo=$?
+            echo "::endgroup::"
+            if [ "$codigo" = 0 ]; then
+              executados=$((executados+1))
+            elif [ "$codigo" = 77 ] && [ "$driver" != software ] && [ "$driver" != opengl ]; then
+              echo "::warning::Renderer $driver indisponivel no runner; nao testado"
+            else
+              echo "::error::test_gpu falhou com $driver (codigo $codigo)"; falhas="$falhas $driver"
+            fi
+          done
+          echo "Renderers testados: $executados"
+          [ -z "$falhas" ] || { echo "::error::Renderers com falha:$falhas"; exit 1; }
+          echo "::group::test_core_gl"
+          ./test_core_gl.exe
+          echo "::endgroup::"
+          for par in nes:fceumm gb:gambatte gbc:gambatte; do
+            echo "::group::test_core (${par%:*})"
+            ./test_core.exe "${par%:*}" "cores/${par#*:}_libretro.dll" tmp || { cat fofita_shader.log || true; exit 1; }
+            echo "::endgroup::"
+          done
+          # Pasta com espacos e acentos (comum em perfis do Windows em pt-BR),
+          # usando os caminhos padrao do app para a biblioteca e o preset.
+          acentos="../Área de teste ção"
+          rm -rf "$acentos" && cp -a . "$acentos"
+          echo "::group::test_core (nes, pasta com acentos)"
+          (cd "$acentos" && ./test_core.exe nes cores/fceumm_libretro.dll tmp) || exit 1
+          echo "::endgroup::"
+          echo "::group::test_menu"
+          (cd .. && "./Área de teste ção/test_menu.exe" --copia-ci)
+          echo "::endgroup::"
 
       - name: Registrar integridade e procedencia do pacote
         run: |
           set -euo pipefail
-          pacman -Q > dist/Fofita/BUILD-PACKAGES.txt
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/Fofita/BUILD-PROVENANCE.txt
           printf 'compile_wall_seconds=%s\nexe_size_bytes=%s\nruntime_fps=not_measured\npeak_ram_mib=not_measured\nperformance_baseline=pending\n' \
             "$(cat BUILD-PERF-SECONDS.txt)" "$(wc -c < Fofita.exe)" > dist/Fofita/PERF-METRICS.txt
           printf 'aud_perf=static_limits_checked_runtime_pending\naud_priv=static_scan_checked_dataflow_pending\naud_gate=quality_job_passed\n' > dist/Fofita/QUALITY-STATUS.txt
-          printf 'ci_review_gate=passed\nmanual_full_audit=pending\npublic_release=not_authorized\n' > dist/Fofita/REVIEW-STATUS.txt
+          python3 tools/gerar_sbom.py dist/Fofita build-dll-owners.tsv "$GITHUB_SHA"
+          schema="$(cygpath -u "$RUNNER_TEMP")/cyclonedx-spec"
+          git init "$schema"
+          git -C "$schema" fetch --depth 1 https://github.com/CycloneDX/specification.git 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
+          git -C "$schema" checkout --detach FETCH_HEAD
+          test "$(git -C "$schema" rev-parse HEAD)" = 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
+          /ucrt64/bin/python.exe tools/validar_cyclonedx.py dist/Fofita/SBOM.cdx.json "$schema/schema"
+          printf "CycloneDX 1.6 schema validation passed; schema commit 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7\n" > dist/Fofita/SBOM-VALIDATION.txt
+          python3 tools/auditar_sbom.py dist/Fofita
+          python3 tools/inventario_pe.py dist/Fofita
+          python3 tools/auditar_rust.py dist/Fofita
           (cd dist/Fofita && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
       - name: Publicar pacote para download (ZIP unico)

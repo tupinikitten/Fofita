@@ -1,0 +1,190 @@
+/* Menu real do app: percorre pelo teclado ate Configuracoes de video, escolhe
+   os shaders, confere a persistencia em fofita_menu.cfg e os padroes.
+   Executar numa copia do pacote (usa os assets e grava a configuracao). */
+#define SDL_MAIN_HANDLED
+#include <SDL2/SDL.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../video_audio.h"
+#include "../ui_carousel.h"
+#include "../ui_menu.h"
+#include "../shader_manager.h"
+#include "../app_paths.h"
+#include "../console_registry.h"
+#include "test_util.h"
+
+bool em_menu = true; /* definido em mini_frontend.c no app */
+
+static void tecla(SDL_Keycode t) {
+    VERIFICAR(ui_menu_tecla(t, 0) == MENU_ACAO_NENHUMA, "tecla %d saiu do menu", (int)t);
+}
+
+static void desenhar(void) {
+    SDL_PumpEvents();
+    ui_menu_desenhar();
+    SDL_RenderPresent(renderer);
+}
+
+static int config_contem(const char *esperado) {
+    FILE *f = fopen("fofita_menu.cfg", "r");
+    char linha[1024];
+    int achou = 0;
+    while (f && fgets(linha, sizeof(linha), f)) {
+        linha[strcspn(linha, "\r\n")] = '\0';
+        if (!strcmp(linha, esperado)) achou = 1;
+    }
+    if (f) fclose(f);
+    return achou;
+}
+
+/* Somente na copia descartavel da CI: arquivos sentinela, nunca carregados
+   como DLL nem executados como ROM. Nao sobrescrever cores reais do pacote. */
+static int criar_sentinela(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) { fclose(f); return 1; }
+    f = fopen(path, "wb");
+    if (!f) return 0;
+    int ok = fputs("UI fixture only", f) >= 0;
+    return fclose(f) == 0 && ok;
+}
+
+static int preparar_consoles(void) {
+    size_t count = 0;
+    const ConsoleConfig *all = console_registry_get_all(&count);
+    for (size_t i=0; i<count; ++i) {
+        const ConsoleConfig *c=&all[i];
+        /* SNES exercita a descoberta do alternativo sem o principal. */
+        const char *core = !strcmp(c->id,"snes") ? c->core_alternativo : c->caminho_core;
+        if (!criar_sentinela(core)) return 0;
+        char path[256];
+        int n=snprintf(path,sizeof(path),"%s/teste_ui%s",c->pasta_roms,c->extensoes[0]);
+        if (n<=0 || (size_t)n>=sizeof(path) || !criar_sentinela(path)) return 0;
+    }
+    return 1;
+}
+
+static void testar_lista_consoles(void) {
+    size_t count=0;
+    const ConsoleConfig *all=console_registry_get_all(&count);
+    VERIFICAR(count==14,"cadastro dos 14 consoles");
+    tecla(SDLK_UP);
+    for(size_t i=0; i<count; ++i) {
+        const ConsoleConfig *c=ui_menu_console_atual();
+        VERIFICAR(c==&all[i],"navegacao esperava %s",all[i].id);
+        VERIFICAR(carousel_total_visiveis()==1,"ROM isolada em %s",all[i].id);
+        const char *rom=obter_caminho_jogo_atual();
+        VERIFICAR(rom && !strncmp(rom,all[i].pasta_roms,strlen(all[i].pasta_roms)),
+                  "pasta de ROM de %s",all[i].id);
+        desenhar();
+        tecla(SDLK_RIGHT);
+    }
+    VERIFICAR(ui_menu_console_atual()==&all[0],"volta ao primeiro console");
+    /* A faixa tem menos espaco do que 14 slots: mouse chega aos ultimos
+       sistemas pelas setas e seleciona os icones sem precisar de teclado. */
+    for(size_t i=1;i<count;++i) {
+        VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique avancar");
+        VERIFICAR(ui_menu_console_atual()==&all[i],"mouse avancar: %s",all[i].id);
+    }
+    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique volta inicio");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse circula");
+    VERIFICAR(ui_menu_clique(104,60)==MENU_ACAO_NENHUMA,"clique anterior");
+    VERIFICAR(ui_menu_console_atual()==&all[count-1],"mouse retorna Dreamcast");
+    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique inicio novamente");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse reinicia selecao");
+    /* No layout inicial, o segundo slot representa NES. */
+    VERIFICAR(ui_menu_clique(343,35)==MENU_ACAO_NENHUMA,"clique NES");
+    VERIFICAR(ui_menu_console_atual()==&all[1],"selecao direta NES");
+    tecla(SDLK_LEFT);
+    tecla(SDLK_h);
+    VERIFICAR(ui_menu_console_atual()==&all[1],"ocultar preserva os demais");
+    VERIFICAR(config_contem("oculto=atari2600"),"persistencia do console oculto");
+    VERIFICAR(ui_menu_tecla(SDLK_h,KMOD_SHIFT)==MENU_ACAO_NENHUMA,"restaurar ocultos");
+    VERIFICAR(!config_contem("oculto=atari2600"),"restaurar remove a preferencia");
+    tecla(SDLK_LEFT);
+    VERIFICAR(ui_menu_console_atual()==&all[0],"Atari restaurado");
+    tecla(SDLK_DOWN);
+}
+
+int main(int argc, char **argv) {
+    /* Impede uso acidental do teste numa instalacao pessoal. */
+    if (argc!=2 || strcmp(argv[1],"--copia-ci")!=0) return 2;
+    SDL_SetMainReady();
+    /* O runner inicia de outra pasta no Windows: detectar mesmo antes de
+       normalizar o CWD; a resolucao e identica a do loader Libretro. */
+    /* A pasta de teste contém apenas os dois cores reais do workflow. */
+    size_t count=0;
+    const ConsoleConfig *all=console_registry_get_all(&count);
+    for (size_t i=0;i<count;++i) {
+        int esperado=!strcmp(all[i].id,"nes") || !strcmp(all[i].id,"gb") ||
+                     !strcmp(all[i].id,"gbc");
+        VERIFICAR(console_registry_esta_ativo(&all[i])==esperado,
+                  "visibilidade sem DLL: %s",all[i].id);
+    }
+    if (!app_enter_install_directory()) return 2;
+    if (!preparar_consoles()) return 2;
+    remove("fofita_menu.cfg");
+    FILE *cfg=fopen("fofita_menu.cfg","w");
+    if(!cfg) return 2;
+    fputs("video_dmg1_ghost=7\nvideo_dmg2_grade=90\n",cfg);
+    if(fclose(cfg)!=0) return 2;
+    if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
+    init_carousel();
+    if (!ui_menu_init()) return 2;
+    testar_lista_consoles();
+    VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
+    VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
+
+    /* Lateral (Configuracoes) -> Video do jogo -> linha do Shader. */
+    tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN);
+    tecla(SDLK_DOWN);
+    desenhar();
+    tecla(SDLK_RETURN); /* editor */
+    tecla(SDLK_RETURN); /* dropdown */
+    tecla(SDLK_DOWN); tecla(SDLK_ESCAPE); /* cancelar escolha */
+    tecla(SDLK_RETURN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* LCD */
+    tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* Verde */
+    desenhar();
+    tecla(SDLK_RIGHT); desenhar(); /* Pocket */
+    tecla(SDLK_LEFT); desenhar(); /* Verde */
+    tecla(SDLK_DOWN); tecla(SDLK_RIGHT); /* ghost 7 -> 12 */
+    desenhar();
+    VERIFICAR(video_shader==SHADER_NENHUM && shader_dmg_obter(SHADER_DMG_VERDE).ghost==7,
+              "rascunho nao altera o motor");
+    tecla(SDLK_ESCAPE);
+    VERIFICAR(config_contem("video_dmg1_ghost=7"),"cancelar preserva arquivo");
+    tecla(SDLK_RETURN); tecla(SDLK_RETURN); tecla(SDLK_DOWN); tecla(SDLK_RETURN);
+    tecla(SDLK_DOWN); tecla(SDLK_RIGHT);
+    tecla(SDLK_DOWN); tecla(SDLK_RIGHT);
+    for(int i=0;i<4;++i) tecla(SDLK_DOWN); /* Aplicar */
+    tecla(SDLK_RETURN);
+    VERIFICAR(video_shader==SHADER_DMG_VERDE,"aplicar variante");
+    VERIFICAR(shader_dmg_obter(SHADER_DMG_VERDE).ghost==12,"aplicar ajuste");
+    VERIFICAR(config_contem("video_shader=4") && config_contem("video_dmg1_ghost=12") &&
+              config_contem("video_dmg2_grade=90"),"persistencia isolada");
+    /* Reabrir o app: a escolha precisa voltar do arquivo. */
+    tecla(SDLK_ESCAPE); tecla(SDLK_ESCAPE);
+    ui_menu_fechar();
+    video_shader = SHADER_NENHUM;
+    if (!ui_menu_init()) return 2;
+    VERIFICAR(video_shader == SHADER_DMG_VERDE, "preferencia apos reabrir: %d", video_shader);
+    VERIFICAR(shader_dmg_obter(SHADER_DMG_VERDE).ghost==12,"ajuste apos reabrir");
+
+    /* Restaurar padroes desliga o shader. */
+    tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN);
+    for (int i = 0; i < 2; ++i) tecla(SDLK_DOWN);
+    tecla(SDLK_RETURN);
+    desenhar();
+    VERIFICAR(video_shader == SHADER_NENHUM, "restaurar padroes: %d", video_shader);
+    VERIFICAR(config_contem("video_shader=0"), "padrao nao foi salvo");
+    VERIFICAR(config_contem("video_dmg1_ghost=20") && config_contem("video_dmg2_grade=62"),
+              "restaurar defaults DMG");
+
+    ui_menu_fechar();
+    fechar_carousel();
+    fechar_video_audio();
+    remove("fofita_menu.cfg");
+    return testes_resumo("test_menu");
+}

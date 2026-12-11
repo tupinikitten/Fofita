@@ -1,3 +1,4 @@
+#define SDL_MAIN_HANDLED
 #include "../core_gl.h"
 #include "../video_audio.h"
 #include <SDL2/SDL_opengl.h>
@@ -29,6 +30,7 @@ static void context_destroy(void) {
 }
 
 int main(void) {
+    SDL_SetMainReady();
     assert(SDL_Init(SDL_INIT_VIDEO) == 0);
     callback = (struct retro_hw_render_callback){
         .context_type = RETRO_HW_CONTEXT_VULKAN,

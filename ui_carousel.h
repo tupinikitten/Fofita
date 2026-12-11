@@ -11,7 +11,17 @@ void desenhar_carousel(SDL_Rect area);
 void mover_carousel_esquerda(void);
 void mover_carousel_direita(void);
 void fechar_carousel(void);
+void carousel_recarregar_cards(void);
+/* Quantidade de capas exclusivas reconhecidas para o console em uso. */
+size_t carousel_contar_cards_exclusivos(void);
+/* Grade digital: navegacao vertical e clique nos cards visiveis.
+   O clique retorna 0 fora, 1 ao selecionar, 2 no card ja selecionado. */
+int carousel_mover_grade_vertical(int direcao);
+int carousel_clicar_grade(int x,int y,SDL_Rect area);
 const char *obter_caminho_jogo_atual(void);
+/* Console e arte da etiqueta do jogo em foco (NULL se nao houver). */
+const ConsoleConfig *carousel_console_atual(void);
+SDL_Texture *carousel_capa_atual(void);
 
 /* Mostra so os jogos de 'console' (NULL = todos) e volta o foco para o primeiro. */
 void carousel_definir_console(const ConsoleConfig *console);

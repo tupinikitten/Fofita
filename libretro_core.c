@@ -6,12 +6,14 @@
 #include "core_content.h"
 #include "core_gl.h"
 #include "core_paths.h"
+#include "app_paths.h"
 #include "save_manager.h"
 #include "state_store.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <windows.h>
+#include <wchar.h>
 
 void (*core_set_environment)(retro_environment_t);
 void (*core_set_video)(retro_video_refresh_t);
@@ -42,8 +44,10 @@ static bool configure_av(const struct retro_system_av_info *av) {
        av->timing.fps>240.0 || !isfinite(av->timing.sample_rate) ||
        av->timing.sample_rate<8000.0 || av->timing.sample_rate>192000.0 ||
        !av->geometry.base_width || !av->geometry.base_height ||
+       av->geometry.base_width>4096 || av->geometry.base_height>4096 ||
        !core_gl_fits(&av->geometry) ||
-       !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f)
+       !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f ||
+       av->geometry.aspect_ratio>16.0f)
         return false;
     if(!configurar_audio_core((int)(av->timing.sample_rate+0.5))) return false;
     core_fps=av->timing.fps;
@@ -436,7 +440,9 @@ bool retro_environment_cb(unsigned cmd, void *data) {
         const struct retro_game_geometry *geometria =
             (const struct retro_game_geometry *)data;
         if (!geometria || !geometria->base_width || !geometria->base_height ||
-            !isfinite(geometria->aspect_ratio) || geometria->aspect_ratio < 0.0f)
+            geometria->base_width>4096 || geometria->base_height>4096 ||
+            !isfinite(geometria->aspect_ratio) || geometria->aspect_ratio < 0.0f ||
+            geometria->aspect_ratio>16.0f)
             return false;
         proporcao_video = geometria->aspect_ratio > 0.0f
             ? geometria->aspect_ratio
@@ -465,9 +471,19 @@ static void core_video_refresh(const void *data, unsigned width,
         retro_video_refresh_cb(data,width,height,pitch);
 }
 
+/* Somente nomes de core na pasta cores ao lado do executavel.
+   Nao usar CWD/PATH como fallback. Caminho Unicode para perfis do Windows. */
+static HMODULE carregar_core(const char *path) {
+    wchar_t *full=app_core_absolute_path(path);
+    if(!full) return NULL;
+    HMODULE dll=LoadLibraryExW(full,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+        LOAD_LIBRARY_SEARCH_SYSTEM32);
+    free(full);
+    return dll;
+}
 bool init_core(const char* core_path) {
-    if(!core_path || !core_path[0]) return false;
-    if(core_dll) close_core();
+    /* O dono da sessao deve fechar o core explicitamente antes de trocar. */
+    if(core_dll || !core_path || !core_path[0]) return false;
     clear_option_defaults();
     capacidades = (CoreCapabilities){0};
     precisa_caminho_completo = false;
@@ -479,14 +495,7 @@ bool init_core(const char* core_path) {
     estado_tem_quadro=false;
     ultimo_checkpoint_sram=0;
     core_paths_clear();
-    /* Resolver caminho antes de restringir a busca de dependencias.
-       Nao recorrer a LoadLibraryA em caso de falha. */
-    char absolute_path[1024];
-    DWORD length = GetFullPathNameA(core_path, (DWORD)sizeof(absolute_path),
-                                   absolute_path, NULL);
-    if (!length || length >= sizeof(absolute_path)) return false;
-    core_dll = LoadLibraryExA(absolute_path, NULL,
-        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    core_dll = carregar_core(core_path);
     if (!core_dll) {
         printf("Erro ao carregar a DLL do nucleo.\n");
         return false;
@@ -567,6 +576,7 @@ bool init_core(const char* core_path) {
     input_set_ds_profile(strcmp(input_basename,"melondsds_libretro.dll")==0);
     core_set_input_state(retro_input_state_cb);
 
+    formato_de_cor=SDL_PIXELFORMAT_RGB555;
     core_init();
     core_inicializado = true;
     if(!core_options_load_allowed()) { close_core(); return false; }
@@ -579,13 +589,25 @@ bool init_core(const char* core_path) {
     return true;
 }
 
+/* Preserva o limite de ROMs pequenas implementado originalmente para NES/GB/GBC. */
+static size_t core_rom_limit(void) {
+    const char *const small_rom_cores[] = {
+        "fceumm_libretro.dll", "nestopia_libretro.dll",
+        "gambatte_libretro.dll", "sameboy_libretro.dll"
+    };
+    for(size_t i=0;i<sizeof(small_rom_cores)/sizeof(small_rom_cores[0]);++i)
+        if(_stricmp(nome_core_atual,small_rom_cores[i])==0)
+            return 32u * 1024u * 1024u;
+    return 0;
+}
+
 bool load_game(const char* game_path) {
     if(!core_dll || !core_inicializado || !core_load_game ||
        jogo_carregado || !game_path || !game_path[0])
         return false;
 
     if(!core_options_load_allowed()) return false;
-    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo)) {
+    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo,core_rom_limit())) {
         fprintf(stderr,"Nao foi possivel abrir o arquivo do jogo.\n");
         return false;
     }

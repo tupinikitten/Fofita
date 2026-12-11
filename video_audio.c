@@ -1,6 +1,7 @@
 #include "video_audio.h"
 #include "libretro.h"
 #include "ui_shapes.h"
+#include "video_math.h"
 #include <SDL2/SDL_image.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,65 +10,90 @@
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
-SDL_Texture *textura_jogo = NULL;
 SDL_AudioDeviceID dispositivo_audio;
 static int audio_rate;
 static bool audio_paused=true;
 
-int formato_de_cor = SDL_PIXELFORMAT_RGB555;
-float proporcao_video = 0.0f;
 
 static int modo_menu_ativo = 0;
-/* Copia leve do ultimo framebuffer Libretro. Evita ler texturas SDL
-   bloqueadas (SDL_LockTexture e write-only) e nao captura overlays/UI. */
-static unsigned char *ultimo_frame_bytes=NULL;
-static size_t ultimo_frame_cap=0;
-static int ultimo_frame_w=0,ultimo_frame_h=0,ultimo_frame_pitch=0;
-static Uint32 ultimo_frame_format=0;
+static SDL_AudioDeviceID dispositivo_ui = 0;
+static Uint8 *sons_ui[2] = {NULL,NULL};
+static Uint32 tamanhos_ui[2] = {0,0};
+static Uint32 ultimo_som_navegacao = 0;
 
-static void limpar_frame_armazenado(void) {
-    free(ultimo_frame_bytes);
-    ultimo_frame_bytes=NULL;
-    ultimo_frame_cap=0;
-    ultimo_frame_w=ultimo_frame_h=ultimo_frame_pitch=0;
-    ultimo_frame_format=0;
-}
-static void registrar_frame(const void *data,unsigned w,unsigned h,size_t pitch) {
-    if(!data || !w || !h || w>2048u || h>1536u) return;
-    const int bpp=SDL_BYTESPERPIXEL(formato_de_cor);
-    if(bpp<1 || bpp>4) return;
-    const size_t row=(size_t)w*(size_t)bpp;
-    if(pitch<row || pitch>16384u) return;
-    const size_t bytes=row*(size_t)h;
-    if(bytes>16u*1024u*1024u) return;
-    if(bytes>ultimo_frame_cap) {
-        unsigned char *temp=(unsigned char*)realloc(ultimo_frame_bytes,bytes);
-        if(!temp) { limpar_frame_armazenado(); return; }
-        ultimo_frame_bytes=temp;
-        ultimo_frame_cap=bytes;
+static void carregar_sons_ui(void) {
+    const char *arquivos[2] = {
+        "ui/sounds/ui-menu-seletion.wav",
+        "ui/sounds/switch-button-sound.wav"
+    };
+    SDL_AudioSpec formato = {0};
+    formato.freq = 44100;
+    formato.format = AUDIO_S16SYS;
+    formato.channels = 2;
+    formato.samples = 1024;
+    dispositivo_ui = SDL_OpenAudioDevice(NULL, 0, &formato, NULL, 0);
+    if (!dispositivo_ui) return;
+    SDL_PauseAudioDevice(dispositivo_ui, 0);
+    for (int i=0;i<2;++i) {
+        SDL_AudioSpec origem;
+        Uint8 *dados = NULL;
+        Uint32 tamanho = 0;
+        if (!SDL_LoadWAV(arquivos[i], &origem, &dados, &tamanho)) {
+            SDL_Log("Som UI indisponivel: %s", arquivos[i]);
+            continue;
+        }
+        SDL_AudioCVT conversor;
+        if (SDL_BuildAudioCVT(&conversor, origem.format, origem.channels,
+                             origem.freq, formato.format, formato.channels,
+                             formato.freq) < 0) {
+            SDL_FreeWAV(dados);
+            continue;
+        }
+        conversor.len = (int)tamanho;
+        conversor.buf = (Uint8 *)SDL_malloc(tamanho * conversor.len_mult);
+        if (conversor.buf) {
+            SDL_memcpy(conversor.buf,dados,tamanho);
+            if (SDL_ConvertAudio(&conversor)==0) {
+                sons_ui[i]=conversor.buf;
+                tamanhos_ui[i]=(Uint32)conversor.len_cvt;
+                if(i==UI_SOM_NAVEGACAO) {
+                    /* Cliques curtos e sem estalos: a tecla pode repetir
+                       continuamente sem cortar o sample anterior. */
+                    Uint32 maximo=44100*4*110/1000;
+                    if(tamanhos_ui[i]>maximo) tamanhos_ui[i]=maximo;
+                    Uint32 quadros=tamanhos_ui[i]/4;
+                    Uint32 fade=quadros<441?quadros:441;
+                    Sint16 *pcm=(Sint16 *)sons_ui[i];
+                    for(Uint32 j=0;j<fade;++j) {
+                        float ganho=(float)(fade-j)/(float)fade;
+                        Uint32 k=(quadros-fade+j)*2;
+                        pcm[k]=(Sint16)(pcm[k]*ganho);
+                        pcm[k+1]=(Sint16)(pcm[k+1]*ganho);
+                    }
+                }
+            } else SDL_free(conversor.buf);
+        }
+        SDL_FreeWAV(dados);
     }
-    for(unsigned y=0;y<h;++y)
-        memcpy(ultimo_frame_bytes+(size_t)y*row,
-               (const unsigned char*)data+(size_t)y*pitch,row);
-    ultimo_frame_w=(int)w;
-    ultimo_frame_h=(int)h;
-    ultimo_frame_pitch=(int)row;
-    ultimo_frame_format=(Uint32)formato_de_cor;
+}
+void ui_som_tocar(UiSom som) {
+    if (!dispositivo_ui || som<UI_SOM_NAVEGACAO || som>UI_SOM_TROCA ||
+        !sons_ui[som] || !tamanhos_ui[som]) return;
+    if(som==UI_SOM_NAVEGACAO) {
+        Uint32 agora=SDL_GetTicks();
+        if(ultimo_som_navegacao && agora-ultimo_som_navegacao<88) return;
+        /* Nao reiniciar o clique a cada tecla repetida: deixa soar ate
+           o final; limita a fila para nao atrasar o som da selecao. */
+        if(SDL_GetQueuedAudioSize(dispositivo_ui)>44100*4*55/1000) return;
+        ultimo_som_navegacao=agora;
+    } else {
+        SDL_ClearQueuedAudio(dispositivo_ui);
+    }
+    SDL_QueueAudio(dispositivo_ui,sons_ui[som],tamanhos_ui[som]);
 }
 
-SDL_Surface *copiar_frame_jogo_atual(void) {
-    if(!ultimo_frame_bytes || !ultimo_frame_w || !ultimo_frame_h) return NULL;
-    SDL_Surface *surface=SDL_CreateRGBSurfaceWithFormat(
-        0,ultimo_frame_w,ultimo_frame_h,32,SDL_PIXELFORMAT_ARGB8888);
-    if(!surface) return NULL;
-    if(SDL_ConvertPixels(ultimo_frame_w,ultimo_frame_h,
-           ultimo_frame_format,ultimo_frame_bytes,ultimo_frame_pitch,
-           SDL_PIXELFORMAT_ARGB8888,surface->pixels,surface->pitch)!=0) {
-        SDL_FreeSurface(surface);
-        return NULL;
-    }
-    return surface;
-}
+
+
 
 /* O dashboard usa as coordenadas historicas 1280x720.
    SDL_RenderSetLogicalSize calcula uma unica escala uniforme para qualquer
@@ -81,6 +107,7 @@ void configurar_video_menu(void) {
 }
 
 void configurar_video_jogo(void) {
+    if(dispositivo_ui) SDL_ClearQueuedAudio(dispositivo_ui);
     if (!renderer) return;
     modo_menu_ativo=0;
     SDL_RenderSetLogicalSize(renderer,0,0);
@@ -111,6 +138,7 @@ bool init_video_audio(void) {
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer) return false;
+    carregar_sons_ui();
     configurar_video_menu();
     return true;
 }
@@ -125,6 +153,12 @@ bool configurar_audio_core(int rate) {
     spec.samples=1024;
     if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
     dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    /* Alguns drivers abrem apenas um dispositivo. O jogo tem prioridade. */
+    if(!dispositivo_audio && dispositivo_ui) {
+        SDL_CloseAudioDevice(dispositivo_ui);
+        dispositivo_ui=0;
+        dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    }
     audio_rate=dispositivo_audio?rate:0;
     if(!dispositivo_audio) return false;
     SDL_PauseAudioDevice(dispositivo_audio,audio_paused?1:0);
@@ -135,23 +169,21 @@ void fechar_video_audio(void) {
     if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
     dispositivo_audio=0;
     audio_rate=0;
-    limpar_frame_armazenado();
-    if (textura_jogo) {
-        SDL_DestroyTexture(textura_jogo);
+    if (dispositivo_ui) {
+        SDL_CloseAudioDevice(dispositivo_ui);
+        dispositivo_ui=0;
     }
+    for(int i=0;i<2;++i) {
+        SDL_free(sons_ui[i]);
+        sons_ui[i]=NULL;
+        tamanhos_ui[i]=0;
+    }
+    descartar_textura_jogo();
     ui_shapes_close();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     IMG_Quit();
     SDL_Quit();
-}
-
-void descartar_textura_jogo(void) {
-    limpar_frame_armazenado();
-    if (textura_jogo) {
-        SDL_DestroyTexture(textura_jogo);
-        textura_jogo = NULL;
-    }
 }
 
 void limpar_audio(void) {
@@ -162,39 +194,6 @@ void pausar_audio(bool pausado) {
     audio_paused=pausado;
     if (dispositivo_audio)
         SDL_PauseAudioDevice(dispositivo_audio,pausado ? 1 : 0);
-}
-
-void retro_video_refresh_cb(const void *data, unsigned width, unsigned height, size_t pitch) {
-    if (!renderer || !data || data == RETRO_HW_FRAME_BUFFER_VALID ||
-        !width || !height || width > INT_MAX || height > INT_MAX || pitch > INT_MAX)
-        return;
-
-    const int bpp = SDL_BYTESPERPIXEL(formato_de_cor);
-    if (bpp < 1 || bpp > 4 || width > pitch / (size_t)bpp) return;
-
-    int textura_w = 0, textura_h = 0;
-    Uint32 textura_formato = SDL_PIXELFORMAT_UNKNOWN;
-    if (textura_jogo)
-        SDL_QueryTexture(textura_jogo, &textura_formato, NULL, &textura_w, &textura_h);
-
-    /* O core pode renegociar dimensoes ou formato durante a sessao. */
-    if (!textura_jogo || textura_w != (int)width || textura_h != (int)height ||
-        textura_formato != (Uint32)formato_de_cor) {
-        SDL_Texture *nova = SDL_CreateTexture(renderer, formato_de_cor,
-                                              SDL_TEXTUREACCESS_STREAMING,
-                                              (int)width, (int)height);
-        if (!nova) return;
-        if (SDL_UpdateTexture(nova, NULL, data, (int)pitch) != 0) {
-            SDL_DestroyTexture(nova);
-            return;
-        }
-        if (textura_jogo) SDL_DestroyTexture(textura_jogo);
-        textura_jogo = nova;
-        limpar_frame_armazenado();
-    } else if (SDL_UpdateTexture(textura_jogo, NULL, data, (int)pitch) != 0) {
-        return;
-    }
-    registrar_frame(data, width, height, pitch);
 }
 
 void retro_audio_sample_cb(int16_t left, int16_t right) {
@@ -218,12 +217,5 @@ bool game_video_rect(SDL_Rect *out) {
     if(SDL_GetRendererOutputSize(renderer,&w,&h)!=0 ||
        SDL_QueryTexture(textura_jogo,NULL,NULL,&tw,&th)!=0 ||
        w<=0 || h<=0 || tw<=0 || th<=0) return false;
-    double aspect=proporcao_video>0 && isfinite(proporcao_video)?
-        proporcao_video:(double)tw/th;
-    int dw=w,dh=h;
-    if((double)w/h>aspect) dw=(int)(h*aspect+0.5);
-    else dh=(int)(w/aspect+0.5);
-    if(dw<1 || dh<1 || dw>w || dh>h) return false;
-    *out=(SDL_Rect){(w-dw)/2,(h-dh)/2,dw,dh};
-    return true;
+    return video_calcular_destino(w,h,tw,th,NULL,proporcao_video,video_proporcao,video_escala,out)!=0;
 }

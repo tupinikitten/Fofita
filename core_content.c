@@ -10,7 +10,7 @@ void core_content_release(CoreContent *content) {
     *content=(CoreContent){0};
 }
 
-bool core_content_open(CoreContent *out, const char *path, bool need_fullpath) {
+bool core_content_open(CoreContent *out, const char *path, bool need_fullpath, size_t max_bytes) {
     if(!out || out->path || out->data || out->size || !path || !path[0])
         return false;
 
@@ -23,12 +23,19 @@ bool core_content_open(CoreContent *out, const char *path, bool need_fullpath) {
     if(!prepared.path) goto error;
     memcpy(prepared.path,path,len+1);
 
-    if(!need_fullpath) {
-        /* Primeira etapa B1: ROMs em memoria ainda usam fseek/ftell.
-           Imagens grandes devem usar um core que peça need_fullpath. */
+    long file_size = 0;
+    if(!need_fullpath || max_bytes) {
+        /* Verificar o limite antes de alocar ou entregar o arquivo ao core. */
         if(fseek(file,0,SEEK_END)!=0) goto error;
-        long file_size=ftell(file);
-        if(file_size<=0 || fseek(file,0,SEEK_SET)!=0) goto error;
+        file_size=ftell(file);
+        if(file_size<=0 || (max_bytes && (size_t)file_size>max_bytes) ||
+           fseek(file,0,SEEK_SET)!=0) goto error;
+    } else if(fgetc(file)==EOF) {
+        /* Cores fullpath podem usar imagens grandes; evitar ftell de 32 bits. */
+        goto error;
+    }
+
+    if(!need_fullpath) {
         prepared.size=(size_t)file_size;
         prepared.data=malloc(prepared.size);
         if(!prepared.data) goto error;
