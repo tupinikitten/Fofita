@@ -578,7 +578,11 @@ jobs:
           echo "Renderers testados: $executados"
           [ -z "$falhas" ] || { echo "::error::Renderers com falha:$falhas"; exit 1; }
           echo "::group::test_core_gl"
-          ./test_core_gl.exe
+          # O executavel da sonda resolve GL via SDL, sem imports GL diretos.
+          # Selecionar explicitamente o Mesa da copia de teste, nunca o do pacote final.
+          codigo=0
+          /usr/bin/timeout 90 ./test_core_gl.exe "$(cygpath -m "$PWD/opengl32.dll")" || codigo=$?
+          [ "$codigo" = 0 ] || { echo "::error::test_core_gl falhou (codigo $codigo)"; exit 1; }
           echo "::endgroup::"
           for par in nes:fceumm gb:gambatte gbc:gambatte; do
             echo "::group::test_core (${par%:*})"

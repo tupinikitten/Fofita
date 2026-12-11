@@ -621,3 +621,11 @@ Merge direto dos HEADs backend de2106e e Visual Engine ffb841a. Revisar os 19 co
 - AUD-PERF: recuperação limitada a três frames por iteração, sem executar em pausa; preservar limites de dimensão e proporção. Medições em hardware real pendentes.
 - AUD-PRIV: sem novas operações de rede, coleta, diretórios de usuário ou dependências; testes usam ROMs sintéticas e perfil de CI. Nenhum dado pessoal no artefato.
 - AUD-GATE: workflow da nova branch herda ambos os gates; adicionar teste de integração real sessão + shader + menu rápido + três slots e miniaturas, teste framebuffer GL e rejeição de geometria excessiva. Preservar testes das duas origens e sintaxe dos módulos portáveis. Testes portáveis específicos e gate local executados; build/testes Windows pendentes.
+
+### Revisao incremental — 11/12/2026 — timeout da sonda OpenGL na integração completa
+
+Execução 48853299837: compilação e todos os quatro renderizadores (209 verificações cada) passaram, mas a etapa GPU excedeu dez minutos depois de iniciar test_core_gl, sem diagnóstico de falha. A sonda usa funções GL obtidas dinamicamente, portanto o link -lopengl32 não garante que o Mesa de teste será carregado. Selecionar explicitamente o caminho absoluto da DLL Mesa já instalada na cópia isolada da CI; substituir assert pela verificação fatal com mensagem e saída não modal, registrar progresso e limitar o tempo individual da sonda. Hipóteses de driver/diálogo ainda precisam da próxima execução para confirmação; não remover nenhuma verificação nem distribuir Mesa no pacote.
+
+- AUD-PERF: timeout de 90 segundos por sonda; sem alteração no loop do aplicativo ou orçamento de FPS.
+- AUD-PRIV: caminho GL explícito exclusivamente na cópia de testes; nenhuma alteração no loader de produção, nos dados pessoais ou nas dependências distribuídas.
+- AUD-GATE: manter validação de contexto, limites, framebuffer, orientação, formato e limpeza; preservar os testes GPU anteriores e a sessão integrada. Teste local da sequência SDL/OpenGL via runtime Linux com Mesa 4.5 passou, assim como sessão, registro, conteúdo e estados. SDK SDL de desenvolvimento ausente neste ambiente; validação do executável C no Windows permanece na CI.
