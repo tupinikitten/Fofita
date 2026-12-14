@@ -200,9 +200,14 @@ static void testar_sessao_integrada(const char *nucleo,const char *console,const
     started=game_session_start(nucleo,rom);
     VERIFICAR(started,"reabrir jogo");
     if(started) {
+        /* O frontend roda o primeiro quadro antes de consultar savestates. */
+        game_session_run_frame();
         VERIFICAR(game_session_set_paused(true),"pausar jogo reaberto");
-        for(unsigned slot=1;slot<=FOFITA_STATE_SLOTS;++slot)
-            VERIFICAR(game_session_state_slot_status(slot)==STATE_IO_OK,"slot persistiu %u",slot);
+        for(unsigned slot=1;slot<=FOFITA_STATE_SLOTS;++slot) {
+            StateIOResult status=game_session_state_slot_status(slot);
+            VERIFICAR(status==STATE_IO_OK,"slot persistiu %u (%s)",slot,
+                      state_io_description(status));
+        }
         ui_quick_menu_open(cfg,nucleo,profile);
         ui_quick_menu_key(SDLK_DOWN);
         ui_quick_menu_key(SDLK_DOWN);

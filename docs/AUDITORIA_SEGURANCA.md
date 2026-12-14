@@ -637,3 +637,11 @@ O log da execução 48861245627 mostra que a sonda OpenGL desenhou e capturou o 
 - AUD-PERF: uma linha de ajuda estática e uma conversão de coordenadas a menos por evento do mouse. A sonda mantém timeout individual.
 - AUD-PRIV: sem novos dados, permissões, arquivos pessoais ou DLLs no pacote.
 - AUD-GATE: teste do editor abre pelo funil com clique e verifica cancelamento, aplicação e persistência. A sonda mantém as verificações de contexto, framebuffer, orientação e limpeza no job Linux que condiciona o build Windows. A nova execução verifica o pacote integrado e sua publicação.
+
+### Revisao incremental — 14/12/2026 — validar slots após o primeiro quadro da sessão reaberta
+
+A execução 49252557190 compilou e aprovou os quatro renderizadores. O teste integrado pausou o NES imediatamente após reabrir a ROM. Nesse ponto o backend devolve STATE_IO_UNSUPPORTED, pois ainda não rodou o primeiro quadro. Executar um quadro antes da pausa reproduz o ciclo de jogo e permite verificar os três slots e a restauração pelo menu rápido. O diagnóstico passa a incluir o retorno de cada slot.
+
+- AUD-PERF: um quadro adicional no teste integrado.
+- AUD-PRIV: o teste continua usando a ROM sintética e o perfil do runner.
+- AUD-GATE: preservar as asserções de persistência e restauração. Testes portáveis de sessão e armazenamento executados localmente. A execução Windows confirma o teste integrado.
