@@ -136,7 +136,15 @@ jobs:
           git -C gambatte fetch -q --depth 1 https://github.com/libretro/gambatte-libretro "$GAMBATTE_COMMIT"
           git -C gambatte checkout -q FETCH_HEAD
           test "$(git -C gambatte rev-parse HEAD)" = "$GAMBATTE_COMMIT"
-          make -C gambatte -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4
+          # O loader do Fofita nao procura dependencias do core no PATH.
+          # Inclua o runtime pthread no proprio core de teste.
+          make -C gambatte -f Makefile.libretro platform=win CC=gcc CXX=g++ -j4 \
+            LDFLAGS='-Wl,-Bstatic,--whole-archive -lwinpthread -Wl,--no-whole-archive,-Bdynamic -lws2_32'
+          objdump -p gambatte/gambatte_libretro.dll > gb-core-imports.txt
+          if grep -Eiq 'DLL Name: (libwinpthread|libgcc|libstdc[+][+])' gb-core-imports.txt; then
+            echo '::error::Gambatte de teste depende de runtime MinGW externo'
+            exit 1
+          fi
           mkdir -p gb-core
           cp gambatte/gambatte_libretro.dll gb-core/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

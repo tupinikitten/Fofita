@@ -671,3 +671,11 @@ Remover o desenho do slot e o atraso na abertura por clique, Enter e controle. D
 - AUD-PERF: remover a espera fixa de 380 ms. A segunda tentativa de GB/GBC ocorre somente após falha do primeiro core e se o outro estiver instalado. Limites de ROM e vídeo preservados.
 - AUD-PRIV: mensagens fixas identificam a etapa da falha sem revelar caminhos. O core alternativo usa sua própria identificação de saves e a preferência gravada permanece intacta. Sem novas DLLs ou operações de rede.
 - AUD-GATE: testes locais de sessão, conteúdo Libretro, diretórios, registro, SRAM, três slots e sondas de qualidade passaram. A CI Windows executa as ROMs sintéticas com Gambatte e a nova sonda de renderização. O Pac-Man e as ROMs/DLLs do ambiente em que a falha foi relatada ainda precisam ser verificados.
+
+### Revisao incremental — 14/12/2026 — compatibilidade do Gambatte de teste fora do runner
+
+A DLL Gambatte da execução 49383102118 importa libwinpthread-1.dll. O ZIP Fofita-Windows da execução anterior, 49353347262, não contém essa dependência. A cópia de teste da CI instala Mesa e dependências adicionais. Compilar o Gambatte de teste com libwinpthread estática e rejeitar imports do runtime MinGW identifica essa incompatibilidade antes da prova de abertura das ROMs GB/GBC.
+
+- AUD-PERF: mudança na ligação da DLL de teste, sem alteração do laço de áudio e vídeo. O tamanho da DLL de teste é registrado no artefato pela CI.
+- AUD-PRIV: manter a busca restrita do loader e a origem do código-fonte fixada. A DLL de teste continua fora do ZIP Fofita-Windows, sem novas dependências distribuídas com o executável.
+- AUD-GATE: manter o teste de ROMs GB/GBC com o mesmo artefato produzido pelo job. Verificar no runner o link, os imports e a abertura sintética. A DLL instalada no computador do relato ainda não foi identificada.
