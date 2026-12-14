@@ -69,7 +69,15 @@ static void testar_lista_consoles(void) {
     size_t count=0;
     const ConsoleConfig *all=console_registry_get_all(&count);
     VERIFICAR(count==14,"cadastro dos 14 consoles");
+    tecla(SDLK_LEFT); tecla(SDLK_LEFT);
+    tecla(SDLK_RETURN); tecla(SDLK_RETURN);
+    VERIFICAR(config_contem("ocultar_sem_roms=1"),"borda dos jogos mantém o foco na lateral");
+    tecla(SDLK_RETURN); tecla(SDLK_ESCAPE); tecla(SDLK_RIGHT);
     tecla(SDLK_UP);
+    tecla(SDLK_LEFT); tecla(SDLK_LEFT);
+    tecla(SDLK_RETURN); tecla(SDLK_RETURN);
+    VERIFICAR(config_contem("ocultar_sem_roms=1"),"borda dos consoles mantém o foco na lateral");
+    tecla(SDLK_RETURN); tecla(SDLK_ESCAPE); tecla(SDLK_RIGHT);
     for(size_t i=0; i<count; ++i) {
         const ConsoleConfig *c=ui_menu_console_atual();
         VERIFICAR(c==&all[i],"navegacao esperava %s",all[i].id);

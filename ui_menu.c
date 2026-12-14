@@ -200,12 +200,13 @@ static int sidebar_visivel = 1;
 static bool controle_presente;
 static char titulo_pausado[256];
 
-void ui_menu_jogo_pausado(const char *titulo) {
-    snprintf(titulo_pausado,sizeof(titulo_pausado),"%s",titulo?titulo:"");
-}
-
 static char aviso[128] = "";
 static Uint32 aviso_ate = 0;
+
+void ui_menu_jogo_pausado(const char *titulo) {
+    snprintf(titulo_pausado,sizeof(titulo_pausado),"%s",titulo?titulo:"");
+    if(titulo) aviso_ate=0;
+}
 static void limpar_cache_arredondado(void);
 
 /* Menu unico, compacto e translucido. Mesmo retangulo controla
@@ -1655,8 +1656,6 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         } else if (tecla == SDLK_RIGHT || tecla == SDLK_ESCAPE) {
             foco = foco_antes_da_lateral==FOCO_CABECALHO && consoles_cabecalho_visivel
                 ? FOCO_CABECALHO : FOCO_CARROSSEL;
-        } else if (tecla == SDLK_LEFT) {
-            foco = FOCO_CARROSSEL;
         } else if (tecla_confirmar(tecla)) {
             switch (item_lateral) {
             case LATERAL_SAIR:
@@ -1814,8 +1813,9 @@ static EfeitoLayout efeito_layout(int vw,int vh) {
         if(g.moldura.y-(g.painel.y+50)>=20)
             g.teste=(SDL_Rect){g.moldura.x+g.moldura.w-124,g.moldura.y-22,124,18};
     }
-    int y=g.painel.y+54;
+    int y=g.painel.y+(lado?84:54);
     for(int i=0;i<n;++i) {
+        if(lado && i==0) continue;
         int altura=passo+(efeito_nsliders()&&i==1?extra:0);
         g.linha[i]=(SDL_Rect){g.painel.x+20,y,largura,altura-6};
         y+=altura;
@@ -1831,8 +1831,10 @@ static EfeitoLayout efeito_layout(int vw,int vh) {
     if(aw<0) aw=0;
     g.esquerda=(SDL_Rect){l.x,l.y+(l.h-aw)/2,aw,aw};
     g.direita=(SDL_Rect){l.x+l.w-aw,l.y+(l.h-aw)/2,aw,aw};
-    int ph=l.h-32; if(ph>24) ph=24; if(ph<0) ph=0;
-    g.paleta=(SDL_Rect){l.x+aw+12,l.y+l.h-ph-8,l.w-2*aw-24,ph};
+    int ph=l.h-32; if(ph>20) ph=20; if(ph<0) ph=0;
+    int largura_paleta=l.w-2*aw-24;
+    if(largura_paleta>220) largura_paleta=220;
+    g.paleta=(SDL_Rect){l.x+(l.w-largura_paleta)/2,l.y+l.h-ph-8,largura_paleta,ph};
     for(int i=0;i<efeito_nsliders();++i) {
         l=g.linha[i+2];
         g.slider[i]=(SDL_Rect){l.x+l.w/2,l.y+l.h/2-4,l.w/2-64,8};
@@ -2667,16 +2669,10 @@ void ui_menu_desenhar(void) {
                 int cy=g.paleta.h>0?l.y+(g.paleta.y-l.y)/2:l.y+l.h/2;
                 ui_texto_desenhar_centro(ajustado,l.x+l.w/2,ui_texto_y_no_meio(cy,1),1,e.tinta,sem);
                 if(g.paleta.w>=16 && g.paleta.h>0) {
-                    /* Base arredondada e blocos internos: somente extremidades curvas. */
-                    arredondado(g.paleta,6,pal[k][0],0);
-                    int x3=g.paleta.x+3*g.paleta.w/4;
-                    SDL_Rect ultimo={x3-6,g.paleta.y,g.paleta.x+g.paleta.w-x3+6,g.paleta.h};
-                    arredondado(ultimo,6,pal[k][3],0);
-                    for(int j=1;j<=2;++j) {
-                        int ini=g.paleta.x+j*g.paleta.w/4;
-                        int fim=g.paleta.x+(j+1)*g.paleta.w/4;
-                        preencher((SDL_Rect){ini,g.paleta.y,fim-ini,g.paleta.h},pal[k][j]);
-                    }
+                    const int passo_bloco=g.paleta.w/4;
+                    for(int j=0;j<4;++j)
+                        arredondado((SDL_Rect){g.paleta.x+j*passo_bloco,g.paleta.y,
+                                              passo_bloco-5,g.paleta.h},6,pal[k][j],0);
                 }
                 arredondado(g.esquerda,8,e.botao,0); arredondado(g.direita,8,e.botao,0);
                 ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,1),1,e.botao_tinta,sem);

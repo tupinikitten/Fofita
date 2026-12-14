@@ -655,3 +655,11 @@ O PDF de referência orientou a cápsula de pausa com teclas, relógio, editor L
 - AUD-PERF: filtro usa catálogo em memória quando a visibilidade é reconstruída. Data de savestate é consultada ao abrir ou atualizar os slots, sem leitura por quadro.
 - AUD-PRIV: ID do perfil de controles validado para compor nome dentro do diretório de configurações existente. Sem envio de nomes de jogos, dados de controle ou estados.
 - AUD-GATE: teste do Dashboard com 225 verificações locais, incluindo foco nas duas bordas, filtro real de console vazio e persistência de dois layouts. Teste SDL local de perfis distintos. Menu rápido e pacote Windows continuam cobertos no workflow.
+
+### Revisao incremental — 14/12/2026 — foco lateral e acabamento do editor
+
+Após inspeção visual local, aproximar o cartão de variante do topo, usar amostras de paleta separadas e limpar avisos antigos ao entrar em pausa. A repetição da seta esquerda conserva o foco lateral; o retorno usa direita ou Esc.
+
+- AUD-PERF: mesmas texturas limitadas e quantidade de elementos.
+- AUD-PRIV: sem alteração em dados, rede ou persistência.
+- AUD-GATE: ampliar o teste de navegação para pressionamentos repetidos e preservar os testes dos perfis, layouts e filtro.

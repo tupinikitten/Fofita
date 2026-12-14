@@ -166,9 +166,9 @@ static void voltar_ao_menu(void) {
     em_menu=true;
     dialog_kind=DIALOG_NONE;
     ui_menu_focar_carrossel();
+    ui_menu_jogo_pausado(titulo_jogo);
     if(shader_falhou())
         ui_menu_aviso("Shader indisponivel: imagem normal (ver fofita_shader.log)");
-    ui_menu_jogo_pausado(titulo_jogo);
     SDL_SetWindowTitle(window,"Fofita | Jogo em pausa");
     titulo_estado_ate=0;
 }
