@@ -384,7 +384,7 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         ui_shapes_rounded(r,(SDL_Rect){head_x+14,135,20,29},4,theme.accent,0);
         head_x+=64;
     }
-    txt((page==QUICK_CONSOLE || page==QUICK_CORE || page==QUICK_SETTINGS)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
+    txt((page==QUICK_CONSOLE || page==QUICK_CORE || page==QUICK_SETTINGS)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,ui_texto_y_no_meio(147,2),2,theme.text);
     const char *subtitle=page==QUICK_CORE?"Emulador":
         page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":
         page==QUICK_SETTINGS?session_console->nome:

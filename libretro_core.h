@@ -18,6 +18,8 @@ typedef struct {
 const CoreCapabilities *core_get_capabilities(void);
 bool init_core(const char* core_path);
 bool load_game(const char* game_path);
+/* Mensagem fixa da ultima tentativa, sem caminhos; sobrevive ao fechamento. */
+const char *core_start_error(void);
 void run_core(void);
 double core_frame_rate(void);
 /* B2.2: chamadas somente na thread de emulacao, apos o primeiro quadro.

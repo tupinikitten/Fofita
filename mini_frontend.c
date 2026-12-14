@@ -36,8 +36,7 @@ bool em_menu = true;
 static Uint32 titulo_estado_ate=0;
 static char titulo_jogo[256];
 /* Modal visivel no Dashboard: preserva jogo pausado ate confirmacao. */
-typedef enum { DIALOG_NONE, DIALOG_CLOSE, DIALOG_SWITCH } DialogKind;
-static DialogKind dialog_kind=DIALOG_NONE;
+static bool dialog_switch;
 static bool dialog_yes=false;
 static const ConsoleConfig *pending_console;
 static const char *pending_core;
@@ -82,9 +81,19 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
     if(!core || !rom || !core[0] || !rom[0]) return false;
     proporcao_video=0.0f;
     if(!game_session_start(core,rom)) {
-        ui_menu_aviso(game_session_last_error()==GAME_SESSION_ERROR_CORE ?
-            "Falha ao carregar o nucleo do console" : "Falha ao abrir a ROM");
-        return false;
+        const char *fallback=NULL;
+        GameSessionError erro=game_session_last_error();
+        if(console && (strcmp(console->id,"gb")==0 || strcmp(console->id,"gbc")==0) &&
+           (erro==GAME_SESSION_ERROR_CORE || erro==GAME_SESSION_ERROR_GAME))
+            fallback=console_registry_core_opcao(console,core==console->caminho_core);
+        if(!fallback || fallback==core || !game_session_start(fallback,rom)) {
+            const char *detalhe=core_start_error();
+            ui_menu_aviso(game_session_last_error()==GAME_SESSION_ERROR_ARGUMENT
+                ? "Caminho do jogo muito longo"
+                : detalhe ? detalhe : "Falha ao iniciar o jogo");
+            return false;
+        }
+        core=fallback;
     }
     active_console=console;
     active_core=core;
@@ -130,7 +139,7 @@ static bool iniciar_jogo_atual(void) {
             }
             pending_console=console;
             pending_core=core;
-            dialog_kind=DIALOG_SWITCH;
+            dialog_switch=true;
             dialog_yes=false;
             return false;
         }
@@ -164,7 +173,7 @@ static void voltar_ao_menu(void) {
     configurar_video_menu();
     input_latch_reset();
     em_menu=true;
-    dialog_kind=DIALOG_NONE;
+    dialog_switch=false;
     ui_menu_focar_carrossel();
     ui_menu_jogo_pausado(titulo_jogo);
     if(shader_falhou())
@@ -189,20 +198,19 @@ static void fechar_jogo_suspenso(void) {
     ui_menu_aviso("Jogo fechado; saves preservados");
 }
 static void confirmar_dialogo(void) {
-    DialogKind kind=dialog_kind;
-    dialog_kind=DIALOG_NONE;
+    dialog_switch=false;
     if(!dialog_yes || game_session_state()!=GAME_SESSION_PAUSED) {
         ui_menu_aviso("Cancelado; a partida segue suspensa");
         return;
     }
     fechar_jogo_suspenso();
-    if(kind==DIALOG_SWITCH) iniciar_jogo_novo(pending_console,pending_core,pending_rom);
+    iniciar_jogo_novo(pending_console,pending_core,pending_rom);
 }
 static const SDL_Rect dialog_cancel={352,395,282,56};
 static const SDL_Rect dialog_accept={646,395,282,56};
 
 static void desenhar_dialogo_dashboard(void) {
-    if(dialog_kind==DIALOG_NONE) return;
+    if(!dialog_switch) return;
     UiOverlayPalette theme=ui_overlay_palette();
     SDL_Color no_shadow={0,0,0,0};
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
@@ -221,12 +229,11 @@ static void desenhar_dialogo_dashboard(void) {
         ui_shapes_rounded(renderer,(SDL_Rect){383,305,3,12},1,theme.panel,0);
         ui_shapes_rounded(renderer,(SDL_Rect){383,320,3,3},1,theme.panel,0);
     }
-    ui_texto_desenhar("Fechar o jogo atual?",434,280,3,theme.text,no_shadow);
-    if(dialog_kind==DIALOG_SWITCH)
-        ui_texto_desenhar("Para abrir outro jogo, o atual será encerrado.",
+    ui_texto_desenhar("Fechar o jogo atual?",434,289,2,theme.text,no_shadow);
+    ui_texto_desenhar("Para abrir outro jogo, o atual será encerrado.",
                          434,325,1,theme.muted,no_shadow);
     ui_texto_desenhar("O progresso não salvo será perdido.",
-                     434,dialog_kind==DIALOG_SWITCH?350:325,1,theme.muted,no_shadow);
+                     434,350,1,theme.muted,no_shadow);
     SDL_Rect cancel=dialog_cancel, accept=dialog_accept;
     ui_shapes_rounded(renderer,cancel,28,dialog_yes?theme.tile:theme.selected,0);
     ui_shapes_rounded(renderer,accept,28,dialog_yes?theme.selected:theme.tile,0);
@@ -286,7 +293,6 @@ int main(int argc, char *argv[]) {
 
     profile_root=SDL_GetPrefPath("TupiniKitten","Fofita");
     bool rodando = true;
-    Uint32 iniciar_apos = 0;
     SDL_Event event;
     SDL_GameController *controle = NULL;
     Uint32 repeticao_analogica = 0;
@@ -358,7 +364,7 @@ int main(int argc, char *argv[]) {
                 continue;
             }
             if(event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT) {
-                if(em_menu && dialog_kind!=DIALOG_NONE) {
+                if(em_menu && dialog_switch) {
                     SDL_Point pt={event.button.x,event.button.y};
                     if(SDL_PointInRect(&pt,&dialog_cancel) || SDL_PointInRect(&pt,&dialog_accept)) {
                         dialog_yes=SDL_PointInRect(&pt,&dialog_accept);
@@ -369,10 +375,7 @@ int main(int argc, char *argv[]) {
                 if(em_menu) {
                     /* SDL_RenderSetLogicalSize ja converte os eventos do mouse. */
                     MenuAcao a=ui_menu_clique(event.button.x,event.button.y);
-                    if(a==MENU_ACAO_INICIAR_JOGO) {
-                        ui_menu_animar_slot();
-                        iniciar_apos=SDL_GetTicks()+380;
-                    }
+                    if(a==MENU_ACAO_INICIAR_JOGO) iniciar_jogo_atual();
                 }
                 continue;
             }
@@ -451,9 +454,14 @@ int main(int argc, char *argv[]) {
             if(repetir && tecla!=SDLK_LEFT && tecla!=SDLK_RIGHT &&
                tecla!=SDLK_UP && tecla!=SDLK_DOWN) continue;
 
-            if(em_menu && dialog_kind!=DIALOG_NONE) {
+            if(em_menu && tecla==SDLK_DELETE && game_session_state()==GAME_SESSION_PAUSED) {
+                dialog_switch=false;
+                fechar_jogo_suspenso();
+                continue;
+            }
+            if(em_menu && dialog_switch) {
                 if(tecla==SDLK_ESCAPE || tecla==SDLK_BACKSPACE) {
-                    dialog_kind=DIALOG_NONE;
+                    dialog_switch=false;
                     ui_menu_aviso("Cancelado; jogo segue suspenso");
                 } else if(tecla==SDLK_LEFT) dialog_yes=false;
                 else if(tecla==SDLK_RIGHT) dialog_yes=true;
@@ -462,17 +470,9 @@ int main(int argc, char *argv[]) {
                 continue;
             }
             if (em_menu) {
-                if(tecla==SDLK_DELETE && game_session_state()==GAME_SESSION_PAUSED) {
-                    dialog_kind=DIALOG_CLOSE;
-                    dialog_yes=false;
-                    continue;
-                }
                 MenuAcao acao = ui_menu_tecla(tecla, mod);
 
-                if (acao == MENU_ACAO_INICIAR_JOGO) {
-                    ui_menu_animar_slot();
-                    iniciar_apos=SDL_GetTicks()+380;
-                }
+                if (acao == MENU_ACAO_INICIAR_JOGO) iniciar_jogo_atual();
                 else if (acao == MENU_ACAO_SAIR) rodando = false;
             } else if(ui_quick_menu_is_open()) {
                 if(tecla==SDLK_TAB) {
@@ -518,10 +518,6 @@ int main(int argc, char *argv[]) {
         if(titulo_estado_ate && (Sint32)(SDL_GetTicks()-titulo_estado_ate)>=0) {
             titulo_estado_ate=0;
             SDL_SetWindowTitle(window,em_menu?"Fofita":"Fofita | Tab: Menu rapido");
-        }
-         if (em_menu && iniciar_apos && SDL_GetTicks()>=iniciar_apos) {
-            iniciar_apos=0;
-            iniciar_jogo_atual();
         }
 
         bool playing=game_session_state()==GAME_SESSION_PLAYING && !em_menu;

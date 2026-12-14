@@ -38,6 +38,15 @@ static void (*api_get_system_info)(struct retro_system_info*) = NULL;
 static int jogo_carregado = 0;
 static void (*api_get_av_info)(struct retro_system_av_info*) = NULL;
 static double core_fps=60.0;
+static const char *start_error;
+const char *core_start_error(void) { return start_error; }
+
+static bool start_failed(const char *message) {
+    start_error=message;
+    fprintf(stderr,"%s\n",message);
+    return false;
+}
+
 double core_frame_rate(void) { return core_fps; }
 static bool configure_av(const struct retro_system_av_info *av) {
     if(!av || !isfinite(av->timing.fps) || av->timing.fps<10.0 ||
@@ -475,15 +484,21 @@ static void core_video_refresh(const void *data, unsigned width,
    Nao usar CWD/PATH como fallback. Caminho Unicode para perfis do Windows. */
 static HMODULE carregar_core(const char *path) {
     wchar_t *full=app_core_absolute_path(path);
-    if(!full) return NULL;
+    if(!full) {
+        SetLastError(ERROR_FILE_NOT_FOUND);
+        return NULL;
+    }
     HMODULE dll=LoadLibraryExW(full,NULL,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
         LOAD_LIBRARY_SEARCH_SYSTEM32);
+    DWORD error=dll ? ERROR_SUCCESS : GetLastError();
     free(full);
+    if(!dll) SetLastError(error);
     return dll;
 }
 bool init_core(const char* core_path) {
     /* O dono da sessao deve fechar o core explicitamente antes de trocar. */
     if(core_dll || !core_path || !core_path[0]) return false;
+    start_error=NULL;
     clear_option_defaults();
     capacidades = (CoreCapabilities){0};
     precisa_caminho_completo = false;
@@ -497,8 +512,12 @@ bool init_core(const char* core_path) {
     core_paths_clear();
     core_dll = carregar_core(core_path);
     if (!core_dll) {
-        printf("Erro ao carregar a DLL do nucleo.\n");
-        return false;
+        DWORD error=GetLastError();
+        if(error==ERROR_BAD_EXE_FORMAT)
+            return start_failed("DLL do nucleo incompativel com o Windows do Fofita");
+        if(error==ERROR_MOD_NOT_FOUND || error==ERROR_FILE_NOT_FOUND)
+            return start_failed("DLL do nucleo ou dependencia ausente");
+        return start_failed("Windows nao conseguiu carregar a DLL do nucleo");
     }
 
     core_set_environment = (void (*)(retro_environment_t))GetProcAddress(core_dll, "retro_set_environment");
@@ -522,10 +541,9 @@ bool init_core(const char* core_path) {
         !core_unload_game || !core_set_environment || !core_set_video || !core_set_audio || !core_set_audio_batch ||
         !core_set_input_poll || !core_set_input_state || !core_init || !core_load_game ||
         !core_run_ptr || !core_deinit || !api_get_system_info || !api_get_av_info) {
-        fprintf(stderr,"Erro: nucleo Libretro invalido ou ABI incompativel.\n");
         FreeLibrary(core_dll);
         core_dll = NULL;
-        return false;
+        return start_failed("Nucleo Libretro invalido ou incompativel");
     }
 
     /* SDL_GetPrefPath cria uma pasta gravavel por usuario; o core recebe
@@ -534,10 +552,9 @@ bool init_core(const char* core_path) {
     bool caminhos_prontos=pref_path && core_paths_init(pref_path);
     SDL_free(pref_path);
     if(!caminhos_prontos) {
-        fprintf(stderr,"Erro: sem diretorio persistente para BIOS e saves.\n");
         FreeLibrary(core_dll);
         core_dll=NULL;
-        return false;
+        return start_failed("Pasta de BIOS e saves indisponivel");
     }
 
     /* Consultar metadados antes de retro_init() conforme API Libretro. */
@@ -558,11 +575,11 @@ bool init_core(const char* core_path) {
     for(const char *p=core_path; *p; ++p)
         if(*p=='/' || *p=='\\') profile_name=p+1;
     core_options_select_profile(_stricmp(profile_name,"melondsds_libretro.dll")==0);
+    formato_de_cor=SDL_PIXELFORMAT_RGB555;
     core_set_environment(retro_environment_cb);
     if(!core_options_load_allowed()) {
-        fprintf(stderr,"Erro: opcoes DS incompativeis durante set_environment.\n");
         close_core();
-        return false;
+        return start_failed("Opcoes do nucleo incompativeis");
     }
     core_set_video(core_video_refresh);
     core_set_audio(retro_audio_sample_cb);
@@ -576,10 +593,12 @@ bool init_core(const char* core_path) {
     input_set_ds_profile(strcmp(input_basename,"melondsds_libretro.dll")==0);
     core_set_input_state(retro_input_state_cb);
 
-    formato_de_cor=SDL_PIXELFORMAT_RGB555;
     core_init();
     core_inicializado = true;
-    if(!core_options_load_allowed()) { close_core(); return false; }
+    if(!core_options_load_allowed()) {
+        close_core();
+        return start_failed("Opcoes do nucleo incompativeis");
+    }
     /* Para isolar saves por implementacao, nao por versao da DLL. */
     const char *basename=core_path;
     for(const char *p=core_path; *p; ++p)
@@ -606,11 +625,10 @@ bool load_game(const char* game_path) {
        jogo_carregado || !game_path || !game_path[0])
         return false;
 
-    if(!core_options_load_allowed()) return false;
-    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo,core_rom_limit())) {
-        fprintf(stderr,"Nao foi possivel abrir o arquivo do jogo.\n");
-        return false;
-    }
+    start_error=NULL;
+    if(!core_options_load_allowed()) return start_failed("Opcoes do nucleo incompativeis");
+    if(!core_content_open(&conteudo,game_path,precisa_caminho_completo,core_rom_limit()))
+        return start_failed("Arquivo da ROM inacessivel, vazio ou acima do limite");
 
     struct retro_game_info info={0};
     info.path=conteudo.path;
@@ -618,15 +636,13 @@ bool load_game(const char* game_path) {
     info.size=conteudo.size;
     if(!core_load_game(&info)) {
         core_content_release(&conteudo);
-        fprintf(stderr,"O nucleo recusou a ROM.\n");
-        return false;
+        return start_failed("O nucleo recusou a ROM");
     }
 
     jogo_carregado = 1;
     if(!core_options_game_ready()) {
-        fprintf(stderr,"Erro: opcoes obrigatorias DS nao negociadas apos carregar ROM.\n");
         unload_game();
-        return false;
+        return start_failed("Opcoes obrigatorias do nucleo indisponiveis");
     }
     /* Aplicar preferencia apenas apos registro tardio; core recebe update
        antes/durante os primeiros frames, sem regravar o arquivo. */
@@ -644,14 +660,12 @@ bool load_game(const char* game_path) {
     struct retro_system_av_info av={0};
     api_get_av_info(&av);
     if(!core_gl_prepare(&av.geometry)) {
-        fprintf(stderr,"Erro: framebuffer OpenGL do nucleo indisponivel.\n");
         unload_game();
-        return false;
+        return start_failed("Framebuffer OpenGL do nucleo indisponivel");
     }
     if(!configure_av(&av)) {
-        fprintf(stderr,"Erro: temporizacao AV invalida ou audio indisponivel.\n");
         unload_game();
-        return false;
+        return start_failed("Video do nucleo invalido ou audio indisponivel");
     }
     printf("Core AV: %.3f fps, %.3f Hz\n",av.timing.fps,av.timing.sample_rate);
     atualizar_capacidades();

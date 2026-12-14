@@ -436,7 +436,27 @@ int main(int argc, char **argv) {
     testar_pipeline(argv[4]);
     testar_cobertura_wide(VIDEO_PROP_CONVENCIONAL);
     testar_cobertura_wide(VIDEO_PROP_ADAPTATIVO);
+    /* No Atari, um preset LCD global nao deve alterar o quadro do core. */
     shader_slang_definir_caminhos(lib_path,NULL);
+    video_proporcao=VIDEO_PROP_QUADRADOS;
+    video_filtro=VIDEO_FILTRO_NITIDO;
+    SDL_SetWindowSize(janela,640,576);
+    esperar_janela(640,576);
+    SDL_Rect ponto_atari={160,144,1,1};
+    unsigned char atari_original[4]={0}, atari_lcd[4]={0};
+    video_shader=SHADER_NENHUM;
+    enviar_ao_video(160,144);
+    game_video_desenhar("atari2600");
+    VERIFICAR(SDL_RenderReadPixels(renderer,&ponto_atari,SDL_PIXELFORMAT_RGBA32,atari_original,4)==0 &&
+              atari_original[0]>100,"Atari: quadro original visivel");
+    const int lcd_modes[]={SHADER_DMG_ORIGINAL,SHADER_GBC_LCD};
+    for(size_t i=0;i<sizeof(lcd_modes)/sizeof(lcd_modes[0]);++i) {
+        video_shader=lcd_modes[i];
+        enviar_ao_video(160,144);
+        game_video_desenhar("atari2600");
+        VERIFICAR(SDL_RenderReadPixels(renderer,&ponto_atari,SDL_PIXELFORMAT_RGBA32,atari_lcd,4)==0 &&
+                  memcmp(atari_original,atari_lcd,4)==0,"Atari: sem filtro LCD %d",video_shader);
+    }
     for (int modo=SHADER_DMG_ORIGINAL;modo<=SHADER_DMG_CLASSICO;++modo) {
         descartar_textura_jogo(); shader_limpar_falha(); video_shader=modo;
         VERIFICAR(shader_dmg_definir(modo,(DmgAjustes){0,40,10}),"ajuste inicial DMG");

@@ -312,7 +312,10 @@ void game_video_desenhar(const char *console_id) {
     int convencional = expandir && video_proporcao == VIDEO_PROP_CONVENCIONAL;
     const SDL_Rect *saida = convencional ? &amplo : &destino;
     /* Slang controla a propria amostragem; a geometria final independe do shader. */
-    SDL_Texture *fonte = aplicar_slang(saida->w, saida->h);
+    /* Evitar persistencia LCD em cima da alternancia de sprites do Atari. */
+    const bool lcd_atari = console_id && strcmp(console_id,"atari2600")==0 &&
+        (shader_temporal(video_shader) || video_shader==SHADER_GBC_LCD);
+    SDL_Texture *fonte = lcd_atari ? NULL : aplicar_slang(saida->w, saida->h);
     if (!fonte) {
         if (video_filtro == VIDEO_FILTRO_SHARP) {
             int falha_alvo = 0;

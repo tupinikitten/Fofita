@@ -35,7 +35,6 @@ void ui_menu_jogo_pausado(const char *titulo);
 void ui_menu_abrir_controles(const ConsoleConfig *console);
 
 /* Mensagem temporaria no topo da area do carrossel. */
-void ui_menu_animar_slot(void);
 void ui_menu_aviso(const char *mensagem);
 
 /* Arrastar PNG/JPG para a janela abre a previa de wallpaper. */

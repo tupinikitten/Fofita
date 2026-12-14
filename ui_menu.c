@@ -146,7 +146,6 @@ static int tela_configuracoes = 0;
 static int opcao_configuracoes = 0;
 static int total_opcoes_config = 4;
 /* Submenu de remapeamento, sem modificar sidebar ou Aparencia. */
-static Uint32 animacao_slot_inicio;
 static int tela_controles=0;
 static int opcao_controles=0;
 static int dispositivo_controles=0; /* 0: teclado; 1: controle SDL2 */
@@ -2460,27 +2459,6 @@ static void desenhar_sidebar(int vh) {
     }
 }
 
-void ui_menu_animar_slot(void) { animacao_slot_inicio=SDL_GetTicks(); }
-
-static void desenhar_slot(int cx,int y) {
-    SDL_Color borda=icone_cor(LATERAL_CONFIGURACOES);
-    SDL_Rect base={cx-92,y,184,42};
-    arredondado(base,21,(SDL_Color){25,34,49,140},0);
-    arredondado(base,21,(SDL_Color){255,255,255,95},1);
-    SDL_Rect abertura={cx-68,y+13,136,14};
-    arredondado(abertura,7,(SDL_Color){8,14,28,195},0);
-    arredondado(abertura,7,(SDL_Color){220,231,244,78},1);
-    SDL_Rect brilho={cx-48,y+18,96,3};
-    preencher(brilho,(SDL_Color){borda.r,borda.g,borda.b,145});
-    Uint32 dt=SDL_GetTicks()-animacao_slot_inicio;
-    if(animacao_slot_inicio && dt<380) {
-        /* Cartucho esquematico descendo em direcao ao slot antes de abrir a ROM. */
-        int desloc=(int)(dt*24/380);
-        SDL_Rect cartucho={cx-23,y-26+desloc,46,26};
-        arredondado(cartucho,5,(SDL_Color){borda.r,borda.g,borda.b,235},0);
-        arredondado(cartucho,5,(SDL_Color){255,255,255,215},1);
-    }
-}
 static void desenhar_faixa_pausa(int centro,int y) {
     UiOverlayPalette t=ui_overlay_palette();
     SDL_Color sem={0,0,0,0};
@@ -2566,8 +2544,6 @@ void ui_menu_desenhar(void) {
         }
     }
     desenhar_linha_titulo(x_area, largura_area, titulo_y);
-    if (animacao_slot_inicio && SDL_GetTicks()-animacao_slot_inicio<380)
-        desenhar_slot(x_area+largura_area/2,titulo_y+31);
 
     if(titulo_pausado[0] && (!aviso[0] || SDL_GetTicks()>=aviso_ate))
         desenhar_faixa_pausa(x_area+largura_area/2,area.y+3);

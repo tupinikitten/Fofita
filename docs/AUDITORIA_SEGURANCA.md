@@ -663,3 +663,11 @@ Após inspeção visual local, aproximar o cartão de variante do topo, usar amo
 - AUD-PERF: mesmas texturas limitadas e quantidade de elementos.
 - AUD-PRIV: sem alteração em dados, rede ou persistência.
 - AUD-GATE: ampliar o teste de navegação para pressionamentos repetidos e preservar os testes dos perfis, layouts e filtro.
+
+### Revisao incremental — 14/12/2026 — abertura de jogos, pausa e leitura de estados
+
+Remover o desenho do slot e o atraso na abertura por clique, Enter e controle. Delete ou Y fecha a sessão suspensa pelo fluxo normal de checkpoint SRAM. A confirmação é exibida ao selecionar outra ROM. Títulos do menu rápido e da confirmação usam o tamanho nativo do atlas. No Atari 2600, os presets LCD globais deixam de interferir na imagem do Stella. A sonda GPU compara a saída com e sem os presets de LCD para o Atari e mantém as verificações de GB/GBC.
+
+- AUD-PERF: remover a espera fixa de 380 ms. A segunda tentativa de GB/GBC ocorre somente após falha do primeiro core e se o outro estiver instalado. Limites de ROM e vídeo preservados.
+- AUD-PRIV: mensagens fixas identificam a etapa da falha sem revelar caminhos. O core alternativo usa sua própria identificação de saves e a preferência gravada permanece intacta. Sem novas DLLs ou operações de rede.
+- AUD-GATE: testes locais de sessão, conteúdo Libretro, diretórios, registro, SRAM, três slots e sondas de qualidade passaram. A CI Windows executa as ROMs sintéticas com Gambatte e a nova sonda de renderização. O Pac-Man e as ROMs/DLLs do ambiente em que a falha foi relatada ainda precisam ser verificados.
