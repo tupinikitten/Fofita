@@ -135,12 +135,9 @@ int main(int argc, char **argv) {
     VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
     VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
 
-    /* Lateral (Configuracoes) -> Video do jogo -> linha do Shader. */
-    tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
-    tecla(SDLK_DOWN); tecla(SDLK_RETURN);
-    tecla(SDLK_DOWN);
+    /* O funil da lateral abre o mesmo editor com um clique. */
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir editor pelo funil");
     desenhar();
-    tecla(SDLK_RETURN); /* editor */
     tecla(SDLK_RETURN); /* dropdown */
     tecla(SDLK_DOWN); tecla(SDLK_ESCAPE); /* cancelar escolha */
     tecla(SDLK_RETURN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* LCD */

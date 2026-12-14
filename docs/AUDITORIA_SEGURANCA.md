@@ -629,3 +629,11 @@ Execução 48853299837: compilação e todos os quatro renderizadores (209 verif
 - AUD-PERF: timeout de 90 segundos por sonda; sem alteração no loop do aplicativo ou orçamento de FPS.
 - AUD-PRIV: caminho GL explícito exclusivamente na cópia de testes; nenhuma alteração no loader de produção, nos dados pessoais ou nas dependências distribuídas.
 - AUD-GATE: manter validação de contexto, limites, framebuffer, orientação, formato e limpeza; preservar os testes GPU anteriores e a sessão integrada. Teste local da sequência SDL/OpenGL via runtime Linux com Mesa 4.5 passou, assim como sessão, registro, conteúdo e estados. SDK SDL de desenvolvimento ausente neste ambiente; validação do executável C no Windows permanece na CI.
+
+### Revisao incremental — 14/12/2026 — acesso aos menus e publicação do build integrado
+
+O log da execução 48861245627 mostra que a sonda OpenGL desenhou e capturou o framebuffer e atingiu o encerramento antes do timeout. A sonda completa passa a rodar com Mesa offscreen no job Linux obrigatório. O job Windows conserva os testes dos renderizadores, shaders, cores reais, menu rápido e Dashboard. No Dashboard, o botão de filtros abre o editor usado também em Configurações de vídeo. O cabeçalho da janela de jogo indica o atalho Tab e os cliques do Dashboard usam as coordenadas já ajustadas pelo SDL.
+
+- AUD-PERF: uma linha de ajuda estática e uma conversão de coordenadas a menos por evento do mouse. A sonda mantém timeout individual.
+- AUD-PRIV: sem novos dados, permissões, arquivos pessoais ou DLLs no pacote.
+- AUD-GATE: teste do editor abre pelo funil com clique e verifica cancelamento, aplicação e persistência. A sonda mantém as verificações de contexto, framebuffer, orientação e limpeza no job Linux que condiciona o build Windows. A nova execução verifica o pacote integrado e sua publicação.

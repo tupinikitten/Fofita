@@ -94,7 +94,7 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
     configurar_video_jogo();
     input_latch_reset();
     em_menu=false;
-    SDL_SetWindowTitle(window,"Fofita");
+    SDL_SetWindowTitle(window,"Fofita | Tab: Menu rapido");
     return true;
 }
 
@@ -135,7 +135,7 @@ static bool iniciar_jogo_atual(void) {
         pausar_audio(false);
         input_latch_reset();
         em_menu=false;
-        SDL_SetWindowTitle(window,"Fofita");
+        SDL_SetWindowTitle(window,"Fofita | Tab: Menu rapido");
         return true;
     }
     if(!core) {
@@ -346,8 +346,7 @@ int main(int argc, char *argv[]) {
             }
             if(event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT) {
                 if(em_menu && dialog_kind!=DIALOG_NONE) {
-                    float x=0.f,y=0.f;
-                    SDL_RenderWindowToLogical(renderer,event.button.x,event.button.y,&x,&y);
+                    int x=event.button.x, y=event.button.y;
                     if(y>=413.f && y<=465.f && ((x>=362.f && x<=605.f) ||
                        (x>=654.f && x<=918.f))) {
                         dialog_yes=x>=654.f;
@@ -356,11 +355,8 @@ int main(int argc, char *argv[]) {
                     continue;
                 }
                 if(em_menu) {
-                    /* Com logical size, mouse chega em pixels da janela.
-                       Converter antes da deteccao dos botoes do dashboard. */
-                    float lx=0.0f,ly=0.0f;
-                    SDL_RenderWindowToLogical(renderer,event.button.x,event.button.y,&lx,&ly);
-                    MenuAcao a=ui_menu_clique((int)lx,(int)ly);
+                    /* SDL_RenderSetLogicalSize ja converte os eventos do mouse. */
+                    MenuAcao a=ui_menu_clique(event.button.x,event.button.y);
                     if(a==MENU_ACAO_INICIAR_JOGO) {
                         ui_menu_animar_slot();
                         iniciar_apos=SDL_GetTicks()+380;
@@ -370,9 +366,7 @@ int main(int argc, char *argv[]) {
             }
             if(event.type==SDL_MOUSEMOTION) {
                 if(em_menu && (event.motion.state & SDL_BUTTON_LMASK)) {
-                    float lx=0.0f,ly=0.0f;
-                    SDL_RenderWindowToLogical(renderer,event.motion.x,event.motion.y,&lx,&ly);
-                    ui_menu_arrastar((int)lx,(int)ly);
+                    ui_menu_arrastar(event.motion.x,event.motion.y);
                 }
                 continue;
             }
@@ -511,7 +505,7 @@ int main(int argc, char *argv[]) {
 
         if(titulo_estado_ate && (Sint32)(SDL_GetTicks()-titulo_estado_ate)>=0) {
             titulo_estado_ate=0;
-            SDL_SetWindowTitle(window,"Fofita");
+            SDL_SetWindowTitle(window,em_menu?"Fofita":"Fofita | Tab: Menu rapido");
         }
          if (em_menu && iniciar_apos && SDL_GetTicks()>=iniciar_apos) {
             iniciar_apos=0;

@@ -53,12 +53,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Instalar SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl-dev libgl1-mesa-dri
       - name: Testes sem GPU com AddressSanitizer e UBSan
         env:
           EXTRA_CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
           ASAN_OPTIONS: detect_leaks=0
         run: python3 tools/quality_runtime.py --label visual_asan_ubsan_unit_suite --repeat 1 --timeout 900 --output PROBE-VISUAL-UNIT.json -- bash tests/run_unit.sh
+      - name: Testar framebuffer Libretro com Mesa
+        env:
+          SDL_VIDEODRIVER: offscreen
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          gcc -std=gnu11 -Wall -Wextra -Werror tests/test_core_gl.c core_gl.c \
+            -o /tmp/test_core_gl $(pkg-config --cflags --libs sdl2) -lGL
+          timeout 90 /tmp/test_core_gl
       - name: Anexar relatório de privacidade e duração dos testes visuais
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -542,7 +550,6 @@ jobs:
             -o build/gpu/test_core.exe $SDL -lopengl32 -lm
           gcc -std=gnu11 -O1 -g -Wall tests/test_menu.c "${APP[@]}" \
             -o build/gpu/test_menu.exe $SDL -lopengl32 -lm
-          gcc $FLAGS tests/test_core_gl.c core_gl.c -o build/gpu/test_core_gl.exe $SDL -lopengl32 -lm
           # Copiado so para a pasta de testes, nunca para dist/.
           cp gb-core/gambatte_libretro.dll build/gpu/cores/
           queue=(/mingw64/bin/opengl32.dll)
@@ -577,13 +584,6 @@ jobs:
           done
           echo "Renderers testados: $executados"
           [ -z "$falhas" ] || { echo "::error::Renderers com falha:$falhas"; exit 1; }
-          echo "::group::test_core_gl"
-          # O executavel da sonda resolve GL via SDL, sem imports GL diretos.
-          # Selecionar explicitamente o Mesa da copia de teste, nunca o do pacote final.
-          codigo=0
-          /usr/bin/timeout 90 ./test_core_gl.exe "$(cygpath -m "$PWD/opengl32.dll")" || codigo=$?
-          [ "$codigo" = 0 ] || { echo "::error::test_core_gl falhou (codigo $codigo)"; exit 1; }
-          echo "::endgroup::"
           for par in nes:fceumm gb:gambatte gbc:gambatte; do
             echo "::group::test_core (${par%:*})"
             ./test_core.exe "${par%:*}" "cores/${par#*:}_libretro.dll" tmp || { cat fofita_shader.log || true; exit 1; }
