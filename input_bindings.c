@@ -204,28 +204,45 @@ bool input_bindings_save_file(const char *path) {
     return true;
 }
 
-static bool config_path(char *out,size_t cap) {
+static char console_id[32];
+
+static bool config_path(char *out,size_t cap,const char *id) {
     if(!out || cap<1) return false;
     char *dir=SDL_GetPrefPath("TupiniKitten","Fofita");
     if(!dir) return false;
-    int n=snprintf(out,cap,"%s%s",dir,"fofita_controles.cfg");
+    int n=id[0]?snprintf(out,cap,"%sfofita_controles_%s.cfg",dir,id)
+               :snprintf(out,cap,"%sfofita_controles.cfg",dir);
     SDL_free(dir);
     return n>=0 && (size_t)n<cap;
 }
 
-void input_bindings_initialize(void) {
-    input_bindings_reset();
-    char path[1024];
-    if(config_path(path,sizeof(path))) {
-        FILE *f=fopen(path,"rb");
-        if(!f) return;
-        fclose(f);
-        if(!input_bindings_load_file(path))
-            fprintf(stderr,"Aviso: configuracao de controles invalida; usando padrao.\n");
-    }
+static bool config_exists(const char *path) {
+    FILE *f=fopen(path,"rb");
+    if(!f) return false;
+    fclose(f);
+    return true;
 }
+
+void input_bindings_select_console(const char *id) {
+    console_id[0]='\0';
+    input_bindings_reset();
+    if(id && strlen(id)<sizeof(console_id) &&
+       strspn(id,"abcdefghijklmnopqrstuvwxyz0123456789_-")==strlen(id))
+        memcpy(console_id,id,strlen(id)+1);
+
+    char path[1024];
+    if(console_id[0] && config_path(path,sizeof(path),console_id) && config_exists(path)) {
+        if(!input_bindings_load_file(path))
+            fprintf(stderr,"Aviso: perfil de controles do console invalido.\n");
+        return;
+    }
+    if(config_path(path,sizeof(path),"") && config_exists(path) && !input_bindings_load_file(path))
+        fprintf(stderr,"Aviso: configuracao de controles invalida; usando padrao.\n");
+}
+
+void input_bindings_initialize(void) { input_bindings_select_console(NULL); }
 
 bool input_bindings_save(void) {
     char path[1024];
-    return config_path(path,sizeof(path)) && input_bindings_save_file(path);
+    return config_path(path,sizeof(path),console_id) && input_bindings_save_file(path);
 }

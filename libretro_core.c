@@ -768,6 +768,10 @@ StateIOResult core_state_slot_status(unsigned slot) {
     return result;
 }
 
+bool core_state_file_path(unsigned slot, char *out, size_t cap) {
+    return jogo_carregado && state_store_slot_path(&states_atual,slot,out,cap);
+}
+
 bool core_state_thumbnail_path(unsigned slot, char *out, size_t cap) {
     if(!jogo_carregado || !states_atual.active) return false;
     return state_store_thumbnail_path(&states_atual,slot,out,cap);

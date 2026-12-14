@@ -67,6 +67,26 @@ int main(int argc, char **argv) {
     assert(remove(path)==0);
     input_bindings_reset();
     assert(input_bindings_keyboard(INPUT_BIND_A)==SDL_SCANCODE_X);
+    /* IDs reservados ao teste para não tocar nos perfis dos consoles reais. */
+    char *dir=SDL_GetPrefPath("TupiniKitten","Fofita");
+    assert(dir);
+    char perfil_a[1024],perfil_b[1024];
+    assert(snprintf(perfil_a,sizeof(perfil_a),"%sfofita_controles_ci_perfil_a.cfg",dir)<(int)sizeof(perfil_a));
+    assert(snprintf(perfil_b,sizeof(perfil_b),"%sfofita_controles_ci_perfil_b.cfg",dir)<(int)sizeof(perfil_b));
+    input_bindings_select_console("ci_perfil_a");
+    input_bindings_reset();
+    assert(input_bindings_set_keyboard(INPUT_BIND_A,SDL_SCANCODE_Z));
+    assert(input_bindings_save());
+    input_bindings_select_console("ci_perfil_b");
+    input_bindings_reset();
+    assert(input_bindings_set_keyboard(INPUT_BIND_A,SDL_SCANCODE_S));
+    assert(input_bindings_save());
+    input_bindings_select_console("ci_perfil_a");
+    assert(input_bindings_keyboard(INPUT_BIND_A)==SDL_SCANCODE_Z);
+    input_bindings_select_console("ci_perfil_b");
+    assert(input_bindings_keyboard(INPUT_BIND_A)==SDL_SCANCODE_S);
+    assert(remove(perfil_a)==0 && remove(perfil_b)==0);
+    SDL_free(dir);
     puts("Remapeamento: default, troca, persistencia e protecao OK");
     return 0;
 }

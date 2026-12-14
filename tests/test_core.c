@@ -191,6 +191,10 @@ static void testar_sessao_integrada(const char *nucleo,const char *console,const
     VERIFICAR(ui_quick_menu_is_open(),"menu rapido aberto sobre sessao pausada");
     ui_quick_menu_draw(renderer);
     VERIFICAR(ui_quick_menu_key(SDLK_RETURN)==UI_QUICK_RESUME,"continuar pelo menu rapido");
+    ui_quick_menu_open(cfg,nucleo,profile);
+    for(int i=0;i<3;++i) ui_quick_menu_key(SDLK_DOWN);
+    VERIFICAR(ui_quick_menu_key(SDLK_RETURN)==UI_QUICK_NONE,"abrir configuração do console");
+    VERIFICAR(ui_quick_menu_key(SDLK_RETURN)==UI_QUICK_REMAP,"acessar remapeamento do console ativo");
     VERIFICAR(game_session_set_paused(false),"retomar sessao");
     pausar_audio(false);
     game_session_run_frame();

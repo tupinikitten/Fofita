@@ -34,6 +34,7 @@
 bool em_menu = true;
 /* Feedback provisório na barra de titulo, sem alterar o dashboard. */
 static Uint32 titulo_estado_ate=0;
+static char titulo_jogo[256];
 /* Modal visivel no Dashboard: preserva jogo pausado ate confirmacao. */
 typedef enum { DIALOG_NONE, DIALOG_CLOSE, DIALOG_SWITCH } DialogKind;
 static DialogKind dialog_kind=DIALOG_NONE;
@@ -87,6 +88,13 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
     }
     active_console=console;
     active_core=core;
+    input_bindings_select_console(console?console->id:NULL);
+    const char *nome=rom;
+    for(const char *p=rom;*p;++p) if(*p=='/' || *p=='\\') nome=p+1;
+    snprintf(titulo_jogo,sizeof(titulo_jogo),"%s",nome);
+    char *ext=strrchr(titulo_jogo,'.');
+    if(ext && ext!=titulo_jogo) *ext='\0';
+    ui_quick_menu_game_title(titulo_jogo);
     descartar_textura_jogo();
     shader_limpar_falha(); /* cada jogo tenta o shader escolhido novamente */
     limpar_audio();
@@ -130,11 +138,13 @@ static bool iniciar_jogo_atual(void) {
             ui_menu_aviso("Nao foi possivel retomar a partida");
             return false;
         }
+        input_bindings_select_console(active_console?active_console->id:NULL);
         configurar_video_jogo();
         limpar_audio();
         pausar_audio(false);
         input_latch_reset();
         em_menu=false;
+        ui_menu_jogo_pausado(NULL);
         SDL_SetWindowTitle(window,"Fofita | Tab: Menu rapido");
         return true;
     }
@@ -158,8 +168,7 @@ static void voltar_ao_menu(void) {
     ui_menu_focar_carrossel();
     if(shader_falhou())
         ui_menu_aviso("Shader indisponivel: imagem normal (ver fofita_shader.log)");
-    else
-        ui_menu_aviso("Jogo em pausa: selecione para continuar; Delete/Y para fechar");
+    ui_menu_jogo_pausado(titulo_jogo);
     SDL_SetWindowTitle(window,"Fofita | Jogo em pausa");
     titulo_estado_ate=0;
 }
@@ -170,6 +179,7 @@ static void fechar_jogo_suspenso(void) {
     game_session_stop();
     active_console=NULL;
     active_core=NULL;
+    ui_menu_jogo_pausado(NULL);
     limpar_audio();
     pausar_audio(false);
     descartar_textura_jogo();
@@ -188,6 +198,9 @@ static void confirmar_dialogo(void) {
     fechar_jogo_suspenso();
     if(kind==DIALOG_SWITCH) iniciar_jogo_novo(pending_console,pending_core,pending_rom);
 }
+static const SDL_Rect dialog_cancel={352,395,282,56};
+static const SDL_Rect dialog_accept={646,395,282,56};
+
 static void desenhar_dialogo_dashboard(void) {
     if(dialog_kind==DIALOG_NONE) return;
     UiOverlayPalette theme=ui_overlay_palette();
@@ -197,25 +210,24 @@ static void desenhar_dialogo_dashboard(void) {
                            theme.backdrop.b,theme.backdrop.a);
     SDL_Rect backdrop={0,0,FOFITA_UI_W,FOFITA_UI_H};
     SDL_RenderFillRect(renderer,&backdrop);
-    SDL_Rect panel={320,203,640,300};
+    SDL_Rect panel={320,248,640,228};
     ui_shapes_rounded(renderer,(SDL_Rect){panel.x-4,panel.y+6,panel.w+8,panel.h+8},29,(SDL_Color){0,0,0,46},0);
     ui_shapes_rounded(renderer,(SDL_Rect){panel.x-2,panel.y+3,panel.w+4,panel.h+4},27,(SDL_Color){0,0,0,46},0);
     ui_shapes_rounded(renderer,panel,25,theme.panel,0);
     /* Icone de alerta: circulo suave com triangulo e exclamacao. */
-    ui_shapes_rounded(renderer,(SDL_Rect){352,236,64,64},32,theme.selected,0);
-    if(!ui_shapes_icon(renderer,"diamond-exclamation",(SDL_Rect){366,250,36,36},theme.accent)) {
-        ui_shapes_triangle(renderer,384,250,368,282,400,282,theme.accent);
-        ui_shapes_rounded(renderer,(SDL_Rect){383,260,3,12},1,theme.panel,0);
-        ui_shapes_rounded(renderer,(SDL_Rect){383,275,3,3},1,theme.panel,0);
+    ui_shapes_rounded(renderer,(SDL_Rect){352,281,64,64},32,theme.selected,0);
+    if(!ui_shapes_icon(renderer,"diamond-exclamation",(SDL_Rect){366,295,36,36},theme.accent)) {
+        ui_shapes_triangle(renderer,384,295,368,327,400,327,theme.accent);
+        ui_shapes_rounded(renderer,(SDL_Rect){383,305,3,12},1,theme.panel,0);
+        ui_shapes_rounded(renderer,(SDL_Rect){383,320,3,3},1,theme.panel,0);
     }
-    ui_texto_desenhar("Jogo em andamento",434,242,3,theme.text,no_shadow);
-    ui_texto_desenhar(dialog_kind==DIALOG_SWITCH ?
-        "Fechar o jogo atual para abrir outro?" :
-        "Deseja fechar o jogo atual?",434,290,2,theme.text,no_shadow);
-    ui_texto_desenhar("Progresso nao salvo pode ser perdido.",
-                     352,352,1,theme.muted,no_shadow);
-    /* "Cancelar" e a escolha segura; o destaque segue a selecao atual. */
-    SDL_Rect cancel={352,412,282,56},accept={646,412,282,56};
+    ui_texto_desenhar("Fechar o jogo atual?",434,280,3,theme.text,no_shadow);
+    if(dialog_kind==DIALOG_SWITCH)
+        ui_texto_desenhar("Para abrir outro jogo, o atual será encerrado.",
+                         434,325,1,theme.muted,no_shadow);
+    ui_texto_desenhar("O progresso não salvo será perdido.",
+                     434,dialog_kind==DIALOG_SWITCH?350:325,1,theme.muted,no_shadow);
+    SDL_Rect cancel=dialog_cancel, accept=dialog_accept;
     ui_shapes_rounded(renderer,cancel,28,dialog_yes?theme.tile:theme.selected,0);
     ui_shapes_rounded(renderer,accept,28,dialog_yes?theme.selected:theme.tile,0);
     ui_shapes_rounded(renderer,dialog_yes?accept:cancel,28,theme.accent,2);
@@ -236,8 +248,9 @@ static void abrir_menu_rapido(void) {
     ui_quick_menu_open(active_console,active_core,profile_root);
 }
 static void receber_acao_rapida(UiQuickMenuAction acao) {
-    if(acao==UI_QUICK_DASHBOARD) {
+    if(acao==UI_QUICK_DASHBOARD || acao==UI_QUICK_REMAP) {
         voltar_ao_menu();
+        if(acao==UI_QUICK_REMAP) ui_menu_abrir_controles(active_console);
     } else if(acao==UI_QUICK_RESUME) {
         game_session_set_paused(false);
         limpar_audio();
@@ -346,10 +359,9 @@ int main(int argc, char *argv[]) {
             }
             if(event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT) {
                 if(em_menu && dialog_kind!=DIALOG_NONE) {
-                    int x=event.button.x, y=event.button.y;
-                    if(y>=413.f && y<=465.f && ((x>=362.f && x<=605.f) ||
-                       (x>=654.f && x<=918.f))) {
-                        dialog_yes=x>=654.f;
+                    SDL_Point pt={event.button.x,event.button.y};
+                    if(SDL_PointInRect(&pt,&dialog_cancel) || SDL_PointInRect(&pt,&dialog_accept)) {
+                        dialog_yes=SDL_PointInRect(&pt,&dialog_accept);
                         confirmar_dialogo();
                     }
                     continue;

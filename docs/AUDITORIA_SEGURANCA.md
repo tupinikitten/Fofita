@@ -645,3 +645,13 @@ A execução 49252557190 compilou e aprovou os quatro renderizadores. O teste in
 - AUD-PERF: um quadro adicional no teste integrado.
 - AUD-PRIV: o teste continua usando a ROM sintética e o perfil do runner.
 - AUD-GATE: preservar as asserções de persistência e restauração. Testes portáveis de sessão e armazenamento executados localmente. A execução Windows confirma o teste integrado.
+
+### Revisao incremental — 14/12/2026 — navegação e preferências individuais dos consoles
+
+Na borda esquerda do carrossel de consoles ou de jogos, incluindo a primeira coluna da grade, a direção esquerda pode entrar na barra lateral visível. A direção direita retorna ao foco anterior. Configurações passa a oferecer o filtro persistente de consoles sem ROMs e um submenu de controles por console. O menu rápido também oferece acesso ao remapeamento do console da sessão pausada. Preferências antigas de controles, modo de exibição e layout são usadas de padrão até o primeiro ajuste individual. Restaurar botões no remapeamento modifica apenas o perfil aberto.
+
+O PDF de referência orientou a cápsula de pausa com teclas, relógio, editor LCD, título e linhas do menu rápido, cards de estado com data e confirmação compacta. Os elementos reutilizam as paletas UI e a geometria dos botões de confirmação é compartilhada com a detecção de clique.
+
+- AUD-PERF: filtro usa catálogo em memória quando a visibilidade é reconstruída. Data de savestate é consultada ao abrir ou atualizar os slots, sem leitura por quadro.
+- AUD-PRIV: ID do perfil de controles validado para compor nome dentro do diretório de configurações existente. Sem envio de nomes de jogos, dados de controle ou estados.
+- AUD-GATE: teste do Dashboard com 225 verificações locais, incluindo foco nas duas bordas, filtro real de console vazio e persistência de dois layouts. Teste SDL local de perfis distintos. Menu rápido e pacote Windows continuam cobertos no workflow.

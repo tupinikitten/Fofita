@@ -24,6 +24,7 @@ typedef enum {
 
 void input_bindings_reset(void);
 void input_bindings_initialize(void);
+void input_bindings_select_console(const char *id);
 
 SDL_Scancode input_bindings_keyboard(InputBindAction action);
 SDL_GameControllerButton input_bindings_gamepad(InputBindAction action);

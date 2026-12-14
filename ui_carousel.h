@@ -26,6 +26,8 @@ SDL_Texture *carousel_capa_atual(void);
 /* Mostra so os jogos de 'console' (NULL = todos) e volta o foco para o primeiro. */
 void carousel_definir_console(const ConsoleConfig *console);
 size_t carousel_total_visiveis(void);
+bool carousel_console_tem_jogos(const ConsoleConfig *console);
+bool carousel_na_borda_esquerda(bool grade);
 size_t carousel_posicao_atual(void);
 /* Nome do jogo em foco, sem a extensao. Retorna 0 se nao houver jogo. */
 int carousel_nome_jogo_atual(char *saida, size_t capacidade);

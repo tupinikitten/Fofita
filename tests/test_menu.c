@@ -9,6 +9,7 @@
 #include "../video_audio.h"
 #include "../ui_carousel.h"
 #include "../ui_menu.h"
+#include "../ui_game_view.h"
 #include "../shader_manager.h"
 #include "../app_paths.h"
 #include "../console_registry.h"
@@ -72,6 +73,10 @@ static void testar_lista_consoles(void) {
     for(size_t i=0; i<count; ++i) {
         const ConsoleConfig *c=ui_menu_console_atual();
         VERIFICAR(c==&all[i],"navegacao esperava %s",all[i].id);
+        VERIFICAR(ui_game_view_get()==(!strcmp(all[i].id,"nes")?GAME_VIEW_CARD:GAME_VIEW_CARTRIDGE),
+                  "exibição isolada em %s",all[i].id);
+        VERIFICAR(ui_card_layout_get()==(!strcmp(all[i].id,"nes")?CARD_LAYOUT_GRID:CARD_LAYOUT_3),
+                  "layout isolado em %s",all[i].id);
         VERIFICAR(carousel_total_visiveis()==1,"ROM isolada em %s",all[i].id);
         const char *rom=obter_caminho_jogo_atual();
         VERIFICAR(rom && !strncmp(rom,all[i].pasta_roms,strlen(all[i].pasta_roms)),
@@ -126,7 +131,7 @@ int main(int argc, char **argv) {
     remove("fofita_menu.cfg");
     FILE *cfg=fopen("fofita_menu.cfg","w");
     if(!cfg) return 2;
-    fputs("video_dmg1_ghost=7\nvideo_dmg2_grade=90\n",cfg);
+    fputs("video_dmg1_ghost=7\nvideo_dmg2_grade=90\nvisual_console=nes|1|2\n",cfg);
     if(fclose(cfg)!=0) return 2;
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
     init_carousel();
@@ -168,6 +173,12 @@ int main(int argc, char **argv) {
     VERIFICAR(video_shader == SHADER_DMG_VERDE, "preferencia apos reabrir: %d", video_shader);
     VERIFICAR(shader_dmg_obter(SHADER_DMG_VERDE).ghost==12,"ajuste apos reabrir");
 
+    tecla(SDLK_UP);
+    tecla(SDLK_RIGHT);
+    VERIFICAR(ui_game_view_get()==GAME_VIEW_CARD && ui_card_layout_get()==CARD_LAYOUT_GRID,
+              "visualização do NES persistiu após reabrir");
+    tecla(SDLK_DOWN);
+
     /* Restaurar padroes desliga o shader. */
     tecla(SDLK_PAGEDOWN); tecla(SDLK_RETURN);
     tecla(SDLK_DOWN); tecla(SDLK_RETURN);
@@ -179,6 +190,36 @@ int main(int argc, char **argv) {
     VERIFICAR(config_contem("video_dmg1_ghost=20") && config_contem("video_dmg2_grade=62"),
               "restaurar defaults DMG");
 
+    tecla(SDLK_ESCAPE); tecla(SDLK_ESCAPE);
+    ui_menu_focar_carrossel();
+    tecla(SDLK_UP); tecla(SDLK_LEFT);
+    VERIFICAR(ui_menu_console_atual()==&all[0],"voltar ao Atari");
+    VERIFICAR(ui_menu_clique(43,445)==MENU_ACAO_NENHUMA,"abrir customização");
+    tecla(SDLK_DOWN); tecla(SDLK_DOWN); tecla(SDLK_RETURN);
+    tecla(SDLK_DOWN); tecla(SDLK_DOWN); tecla(SDLK_RETURN);
+    VERIFICAR(ui_game_view_get()==GAME_VIEW_CARD && ui_card_layout_get()==CARD_LAYOUT_5,
+              "Atari em carrossel de cinco cards");
+    VERIFICAR(config_contem("visual_console=atari2600|1|1") &&
+              config_contem("visual_console=nes|1|2"),"preferências independentes no arquivo");
+    tecla(SDLK_ESCAPE); tecla(SDLK_ESCAPE);
+
+    ui_menu_fechar();
+    fechar_carousel();
+    char rom_atari[256];
+    snprintf(rom_atari,sizeof(rom_atari),"%s/teste_ui%s",all[0].pasta_roms,all[0].extensoes[0]);
+    VERIFICAR(remove(rom_atari)==0,"remover sentinela Atari da cópia de teste");
+    init_carousel();
+    if(!ui_menu_init()) return 2;
+    VERIFICAR(ui_menu_console_atual()==&all[0] && carousel_total_visiveis()==0,
+              "Atari instalado e sem ROM");
+    tecla(SDLK_LEFT); tecla(SDLK_RETURN); tecla(SDLK_RETURN);
+    VERIFICAR(ui_menu_console_atual()==&all[1] && config_contem("ocultar_sem_roms=1"),
+              "filtro retira console vazio");
+    tecla(SDLK_RETURN);
+    VERIFICAR(config_contem("ocultar_sem_roms=0"),"filtro pode ser desativado");
+    tecla(SDLK_ESCAPE); tecla(SDLK_RIGHT); tecla(SDLK_UP); tecla(SDLK_LEFT);
+    VERIFICAR(ui_menu_console_atual()==&all[0] && ui_card_layout_get()==CARD_LAYOUT_5,
+              "Atari vazio reaparece com layout salvo");
     ui_menu_fechar();
     fechar_carousel();
     fechar_video_audio();

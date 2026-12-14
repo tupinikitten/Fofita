@@ -10,8 +10,10 @@
 #include "ui_shapes.h"
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
-enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE, QUICK_CONSOLE, QUICK_CORE };
+enum { QUICK_MAIN, QUICK_SLOTS, QUICK_OVERWRITE, QUICK_CONSOLE, QUICK_CORE, QUICK_SETTINGS };
 static int layout_choice;
 static const char *const layout_labels[]={"Vertical","Vertical invertido","Horizontal","Horizontal invertido","Tela superior","Tela inferior","Hibrido superior","Hibrido inferior"};
 static const ConsoleConfig *session_console;
@@ -20,10 +22,16 @@ static const char *session_profile_root;
 static bool core_choice, preferred_core;
 static bool core_installed[2];
 static bool has_core_choice(void) { return session_console && session_console->core_alternativo; }
-static int main_count(void) { return (core_ds_layout_mask() || has_core_choice())?5:4; }
+static int main_count(void) { return session_console?5:4; }
 static bool opened=false;
 static int page=QUICK_MAIN;
-static int main_choice=0;
+static int main_choice=0, settings_choice;
+static char game_title[256];
+static char slot_dates[FOFITA_STATE_SLOTS][32];
+
+void ui_quick_menu_game_title(const char *title) {
+    snprintf(game_title,sizeof(game_title),"%s",title?title:"");
+}
 static unsigned chosen_slot=1;
 static bool saving=false;
 static StateIOResult slots[FOFITA_STATE_SLOTS];
@@ -40,8 +48,17 @@ static void scan_slots(void) {
     clear_previews();
     for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
         slots[i-1]=game_session_state_slot_status(i);
-        if(slots[i-1]==STATE_IO_OK)
+        slot_dates[i-1][0]='\0';
+        if(slots[i-1]==STATE_IO_OK) {
             previews[i-1]=state_thumbnail_load(i,renderer);
+            char path[FOFITA_STATE_PATH_MAX];
+            struct stat info;
+            if(core_state_file_path(i,path,sizeof(path)) && stat(path,&info)==0) {
+                struct tm *quando=localtime(&info.st_mtime);
+                if(quando) strftime(slot_dates[i-1],sizeof(slot_dates[i-1]),
+                                    "%d/%m/%Y  %H:%M",quando);
+            }
+        }
     }
 }
 static void say(const char *s) {
@@ -129,7 +146,8 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
     bool accept=key==SDLK_RETURN || key==SDLK_KP_ENTER || key==SDLK_x || key==SDLK_SPACE;
     if(key==SDLK_ESCAPE || key==SDLK_BACKSPACE) {
         if(page==QUICK_OVERWRITE) page=QUICK_SLOTS;
-        else if(page==QUICK_SLOTS || page==QUICK_CONSOLE || page==QUICK_CORE) page=QUICK_MAIN;
+        else if(page==QUICK_CONSOLE || page==QUICK_CORE) page=QUICK_SETTINGS;
+        else if(page==QUICK_SLOTS || page==QUICK_SETTINGS) page=QUICK_MAIN;
         else { ui_quick_menu_close(); return UI_QUICK_RESUME; }
         say("");
         return UI_QUICK_NONE;
@@ -145,18 +163,8 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
             return UI_QUICK_RESUME;
         }
         if(main_choice==3 && count==5) {
-            if(has_core_choice()) {
-                preferred_core=core_paths_core_preference(session_profile_root,session_console->id);
-                core_choice=preferred_core;
-                for(int i=0;i<2;++i)
-                    core_installed[i]=console_registry_core_opcao(session_console,i!=0)!=NULL;
-                page=QUICK_CORE;
-                say("");
-                return UI_QUICK_NONE;
-            }
-            layout_choice=core_ds_layout_current();
-            if(layout_choice<0 || layout_choice>=8) { say("Layouts indisponiveis"); return UI_QUICK_NONE; }
-            page=QUICK_CONSOLE;
+            settings_choice=0;
+            page=QUICK_SETTINGS;
             say("");
             return UI_QUICK_NONE;
         }
@@ -172,6 +180,29 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
         saving=(main_choice==1);
         page=QUICK_SLOTS;
         scan_slots();
+        say("");
+        return UI_QUICK_NONE;
+    }
+    if(page==QUICK_SETTINGS) {
+        int count=1+(has_core_choice()?1:0)+(core_ds_layout_mask()?1:0);
+        if(key==SDLK_UP) settings_choice=(settings_choice+count-1)%count;
+        if(key==SDLK_DOWN) settings_choice=(settings_choice+1)%count;
+        if(!accept) return UI_QUICK_NONE;
+        if(settings_choice==0) {
+            ui_quick_menu_close();
+            return UI_QUICK_REMAP;
+        }
+        if(settings_choice==1 && has_core_choice()) {
+            preferred_core=core_paths_core_preference(session_profile_root,session_console->id);
+            core_choice=preferred_core;
+            for(int i=0;i<2;++i)
+                core_installed[i]=console_registry_core_opcao(session_console,i!=0)!=NULL;
+            page=QUICK_CORE;
+        } else {
+            layout_choice=core_ds_layout_current();
+            if(layout_choice<0 || layout_choice>=8) { say("Layouts indisponiveis"); return UI_QUICK_NONE; }
+            page=QUICK_CONSOLE;
+        }
         say("");
         return UI_QUICK_NONE;
     }
@@ -339,17 +370,29 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
     SDL_RenderSetLogicalSize(r,FOFITA_UI_W,FOFITA_UI_H);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     rect(r,(SDL_Rect){0,0,FOFITA_UI_W,FOFITA_UI_H},theme.backdrop,true);
-    const SDL_Rect box={292,91,696,538};
+    bool cards=page==QUICK_SLOTS || page==QUICK_OVERWRITE;
+    const SDL_Rect box=cards?(SDL_Rect){155,91,970,538}:(SDL_Rect){292,91,696,538};
     panel(r,box,theme);
-    int head_x=328;
+    int head_x=box.x+36;
     if(page!=QUICK_MAIN) {
-        ui_shapes_rounded(r,(SDL_Rect){328,126,48,48},24,theme.tile,0);
-        if(!ui_shapes_icon(r,"angle-small-left",(SDL_Rect){336,134,32,32},theme.text))
-            ui_shapes_triangle(r,356,142,356,158,346,150,theme.text);
-        head_x=392;
+        ui_shapes_rounded(r,(SDL_Rect){head_x,126,48,48},24,theme.tile,0);
+        if(!ui_shapes_icon(r,"angle-small-left",(SDL_Rect){head_x+8,134,32,32},theme.text))
+            ui_shapes_triangle(r,head_x+28,142,head_x+28,158,head_x+18,150,theme.text);
+        head_x+=64;
+    } else {
+        ui_shapes_rounded(r,(SDL_Rect){head_x,126,48,48},12,theme.tile,0);
+        ui_shapes_rounded(r,(SDL_Rect){head_x+14,135,20,29},4,theme.accent,0);
+        head_x+=64;
     }
-    txt((page==QUICK_CONSOLE || page==QUICK_CORE)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
-    txt(page==QUICK_CORE?"Emulador":page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":page==QUICK_MAIN?"Fofita  |  Jogo pausado":"Escolha diretamente o slot desejado:",head_x+2,164,2,theme.muted);
+    txt((page==QUICK_CONSOLE || page==QUICK_CORE || page==QUICK_SETTINGS)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,120,3,theme.text);
+    const char *subtitle=page==QUICK_CORE?"Emulador":
+        page==QUICK_CONSOLE?"Nintendo DS | Layout das telas":
+        page==QUICK_SETTINGS?session_console->nome:
+        page==QUICK_MAIN?(game_title[0]?game_title:"Jogo pausado"):
+        saving?"Escolha o slot. Slots salvos serão substituídos.":"Escolha o estado que deseja carregar.";
+    char subtitle_fit[200];
+    ui_texto_ajustar(subtitle,box.x+box.w-head_x-38,1,subtitle_fit,sizeof(subtitle_fit));
+    txt(subtitle_fit,head_x+2,164,1,theme.muted);
     pill(r,box.x+box.w-28,126,"Pausado",theme.selected,theme.accent,theme.text);
 
     if(page==QUICK_MAIN) {
@@ -370,6 +413,20 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         }
         const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A","Confirmar"},{"B","Voltar"},{"Tab/Guide","Fechar"}};
         hints(r,330,568,keys,4,theme);
+    } else if(page==QUICK_SETTINGS) {
+        const char *options[3]={"Remapear controles",NULL,NULL};
+        int count=1;
+        if(has_core_choice()) options[count++]="Emulador";
+        if(core_ds_layout_mask()) options[count++]="Layout das telas";
+        for(int i=0;i<count;++i) {
+            SDL_Rect row={328,214+i*72,624,58};
+            bool on=i==settings_choice;
+            ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
+            if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
+            txt(options[i],row.x+22,row.y+16,2,theme.text);
+        }
+        const char *const keys[][2]={{"@arrows-updown","Escolher"},{"A/Enter","Abrir"},{"B/Esc","Voltar"}};
+        hints(r,330,568,keys,3,theme);
     } else if(page==QUICK_CORE) {
         const char *names[]={session_console->nome_core_principal,session_console->nome_core_alternativo};
         const char *paths[]={session_console->caminho_core,session_console->core_alternativo};
@@ -412,12 +469,12 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         hints(r,330,568,keys,3,theme);
     } else {
         for(unsigned i=1;i<=FOFITA_STATE_SLOTS;i++) {
-            int x=328+(int)(i-1)*220;
-            SDL_Rect card={x,214,200,250};
+            int x=191+(int)(i-1)*304;
+            SDL_Rect card={x,214,282,325};
             bool on=i==chosen_slot;
             ui_shapes_rounded(r,card,20,on?theme.selected:theme.tile,0);
             if(on) ui_shapes_rounded(r,card,20,theme.accent,2);
-            SDL_Rect image={x+10,224,180,101};
+            SDL_Rect image={x+14,228,254,143};
             if(previews[i-1] && slots[i-1]==STATE_IO_OK) {
                 rect(r,image,theme.panel,true);
                 SDL_RenderCopy(r,previews[i-1],NULL,&image);
@@ -433,16 +490,16 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             }
             char slot_name[32];
             snprintf(slot_name,sizeof(slot_name),"Slot %u",i);
-            txt(slot_name,x+16,340,2,theme.text);
+            txt(slot_name,x+16,387,2,theme.text);
             bool saved=slots[i-1]==STATE_IO_OK;
             const char *state=status_text(slots[i-1]);
-            int pw=ui_texto_largura(state,1)+28;
-            ui_shapes_rounded(r,(SDL_Rect){x+16,402,pw,28},14,saved?theme.accent:theme.panel,0);
-            ui_texto_desenhar(state,x+30,402+(28-ui_texto_altura(1))/2,1,
-                saved?(SDL_Color){255,255,255,255}:theme.text,(SDL_Color){0,0,0,0});
+            pill(r,x+card.w-12,382,state,saved && on?theme.accent:theme.panel,
+                 (SDL_Color){0,0,0,0},saved && on?(SDL_Color){255,255,255,255}:theme.text);
+            if(slot_dates[i-1][0]) txt(slot_dates[i-1],x+16,428,1,theme.muted);
+            else if(slots[i-1]==STATE_IO_EMPTY) txt("Nenhum estado",x+16,428,1,theme.muted);
         }
-        const char *const keys[][2]={{"@arrows-leftright","Escolher"},{"A/Enter","Confirmar"},{"B/Esc","Voltar"}};
-        hints(r,330,568,keys,3,theme);
+        const char *const keys[][2]={{"@arrows-leftright","Escolher"},{"A/Enter",saving?"Salvar":"Carregar"},{"B/Esc","Voltar"}};
+        hints(r,191,568,keys,3,theme);
     }
 
     if(page==QUICK_OVERWRITE) {
@@ -457,7 +514,10 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         const char *const keys[][2]={{"A/Enter","Confirmar"},{"B/Esc","Cancelar"}};
         hints(r,ask.x+22,ask.y+80,keys,2,theme);
     }
-    if(feedback[0]) txt(feedback,330,602,1,theme.accent);
+    if(feedback[0] && page!=QUICK_OVERWRITE) {
+        if(cards) pill(r,box.x+box.w-28,562,feedback,theme.tile,(SDL_Color){0,0,0,0},theme.text);
+        else txt(feedback,330,602,1,theme.accent);
+    }
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
     SDL_RenderSetLogicalSize(r,0,0);
     SDL_RenderSetScale(r,1.0f,1.0f);

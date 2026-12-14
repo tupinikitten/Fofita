@@ -27,6 +27,7 @@ StateIOResult core_load_state(unsigned slot);
 /* Consulta integridade e disponibilidade sem aplicar o estado ao emulador.
    Usada pelo menu visual ao abrir a lista de slots. */
 StateIOResult core_state_slot_status(unsigned slot);
+bool core_state_file_path(unsigned slot, char *out, size_t cap);
 bool core_state_thumbnail_path(unsigned slot, char *out, size_t cap);
 /* Layouts DS: bits 0..7 = vertical, invertido, horizontal, horizontal
    invertido, superior, inferior, hibrido superior, hibrido inferior.

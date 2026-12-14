@@ -271,6 +271,17 @@ void carousel_definir_console(const ConsoleConfig *console) {
 
 size_t carousel_total_visiveis(void) { return total_visiveis; }
 
+bool carousel_console_tem_jogos(const ConsoleConfig *console) {
+    for(size_t i=0;i<total_jogos;++i)
+        if(jogos[i].sistema==console) return true;
+    return false;
+}
+
+bool carousel_na_borda_esquerda(bool grade) {
+    return !total_visiveis || foco_atual==0 ||
+           (grade && foco_atual%(size_t)colunas_grade_atual==0);
+}
+
 /* Recarrega somente capas digitais do console atual, sem mexer no foco,
    nas ROMs, nas etiquetas fisicas nem no cartucho selecionado. */
 void carousel_recarregar_cards(void) {
