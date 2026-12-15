@@ -71,6 +71,10 @@ static void single_instance_leave(void) {
 static int single_instance_enter(void) { return 1; }
 static void single_instance_leave(void) {}
 #endif
+static const char *titulo_janela_jogo(void) {
+    return audio_core_disponivel() ? "Fofita | Tab: Menu rapido"
+        : "Fofita | Audio indisponivel | Tab: Menu rapido";
+}
 static void aviso_savestate(const char *texto) {
     SDL_SetWindowTitle(window,texto);
     titulo_estado_ate=SDL_GetTicks()+2600u;
@@ -111,7 +115,7 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
     configurar_video_jogo();
     input_latch_reset();
     em_menu=false;
-    SDL_SetWindowTitle(window,"Fofita | Tab: Menu rapido");
+    SDL_SetWindowTitle(window,titulo_janela_jogo());
     return true;
 }
 
@@ -154,7 +158,7 @@ static bool iniciar_jogo_atual(void) {
         input_latch_reset();
         em_menu=false;
         ui_menu_jogo_pausado(NULL);
-        SDL_SetWindowTitle(window,"Fofita | Tab: Menu rapido");
+        SDL_SetWindowTitle(window,titulo_janela_jogo());
         return true;
     }
     if(!core) {
@@ -517,7 +521,7 @@ int main(int argc, char *argv[]) {
 
         if(titulo_estado_ate && (Sint32)(SDL_GetTicks()-titulo_estado_ate)>=0) {
             titulo_estado_ate=0;
-            SDL_SetWindowTitle(window,em_menu?"Fofita":"Fofita | Tab: Menu rapido");
+            SDL_SetWindowTitle(window,em_menu?"Fofita":titulo_janela_jogo());
         }
 
         bool playing=game_session_state()==GAME_SESSION_PLAYING && !em_menu;

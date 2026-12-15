@@ -58,7 +58,8 @@ static bool configure_av(const struct retro_system_av_info *av) {
        !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f ||
        av->geometry.aspect_ratio>16.0f)
         return false;
-    if(!configurar_audio_core((int)(av->timing.sample_rate+0.5))) return false;
+    if(!configurar_audio_core((int)(av->timing.sample_rate+0.5)))
+        fprintf(stderr,"Saida de audio indisponivel; continuando sem som.\n");
     core_fps=av->timing.fps;
     proporcao_video=av->geometry.aspect_ratio>0.0f?av->geometry.aspect_ratio:
         (float)av->geometry.base_width/av->geometry.base_height;
@@ -665,7 +666,7 @@ bool load_game(const char* game_path) {
     }
     if(!configure_av(&av)) {
         unload_game();
-        return start_failed("Video do nucleo invalido ou audio indisponivel");
+        return start_failed("Geometria ou temporizacao do nucleo invalida");
     }
     printf("Core AV: %.3f fps, %.3f Hz\n",av.timing.fps,av.timing.sample_rate);
     atualizar_capacidades();

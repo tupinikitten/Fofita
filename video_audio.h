@@ -26,6 +26,7 @@ bool game_video_rect(SDL_Rect *out);
 
 bool init_video_audio(void);
 bool configurar_audio_core(int rate);
+bool audio_core_disponivel(void);
 void fechar_video_audio(void);
 /* Chamadas ao voltar ao menu: o proximo jogo pode ter outro tamanho/formato de video. */
 void descartar_textura_jogo(void);

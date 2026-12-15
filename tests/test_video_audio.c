@@ -98,7 +98,21 @@ static void test_audio(void) {
     assert(SDL_GetAudioDeviceStatus(dispositivo_audio) == SDL_AUDIO_PAUSED);
     assert(retro_audio_sample_batch_cb(samples, 1) == 1);
     assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
-    SDL_CloseAudioDevice(dispositivo_audio);
+    assert(configurar_audio_core(32768));
+    assert(audio_core_disponivel());
+    pausar_audio(false);
+    SDL_PauseAudioDevice(dispositivo_audio, 1);
+    assert(retro_audio_sample_batch_cb(samples, 4096) == 4096);
+    Uint32 converted=SDL_GetQueuedAudioSize(dispositivo_audio);
+    assert(converted > 4096 * 4 && converted <= 24000);
+    for(int i=0;i<8;++i)
+        assert(retro_audio_sample_batch_cb(samples, 4096) == 4096);
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) <= 48000);
+    limpar_audio();
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
+    pausar_audio(true);
+    assert(retro_audio_sample_batch_cb(samples, 4096) == 4096);
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
 }
 
 int main(int argc, char **argv) {
@@ -108,7 +122,7 @@ int main(int argc, char **argv) {
     assert(SDL_Init(SDL_INIT_AUDIO) == 0);
     test_video();
     test_audio();
-    SDL_Quit();
+    fechar_video_audio();
     puts("Libretro: quadro SDL, mudanca de formato/resolucao, fila de audio e pausa OK");
     return 0;
 }

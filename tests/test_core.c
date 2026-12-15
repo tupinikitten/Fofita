@@ -241,7 +241,19 @@ int main(int argc, char **argv) {
     char rom[1024];
     snprintf(rom, sizeof(rom), "%s/fundo.%s", argv[3], console);
     if (!(nes ? gerar_rom_nes(rom) : gerar_rom_gb(rom, gbc))) return 2;
+    bool sem_audio=argc==5 && strcmp(argv[4],"--sem-audio")==0;
+    if(sem_audio && SDL_setenv("SDL_AUDIODRIVER","fofita-sem-dispositivo",1)!=0) return 2;
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
+    if(sem_audio) {
+        VERIFICAR(game_session_start(nucleo,rom), "sessao inicia com audio indisponivel");
+        VERIFICAR(!audio_core_disponivel(), "driver de audio indisponivel na sonda");
+        for(int i=0;i<3;++i) game_session_run_frame();
+        VERIFICAR(textura_jogo!=NULL, "core produz quadro com audio indisponivel");
+        game_session_stop();
+        remove(rom);
+        fechar_video_audio();
+        return testes_resumo(gbc?"test_core gbc sem audio":"test_core gb sem audio");
+    }
     VERIFICAR(!load_game(rom), "ROM sem core rejeitada");
     close_core(); run_core();
     if(init_core(nucleo)) {

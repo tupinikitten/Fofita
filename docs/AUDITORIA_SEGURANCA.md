@@ -679,3 +679,11 @@ A DLL Gambatte da execução 49383102118 importa libwinpthread-1.dll. O ZIP Fofi
 - AUD-PERF: mudança na ligação da DLL de teste, sem alteração do laço de áudio e vídeo. O tamanho da DLL de teste é registrado no artefato pela CI.
 - AUD-PRIV: manter a busca restrita do loader e a origem do código-fonte fixada. A DLL de teste continua fora do ZIP Fofita-Windows, sem novas dependências distribuídas com o executável.
 - AUD-GATE: manter o teste de ROMs GB/GBC com o mesmo artefato produzido pelo job. Verificar no runner o link, os imports e a abertura sintética. A DLL instalada no computador do relato ainda não foi identificada.
+
+### Revisao incremental — 14/12/2026 — áudio GB/GBC e abertura sem dispositivo
+
+O aviso observado após retro_load_game indicava falha na configuração audiovisual. A execução 49383769922 registrou 32768 Hz para o Gambatte no driver dummy. Abrir o dispositivo em 48000 Hz ou 44100 Hz e converter PCM em fluxo com SDL. Se o dispositivo ou o conversor falhar, aceitar vídeo e temporização válidos e indicar ausência de áudio no título da janela.
+
+- AUD-PERF: limitar entradas a 250 ms na frequência do core, saída a 250 ms na frequência negociada e drenagem a blocos fixos. Limpar fila e conversor nas transições de sessão e recriar o conversor na troca de taxa.
+- AUD-PRIV: diagnóstico fixo sem nomes de dispositivos ou caminhos. Sem arquivos, dependências, dados de ROM ou permissões adicionais.
+- AUD-GATE: preservar provas existentes de áudio e vídeo. Adicionar conversão de 32768 Hz, limite da fila e pausa, além da abertura e produção de quadro de GB e GBC com driver de áudio indisponível. O runner não reproduz os dispositivos físicos do computador do relato.

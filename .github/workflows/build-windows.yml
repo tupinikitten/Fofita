@@ -597,6 +597,9 @@ jobs:
             ./test_core.exe "${par%:*}" "cores/${par#*:}_libretro.dll" tmp || { cat fofita_shader.log || true; exit 1; }
             echo "::endgroup::"
           done
+          for console in gb gbc; do
+            ./test_core.exe "$console" cores/gambatte_libretro.dll tmp --sem-audio
+          done
           # Pasta com espacos e acentos (comum em perfis do Windows em pt-BR),
           # usando os caminhos padrao do app para a biblioteca e o preset.
           acentos="../Área de teste ção"

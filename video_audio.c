@@ -12,6 +12,8 @@ SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
 SDL_AudioDeviceID dispositivo_audio;
 static int audio_rate;
+static int audio_core_rate;
+static SDL_AudioStream *audio_stream;
 static bool audio_paused=true;
 
 
@@ -125,42 +127,73 @@ void obter_tamanho_ui(int *w,int *h) {
 }
 
 bool init_video_audio(void) {
-    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
+    if(SDL_Init(SDL_INIT_VIDEO)!=0) return false;
+    SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
 
     /* Suaviza o reescalonamento de PNGs e demais texturas da UI. */
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-
-    /* O dispositivo sera aberto na frequencia negociada pelo core. */
 
     window = SDL_CreateWindow("Fofita", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                   1280, 720, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer) return false;
-    carregar_sons_ui();
+    if(SDL_InitSubSystem(SDL_INIT_AUDIO)==0) carregar_sons_ui();
     configurar_video_menu();
     return true;
 }
 
-bool configurar_audio_core(int rate) {
-    if(rate<8000 || rate>192000) return false;
-    if(dispositivo_audio && audio_rate==rate) return true;
+static SDL_AudioDeviceID abrir_audio_jogo(void) {
+    const int rates[]={48000,44100};
     SDL_AudioSpec spec={0};
-    spec.freq=rate;
     spec.format=AUDIO_S16SYS;
     spec.channels=2;
     spec.samples=1024;
-    if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
-    dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
-    /* Alguns drivers abrem apenas um dispositivo. O jogo tem prioridade. */
-    if(!dispositivo_audio && dispositivo_ui) {
-        SDL_CloseAudioDevice(dispositivo_ui);
-        dispositivo_ui=0;
-        dispositivo_audio=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    for(size_t i=0;i<sizeof(rates)/sizeof(rates[0]);++i) {
+        spec.freq=rates[i];
+        SDL_AudioDeviceID device=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+        if(device) {
+            audio_rate=spec.freq;
+            return device;
+        }
     }
-    audio_rate=dispositivo_audio?rate:0;
-    if(!dispositivo_audio) return false;
+    return 0;
+}
+
+bool audio_core_disponivel(void) {
+    return audio_core_rate && SDL_GetAudioDeviceStatus(dispositivo_audio)!=SDL_AUDIO_STOPPED;
+}
+
+bool configurar_audio_core(int rate) {
+    if(rate<8000 || rate>192000) return false;
+    if(audio_core_rate==rate && audio_core_disponivel()) return true;
+
+    if(audio_stream) SDL_FreeAudioStream(audio_stream);
+    audio_stream=NULL;
+    audio_core_rate=0;
+    if(dispositivo_audio && SDL_GetAudioDeviceStatus(dispositivo_audio)==SDL_AUDIO_STOPPED) {
+        SDL_CloseAudioDevice(dispositivo_audio);
+        dispositivo_audio=0;
+    }
+    if(!dispositivo_audio) {
+        if(!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO)!=0) return false;
+        /* Use taxas comuns de saida mesmo quando o core gera PCM a 32768 Hz. */
+        dispositivo_audio=abrir_audio_jogo();
+        /* Alguns drivers permitem apenas um dispositivo. Priorize o jogo. */
+        if(!dispositivo_audio && dispositivo_ui) {
+            SDL_CloseAudioDevice(dispositivo_ui);
+            dispositivo_ui=0;
+            dispositivo_audio=abrir_audio_jogo();
+        }
+        if(!dispositivo_audio) return false;
+    }
+    SDL_ClearQueuedAudio(dispositivo_audio);
+    if(rate!=audio_rate) {
+        audio_stream=SDL_NewAudioStream(AUDIO_S16SYS,2,rate,AUDIO_S16SYS,2,audio_rate);
+        if(!audio_stream) return false;
+    }
+    audio_core_rate=rate;
     SDL_PauseAudioDevice(dispositivo_audio,audio_paused?1:0);
     return true;
 }
@@ -169,6 +202,9 @@ void fechar_video_audio(void) {
     if(dispositivo_audio) SDL_CloseAudioDevice(dispositivo_audio);
     dispositivo_audio=0;
     audio_rate=0;
+    audio_core_rate=0;
+    if(audio_stream) SDL_FreeAudioStream(audio_stream);
+    audio_stream=NULL;
     if (dispositivo_ui) {
         SDL_CloseAudioDevice(dispositivo_ui);
         dispositivo_ui=0;
@@ -188,6 +224,7 @@ void fechar_video_audio(void) {
 
 void limpar_audio(void) {
     if (dispositivo_audio) SDL_ClearQueuedAudio(dispositivo_audio);
+    if (audio_stream) SDL_AudioStreamClear(audio_stream);
 }
 
 void pausar_audio(bool pausado) {
@@ -203,13 +240,39 @@ void retro_audio_sample_cb(int16_t left, int16_t right) {
 
 size_t retro_audio_sample_batch_cb(const int16_t *data, size_t frames) {
     if(!data || !frames || frames>192000u) return 0;
-    if(!dispositivo_audio || audio_paused) return frames;
+    if(!audio_core_rate || audio_paused) return frames;
     /* Limite de 250 ms; descartar excesso em vez de acumular atraso. */
     Uint32 cap=(Uint32)audio_rate;
     Uint32 queued=SDL_GetQueuedAudioSize(dispositivo_audio);
     size_t bytes=frames*2*sizeof(int16_t);
-    if(queued>=cap || bytes>cap-queued) return frames;
-    return SDL_QueueAudio(dispositivo_audio,data,(Uint32)bytes)==0?frames:0;
+    if(queued>=cap || frames>(size_t)audio_core_rate/4) {
+        if(audio_stream) SDL_AudioStreamClear(audio_stream);
+        return frames;
+    }
+    if(!audio_stream) {
+        if(bytes>cap-queued) return frames;
+        return SDL_QueueAudio(dispositivo_audio,data,(Uint32)bytes)==0?frames:0;
+    }
+    if(SDL_AudioStreamPut(audio_stream,data,(int)bytes)!=0) {
+        SDL_AudioStreamClear(audio_stream);
+        return 0;
+    }
+    int disponivel=SDL_AudioStreamAvailable(audio_stream);
+    int espaco=(int)(cap-queued);
+    int16_t bloco[1024];
+    while(disponivel>0 && espaco>0) {
+        int tamanho=disponivel<espaco?disponivel:espaco;
+        if(tamanho>(int)sizeof(bloco)) tamanho=(int)sizeof(bloco);
+        int lidos=SDL_AudioStreamGet(audio_stream,bloco,tamanho);
+        if(lidos<=0 || SDL_QueueAudio(dispositivo_audio,bloco,(Uint32)lidos)!=0) {
+            SDL_AudioStreamClear(audio_stream);
+            return 0;
+        }
+        espaco-=lidos;
+        disponivel-=lidos;
+    }
+    if(disponivel!=0) SDL_AudioStreamClear(audio_stream);
+    return frames;
 }
 bool game_video_rect(SDL_Rect *out) {
     if(!out || !renderer || !textura_jogo) return false;
