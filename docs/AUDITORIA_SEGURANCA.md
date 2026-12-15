@@ -719,3 +719,11 @@ O funil apresenta os sistemas disponíveis com caixas de seleção e contagem de
 - AUD-PERF: contar as ROMs por sistema ao abrir a tabela, sem consultar arquivos durante o desenho. A grade global reutiliza os índices, texturas e paginação já existentes; o filtro recompõe os índices quando a seleção muda.
 - AUD-PRIV: gravar os mesmos caminhos relativos no arquivo local de favoritos com substituição atômica. O menu rápido resolve apenas a ROM registrada na sessão e encontrada no catálogo. Sem novos arquivos de dados ou permissões.
 - AUD-GATE: manter testes portáveis de sessão e persistência. Testar o filtro de sistemas, estado sem nenhum sistema marcado, abertura da grade multissistema e inclusão/remoção pelo menu rápido de uma sessão real no Windows.
+
+### Revisao incremental — 15/12/2026 — interface dos favoritos e ícone do menu rápido
+
+Favoritos usa o fundo, a barra lateral, a geometria e o título da grade do Dashboard. O coração do cabeçalho segue o ícone carregado na barra. O menu rápido usa a imagem gamepad.webp fornecida na tarefa como máscara PNG de 96 × 96, colorida em tempo de execução. Atribuição Uicons by Flaticon registrada em ui/icons/quick/CREDITOS.txt.
+
+- AUD-PERF: reutilizar a geometria e os renderizadores da grade. Carregar a máscara pelo cache de ícones existente.
+- AUD-PRIV: nenhuma leitura ou gravação de dados adicionais da biblioteca. Carregar somente o ícone local em caminho fixo.
+- AUD-GATE: verificar o carregamento do gamepad a partir da cópia do pacote e o clique na célula da grade de favoritos nas coordenadas do Dashboard. Preservar as provas de filtros, persistência e menu rápido.

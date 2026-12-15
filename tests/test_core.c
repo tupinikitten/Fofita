@@ -9,6 +9,7 @@
 #include <string.h>
 #include "../video_audio.h"
 #include "../ui_carousel.h"
+#include "../ui_shapes.h"
 #include "../game_favorites.h"
 #include "../libretro_core.h"
 #include "../shader_manager.h"
@@ -189,6 +190,8 @@ static void testar_sessao_integrada(const char *nucleo,const char *console,const
         if(mini) SDL_DestroyTexture(mini);
     }
     VERIFICAR(ui_texto_init(renderer),"fonte do menu rapido");
+    VERIFICAR(ui_shapes_icon(renderer,"gamepad",(SDL_Rect){0,0,34,34},
+                             (SDL_Color){255,255,255,255}),"ícone de controle do pacote");
     ui_quick_menu_open(cfg,nucleo,profile);
     VERIFICAR(ui_quick_menu_is_open(),"menu rapido aberto sobre sessao pausada");
     ui_quick_menu_draw(renderer);

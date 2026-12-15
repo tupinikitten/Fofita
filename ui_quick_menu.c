@@ -395,7 +395,7 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         head_x+=64;
     } else {
         ui_shapes_rounded(r,(SDL_Rect){head_x,126,48,48},12,theme.tile,0);
-        ui_shapes_rounded(r,(SDL_Rect){head_x+14,135,20,29},4,theme.accent,0);
+        ui_shapes_icon(r,"gamepad",(SDL_Rect){head_x+7,133,34,34},theme.text);
         head_x+=64;
     }
     txt((page==QUICK_CONSOLE || page==QUICK_CORE || page==QUICK_SETTINGS)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,ui_texto_y_no_meio(147,2),2,theme.text);

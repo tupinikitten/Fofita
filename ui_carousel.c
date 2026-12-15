@@ -588,9 +588,9 @@ static void desenhar_grade(SDL_Rect area, GameViewMode (*modo_console)(const Con
         SDL_Rect pos=grade_celula(area,cols,lado,gx,gy,y0,inicio,i-inicio);
         size_t index=indices[i];
         GameViewMode modo=modo_console?modo_console(jogos[index].sistema):ui_game_view_get();
-        if(modo_console && i==foco_atual)
-            ui_shapes_rounded(renderer,pos,14,(SDL_Color){200,70,130,255},2);
         desenhar_jogo_modo(index,pos,i==foco_atual?255:230,modo);
+        if(modo_console && modo==GAME_VIEW_CARTRIDGE && i==foco_atual)
+            ui_shapes_rounded(renderer,pos,14,(SDL_Color){255,255,255,255},2);
     }
 }
 

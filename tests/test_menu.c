@@ -154,7 +154,7 @@ static bool testar_biblioteca(void) {
     VERIFICAR(carousel_total_visiveis()==2,"grade ignora os filtros do Dashboard");
     desenhar();
     const ConsoleConfig *primeiro=carousel_console_atual();
-    tecla(SDLK_RIGHT);
+    VERIFICAR(ui_menu_clique(730,200)==MENU_ACAO_NENHUMA,"selecionar segundo favorito na grade do Dashboard");
     const ConsoleConfig *segundo=carousel_console_atual();
     VERIFICAR(primeiro && segundo && primeiro!=segundo &&
               ((strcmp(primeiro->id,"nes")==0 && strcmp(segundo->id,"gb")==0) ||
@@ -162,7 +162,7 @@ static bool testar_biblioteca(void) {
               "grade reúne favoritos NES e GB");
     VERIFICAR(ui_menu_tecla(SDLK_RETURN,0)==MENU_ACAO_INICIAR_JOGO,
               "confirmar na grade abre o jogo em foco");
-    tecla(SDLK_ESCAPE);
+    VERIFICAR(ui_menu_clique(1195,65)==MENU_ACAO_NENHUMA,"voltar da grade pelo botão");
     VERIFICAR(ui_menu_console_atual() && !strcmp(ui_menu_console_atual()->id,"snes"),
               "voltar da grade preserva o sistema do Dashboard");
 

@@ -1996,14 +1996,13 @@ static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
     return g;
 }
 
-static SDL_Rect favoritos_painel(int vw,int vh) {
-    return (SDL_Rect){65,37,vw-130,vh-74};
+static SDL_Rect area_biblioteca(int vw,int vh) {
+    return (SDL_Rect){SIDEBAR_RECOLHIDA,ALTURA_CABECALHO,vw-SIDEBAR_RECOLHIDA,
+                      vh-ALTURA_CABECALHO-ALTURA_TITULO-AREA_ANIMACAO_FUTURA};
 }
-static SDL_Rect favoritos_area(SDL_Rect painel) {
-    return (SDL_Rect){painel.x+23,painel.y+72,painel.w-46,painel.h-164};
-}
-static SDL_Rect favoritos_voltar(SDL_Rect painel) {
-    return (SDL_Rect){painel.x+painel.w-132,painel.y+19,105,36};
+
+static SDL_Rect favoritos_voltar(int vw) {
+    return (SDL_Rect){vw-133,48,105,34};
 }
 
 /* Clique em qualquer cartucho lateral move o mesmo indice do titulo. */
@@ -2012,12 +2011,22 @@ MenuAcao ui_menu_clique(int mx,int my) {
     obter_tamanho_ui(&vw,&vh);
     if(vw<=0 || vh<=0) return MENU_ACAO_NENHUMA;
     if(tela_biblioteca==BIBLIOTECA_FAVORITOS) {
-        const SDL_Rect painel=favoritos_painel(vw,vh);
-        const SDL_Rect voltar=favoritos_voltar(painel);
+        const SDL_Rect voltar=favoritos_voltar(vw);
         const SDL_Point ponto={mx,my};
-        if(SDL_PointInRect(&ponto,&voltar)) ui_menu_fechar_favoritos();
-        else if(carousel_clicar_grade(mx,my,favoritos_area(painel))==2) return MENU_ACAO_INICIAR_JOGO;
-        return MENU_ACAO_NENHUMA;
+        SDL_Rect sidebar;
+        int lista_y, passo;
+        obter_geometria_sidebar(vh,&sidebar,&lista_y,&passo,NULL);
+        if(SDL_PointInRect(&ponto,&voltar)) {
+            ui_menu_fechar_favoritos();
+            return MENU_ACAO_NENHUMA;
+        }
+        if(!sidebar_visivel || !SDL_PointInRect(&ponto,&sidebar)) {
+            return carousel_clicar_grade(mx,my,area_biblioteca(vw,vh))==2
+                ? MENU_ACAO_INICIAR_JOGO : MENU_ACAO_NENHUMA;
+        }
+        ui_menu_fechar_favoritos();
+        const int coracao_y=lista_y+LATERAL_FAVORITOS*passo;
+        if(my>=coracao_y && my<coracao_y+passo) return MENU_ACAO_NENHUMA;
     }
     if(cores_ui_ativa()) { cores_ui_clique(mx,my); return MENU_ACAO_NENHUMA; }
     if(ui_cards_editando() || tela_previa_wallpaper) return MENU_ACAO_NENHUMA;
@@ -2081,8 +2090,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
         }
         return MENU_ACAO_NENHUMA;
     }
-    SDL_Rect faixa={SIDEBAR_RECOLHIDA,ALTURA_CABECALHO,vw-SIDEBAR_RECOLHIDA,
-        vh-ALTURA_CABECALHO-ALTURA_TITULO-AREA_ANIMACAO_FUTURA};
+    SDL_Rect faixa=area_biblioteca(vw,vh);
     if(mx<faixa.x || mx>faixa.x+faixa.w || my<faixa.y || my>faixa.y+faixa.h+ALTURA_TITULO)
         return MENU_ACAO_NENHUMA;
     if(!carousel_total_visiveis()) return MENU_ACAO_NENHUMA;
@@ -2620,31 +2628,35 @@ static void desenhar_faixa_pausa(int centro,int y) {
 static void desenhar_favoritos(int vw,int vh) {
     const UiEstiloJanela estilo=ui_menu_estilo_janela();
     const SDL_Color sem_sombra={0,0,0,0};
-    const SDL_Rect painel=favoritos_painel(vw,vh);
-    const SDL_Rect area=favoritos_area(painel);
-    const SDL_Rect voltar=favoritos_voltar(painel);
-    preencher((SDL_Rect){0,0,vw,vh},estilo.veu);
-    arredondado(painel,25,estilo.fundo,0);
-    arredondado(painel,25,estilo.borda,1);
-    ui_texto_desenhar("Favoritos",painel.x+28,painel.y+25,2,estilo.tinta,sem_sombra);
-    arredondado(voltar,14,estilo.campo,0);
+    const SDL_Rect area=area_biblioteca(vw,vh);
+    const SDL_Rect voltar=favoritos_voltar(vw);
+    const SDL_Rect coracao={area.x+18,25,30,30};
+    if(icones_laterais[LATERAL_FAVORITOS]) {
+        SDL_Texture *icone=icones_laterais[LATERAL_FAVORITOS];
+        int w=0,h=0;
+        SDL_QueryTexture(icone,NULL,NULL,&w,&h);
+        desenhar_encaixado(icone,w,h,coracao,255);
+    } else desenhar_icone_fallback(LATERAL_FAVORITOS,coracao,icone_cor(LATERAL_FAVORITOS));
+    ui_texto_desenhar("Favoritos",coracao.x+coracao.w+10,
+                      ui_texto_y_no_meio(coracao.y+coracao.h/2,2),2,
+                      cor_texto_ui(),cor_sombra_ui());
+    desenhar_capsula(voltar,estilo.fundo,estilo.borda);
     ui_texto_desenhar_centro("Voltar",voltar.x+voltar.w/2,
                             ui_texto_y_no_meio(voltar.y+voltar.h/2,1),1,estilo.tinta,sem_sombra);
     const ConsoleConfig *console=carousel_console_atual();
     if(console) {
         carousel_desenhar_grade_favoritos(area,modo_console);
-        char nome[256], linha[360], visivel[360];
-        carousel_nome_jogo_atual(nome,sizeof(nome));
-        snprintf(linha,sizeof(linha),"%s  |  %s",nome,console->nome);
-        ui_texto_ajustar(linha,area.w-35,2,visivel,sizeof(visivel));
-        ui_texto_desenhar_centro(visivel,vw/2,area.y+area.h+10,2,estilo.tinta,sem_sombra);
+        desenhar_linha_titulo(area.x,area.w,area.y+area.h+7);
+        ui_texto_desenhar_centro(console->nome,area.x+area.w/2,area.y+area.h+28,1,
+                                cor_texto_suave_ui(),cor_sombra_ui());
     } else {
-        ui_texto_desenhar_centro("Nenhum jogo nos favoritos",vw/2,vh/2-20,2,estilo.tinta,sem_sombra);
+        ui_texto_desenhar_centro("Nenhum jogo nos favoritos",area.x+area.w/2,vh/2-20,2,
+                                 cor_texto_ui(),cor_sombra_ui());
         ui_texto_desenhar_centro("Durante o jogo, abra o menu rápido para adicioná-lo",
-                                vw/2,vh/2+21,1,estilo.suave,sem_sombra);
+                                area.x+area.w/2,vh/2+21,1,cor_texto_suave_ui(),cor_sombra_ui());
     }
     if(aviso[0] && SDL_GetTicks()<aviso_ate)
-        ui_texto_desenhar_centro(aviso,vw/2,painel.y+painel.h-40,1,estilo.alerta,sem_sombra);
+        ui_texto_desenhar_centro(aviso,area.x+area.w/2,vh-36,1,cor_texto_ui(),cor_sombra_ui());
 }
 
 void ui_menu_desenhar(void) {
@@ -2655,13 +2667,13 @@ void ui_menu_desenhar(void) {
     if (vh <= 0) vh = 600;
 
     desenhar_fundo(vw, vh);
+    cores_brilho_passo(luminancia_atras_dos_cartuchos(), SDL_GetTicks());
+    if(sidebar_visivel) desenhar_sidebar(vh);
+    desenhar_relogio(vw);
     if(tela_biblioteca==BIBLIOTECA_FAVORITOS) {
         desenhar_favoritos(vw,vh);
         return;
     }
-    cores_brilho_passo(luminancia_atras_dos_cartuchos(), SDL_GetTicks());
-    if(sidebar_visivel) desenhar_sidebar(vh);
-    desenhar_relogio(vw);
 
     /* Nunca recalcular as posicoes do carrossel ao expandir a lateral. */
     int x_area = SIDEBAR_RECOLHIDA;
@@ -2671,8 +2683,7 @@ void ui_menu_desenhar(void) {
     if(consoles_cabecalho_visivel)
         desenhar_cabecalho(x_area, largura_area);
 
-    SDL_Rect area = { x_area, ALTURA_CABECALHO, largura_area,
-                      vh - ALTURA_CABECALHO - ALTURA_TITULO - AREA_ANIMACAO_FUTURA };
+    SDL_Rect area=area_biblioteca(vw,vh);
     if (area.h < 0) area.h = 0;
 
     const FiltrosJogos filtros=carousel_filtros();

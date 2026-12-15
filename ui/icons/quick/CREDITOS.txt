@@ -3,7 +3,7 @@ serem coloridos pelo tema em tempo de execucao):
 
 - save: "save" - https://www.flaticon.com/free-icon/save_4701190 (Flaticon)
 - download, exit, settings-sliders, diamond-exclamation, angle-small-right,
-  angle-small-left: Uicons by Flaticon - https://www.flaticon.com/uicons
+  angle-small-left, gamepad: Uicons by Flaticon - https://www.flaticon.com/uicons
 - arrows-updown, arrows-leftright: "Two arrows icons" created by chehuna -
   https://www.flaticon.com/free-icons/two-arrows (Flaticon)
 
