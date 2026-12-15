@@ -26,6 +26,7 @@ typedef enum {
    quando for implementado, sem acessar diretamente o Libretro. */
 GameSessionState game_session_state(void);
 GameSessionError game_session_last_error(void);
+const char *game_session_rom(void);
 const CoreCapabilities *game_session_capabilities(void);
 
 bool game_session_start(const char *core_path, const char *game_path);

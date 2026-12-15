@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../video_audio.h"
+#include "../ui_carousel.h"
+#include "../game_favorites.h"
 #include "../libretro_core.h"
 #include "../shader_manager.h"
 #include "../game_session.h"
@@ -227,6 +229,34 @@ static void testar_sessao_integrada(const char *nucleo,const char *console,const
     SDL_free(profile);
 }
 
+static void testar_favorito_menu_rapido(const char *nucleo) {
+    const char *rom="roms/nes/fofita_test_favorito.nes";
+    if(!gerar_rom_nes(rom)) {
+        VERIFICAR(0,"criar ROM para teste de favoritos");
+        return;
+    }
+    remove("fofita_favoritos.cfg");
+    init_carousel();
+    bool iniciou=game_session_start(nucleo,rom);
+    VERIFICAR(iniciou,"iniciar jogo para menu rápido");
+    if(iniciou) {
+        VERIFICAR(game_session_set_paused(true),"pausar jogo para favoritar");
+        const ConsoleConfig *nes=console_registry_find_by_extension(".nes");
+        ui_quick_menu_open(nes,nucleo,NULL);
+        for(int i=0;i<4;++i) ui_quick_menu_key(SDLK_DOWN);
+        VERIFICAR(ui_quick_menu_key(SDLK_RETURN)==UI_QUICK_NONE &&
+                  ui_quick_menu_is_open() && game_favorites_contains(rom),
+                  "favoritar a ROM ativa no menu rápido");
+        VERIFICAR(ui_quick_menu_key(SDLK_RETURN)==UI_QUICK_NONE &&
+                  !game_favorites_contains(rom),"remover favorito no menu rápido");
+        ui_quick_menu_close();
+        game_session_stop();
+    }
+    fechar_carousel();
+    remove(rom);
+    remove("fofita_favoritos.cfg");
+}
+
 int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "uso: %s nes|gb|gbc nucleo dir_tmp\n", argv[0]); return 2; }
     const char *console = argv[1], *nucleo = argv[2];
@@ -327,6 +357,7 @@ int main(int argc, char **argv) {
     free(p);
     free(base);
     testar_sessao_integrada(nucleo,console,rom);
+    if(nes) testar_favorito_menu_rapido(nucleo);
     remove(rom);
     fechar_video_audio();
     char nome[32];

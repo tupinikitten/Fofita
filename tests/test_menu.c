@@ -127,54 +127,67 @@ static void selecionar_nes(void) {
 
 static bool testar_biblioteca(void) {
     const char *arquivo="fofita_favoritos.cfg";
-    const char *rom="roms/nes/Metroid (USA).nes";
-    if(!criar_sentinela(rom)) return false;
+    const char *rom_nes="roms/nes/Metroid (USA).nes";
+    const char *rom_gb="roms/gb/teste_ui.gb";
+    if(!criar_sentinela(rom_nes)) return false;
     remove(arquivo);
     init_carousel();
     if(!ui_menu_init()) return false;
     selecionar_nes();
     VERIFICAR(carousel_total_visiveis()==2,"dois jogos no NES");
-    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir funil");
+    VERIFICAR(carousel_alternar_favorito(rom_nes) && carousel_alternar_favorito(rom_gb),
+              "preparar favoritos de dois sistemas");
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir tabela de sistemas");
     desenhar();
-    tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
-    VERIFICAR(carousel_filtros().com_capa && carousel_total_visiveis()==1,"filtrar jogo com capa");
-    VERIFICAR(obter_caminho_jogo_atual() && !strcmp(obter_caminho_jogo_atual(),rom),"capa seleciona Metroid");
-    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"abrir favoritos pelo coração");
-    desenhar();
-    tecla(SDLK_RETURN);
-    VERIFICAR(carousel_jogo_favorito() && carousel_total_visiveis()==1,"favoritar jogo com foco preservado");
-
-    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"combinar filtros pelo funil");
+    for(int i=0;i<4;++i) tecla(SDLK_UP);
     tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
-    VERIFICAR(carousel_filtros().favoritos && carousel_filtros().com_capa &&
-              carousel_total_visiveis()==1,"filtros combinados");
+    VERIFICAR(carousel_filtros().com_capa && carousel_total_visiveis()==1,
+              "somente jogo com capa no NES");
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"reabrir tabela de sistemas");
+    tecla(SDLK_RETURN); /* Atari */
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* NES */
+    tecla(SDLK_ESCAPE);
+    VERIFICAR(ui_menu_console_atual() && !strcmp(ui_menu_console_atual()->id,"snes"),
+              "remover NES seleciona o próximo sistema habilitado");
+
+    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"abrir grade global pelo coração");
+    VERIFICAR(carousel_total_visiveis()==2,"grade ignora os filtros do Dashboard");
     desenhar();
+    const ConsoleConfig *primeiro=carousel_console_atual();
+    tecla(SDLK_RIGHT);
+    const ConsoleConfig *segundo=carousel_console_atual();
+    VERIFICAR(primeiro && segundo && primeiro!=segundo &&
+              ((strcmp(primeiro->id,"nes")==0 && strcmp(segundo->id,"gb")==0) ||
+               (strcmp(primeiro->id,"gb")==0 && strcmp(segundo->id,"nes")==0)),
+              "grade reúne favoritos NES e GB");
+    VERIFICAR(ui_menu_tecla(SDLK_RETURN,0)==MENU_ACAO_INICIAR_JOGO,
+              "confirmar na grade abre o jogo em foco");
+    tecla(SDLK_ESCAPE);
+    VERIFICAR(ui_menu_console_atual() && !strcmp(ui_menu_console_atual()->id,"snes"),
+              "voltar da grade preserva o sistema do Dashboard");
+
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"voltar à tabela");
+    tecla(SDLK_UP); tecla(SDLK_UP);
+    tecla(SDLK_RETURN); /* Marcar todos */
+    tecla(SDLK_RETURN); /* Desmarcar todos */
+    VERIFICAR(!ui_menu_console_atual() && !obter_caminho_jogo_atual(),
+              "nenhum sistema marcado deixa a biblioteca vazia");
+    desenhar();
+    tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
+    VERIFICAR(ui_menu_console_atual()!=NULL,"marcar todos recupera o cabeçalho");
     ui_menu_fechar();
     fechar_carousel();
 
     init_carousel();
     if(!ui_menu_init()) return false;
-    selecionar_nes();
     VERIFICAR(!carousel_filtros().favoritos && !carousel_filtros().com_capa,"nova sessão sem filtros");
-    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"reabrir favoritos");
-    tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
-    VERIFICAR(carousel_total_visiveis()==1 && carousel_jogo_favorito() &&
-              obter_caminho_jogo_atual() && !strcmp(obter_caminho_jogo_atual(),rom),
-              "favorito persiste apos reabrir biblioteca");
-    ui_game_view_set(GAME_VIEW_CARTRIDGE);
-    desenhar();
-    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"abrir favoritos no modo cartucho");
-    tecla(SDLK_RETURN);
-    VERIFICAR(carousel_total_visiveis()==0 && !obter_caminho_jogo_atual(),"remover último favorito");
-    desenhar();
-
-    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir funil sem resultados");
-    tecla(SDLK_DOWN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
-    VERIFICAR(carousel_total_visiveis()==2 && !carousel_filtros().favoritos,"limpar filtros repõe os jogos");
+    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"reabrir grade após reiniciar");
+    VERIFICAR(carousel_total_visiveis()==2,"favoritos dos dois sistemas persistem");
+    tecla(SDLK_ESCAPE);
     ui_menu_fechar();
     fechar_carousel();
     VERIFICAR(remove(arquivo)==0,"remover dados de favoritos da cópia de teste");
-    VERIFICAR(remove(rom)==0,"remover sentinela com capa da cópia de teste");
+    VERIFICAR(remove(rom_nes)==0,"remover sentinela com capa da cópia de teste");
     return true;
 }
 

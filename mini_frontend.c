@@ -99,6 +99,7 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
         }
         core=fallback;
     }
+    ui_menu_fechar_favoritos();
     active_console=console;
     active_core=core;
     input_bindings_select_console(console?console->id:NULL);
@@ -122,7 +123,7 @@ static bool iniciar_jogo_novo(const ConsoleConfig *console,const char *core,cons
 /* O cartucho atual retoma sem reabrir a ROM. Um cartucho diferente exige
    confirmacao no Dashboard, ao estilo do Switch. */
 static bool iniciar_jogo_atual(void) {
-    const ConsoleConfig *console=ui_menu_console_atual();
+    const ConsoleConfig *console=carousel_console_atual();
     const char *rom=obter_caminho_jogo_atual();
     const bool alternate=console && console->core_alternativo &&
         core_paths_core_preference(profile_root,console->id);
@@ -151,6 +152,7 @@ static bool iniciar_jogo_atual(void) {
             ui_menu_aviso("Nao foi possivel retomar a partida");
             return false;
         }
+        ui_menu_fechar_favoritos();
         input_bindings_select_console(active_console?active_console->id:NULL);
         configurar_video_jogo();
         limpar_audio();

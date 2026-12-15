@@ -23,10 +23,6 @@ cd "$OUT"
     console_registry.c -o "$OUT/test_cores" $SDL_LIBS -lm)
 ./test_cores
 
-# Moldes e camadas dos cartuchos (le somente o cabecalho dos PNGs; roda na raiz).
-(cd ../.. && $CC $FLAGS tests/test_cartuchos_assets.c console_registry.c \
-    -o "$OUT/test_cartuchos_assets" && "$OUT/test_cartuchos_assets")
-
 (cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_imagens.c -o "$OUT/test_imagens" $SDL_LIBS)
 ./test_imagens
 

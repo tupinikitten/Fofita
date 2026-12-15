@@ -15,9 +15,11 @@ static char sessao_jogo[SESSION_PATH_CAP];
    Nao sao gravados em configuracao, nem atualizados pela interface. */
 GameSessionState game_session_state(void) { return estado; }
 GameSessionError game_session_last_error(void) { return erro; }
+const char *game_session_rom(void) {
+    return estado==GAME_SESSION_PLAYING || estado==GAME_SESSION_PAUSED ? sessao_jogo : NULL;
+}
 bool game_session_matches(const char *core_path, const char *game_path) {
-    return (estado==GAME_SESSION_PLAYING || estado==GAME_SESSION_PAUSED) &&
-           core_path && game_path &&
+    return game_session_rom() && core_path && game_path &&
            strcmp(sessao_core,core_path)==0 &&
            strcmp(sessao_jogo,game_path)==0;
 }

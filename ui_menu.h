@@ -31,6 +31,7 @@ const ConsoleConfig *ui_menu_console_atual(void);
 
 /* Volta o foco para o carrossel (usado ao retornar de um jogo). */
 void ui_menu_focar_carrossel(void);
+void ui_menu_fechar_favoritos(void);
 void ui_menu_jogo_pausado(const char *titulo);
 void ui_menu_abrir_controles(const ConsoleConfig *console);
 

@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <SDL2/SDL.h>
 #include "console_registry.h"
+#include "ui_game_view.h"
 
 void init_carousel(void);
 /* Desenha o carrossel centralizado dentro de 'area' (coordenadas da janela). */
@@ -23,7 +24,7 @@ const char *obter_caminho_jogo_atual(void);
 const ConsoleConfig *carousel_console_atual(void);
 SDL_Texture *carousel_capa_atual(void);
 
-/* Mostra so os jogos de 'console' (NULL = todos) e volta o foco para o primeiro. */
+/* Seleciona o catálogo do console; NULL exibe a seleção vazia. */
 void carousel_definir_console(const ConsoleConfig *console);
 typedef struct {
     bool favoritos;
@@ -32,7 +33,11 @@ typedef struct {
 FiltrosJogos carousel_filtros(void);
 void carousel_definir_filtros(FiltrosJogos filtros);
 bool carousel_jogo_favorito(void);
-bool carousel_alternar_favorito(void);
+bool carousel_alternar_favorito(const char *rom);
+void carousel_exibir_grade_favoritos(bool exibir);
+void carousel_desenhar_grade_favoritos(SDL_Rect area,
+                                       GameViewMode (*modo_console)(const ConsoleConfig *));
+size_t carousel_console_total_jogos(const ConsoleConfig *console);
 size_t carousel_total_visiveis(void);
 bool carousel_console_tem_jogos(const ConsoleConfig *console);
 bool carousel_na_borda_esquerda(bool grade);

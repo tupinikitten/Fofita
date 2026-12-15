@@ -4,6 +4,7 @@
 #include "ui_game_view.h"
 #include "ui_cards.h"
 #include "video_audio.h"
+#include "ui_shapes.h"
 #include "console_registry.h"
 #include "image_processor.h"
 #include "cartridge_visual.h"
@@ -64,6 +65,8 @@ static size_t *indices = NULL;        /* indices em 'jogos' dos jogos do console
 static size_t total_visiveis = 0;
 static const ConsoleConfig *console_filtro = NULL;
 static FiltrosJogos filtros;
+static bool grade_favoritos;
+static size_t foco_biblioteca;
 static ConsoleRuntime *runtime_consoles = NULL;
 static size_t total_consoles = 0;
 static int colunas_grade_atual = 5;
@@ -267,9 +270,11 @@ static void reconstruir_indices(bool manter) {
     foco_atual=0;
     if(!indices) return;
     for(size_t i=0;i<total_jogos;++i) {
-        if((console_filtro && jogos[i].sistema!=console_filtro) ||
-           (filtros.favoritos && !jogos[i].favorito) ||
-           (filtros.com_capa && !jogos[i].arte_card && !jogos[i].arte_capa)) continue;
+        if(grade_favoritos) {
+            if(!jogos[i].favorito) continue;
+        } else if(jogos[i].sistema!=console_filtro ||
+                  (filtros.favoritos && !jogos[i].favorito) ||
+                  (filtros.com_capa && !jogos[i].arte_card && !jogos[i].arte_capa)) continue;
         if(i==jogo) foco_atual=total_visiveis;
         indices[total_visiveis++]=i;
     }
@@ -293,13 +298,33 @@ bool carousel_jogo_favorito(void) {
     return total_visiveis && jogos[indices[foco_atual]].favorito;
 }
 
-bool carousel_alternar_favorito(void) {
-    if(!total_visiveis) return false;
-    Jogo *jogo=&jogos[indices[foco_atual]];
-    if(!game_favorites_toggle(jogo->caminho_completo_rom)) return false;
-    jogo->favorito=!jogo->favorito;
-    if(filtros.favoritos) reconstruir_indices(true);
-    return true;
+bool carousel_alternar_favorito(const char *rom) {
+    if(!rom) return false;
+    for(size_t i=0;i<total_jogos;++i) {
+        Jogo *jogo=&jogos[i];
+        if(strcmp(jogo->caminho_completo_rom,rom)!=0) continue;
+        if(!game_favorites_toggle(rom)) return false;
+        jogo->favorito=!jogo->favorito;
+        if(filtros.favoritos || grade_favoritos) reconstruir_indices(true);
+        return true;
+    }
+    return false;
+}
+
+void carousel_exibir_grade_favoritos(bool exibir) {
+    if(grade_favoritos==exibir) return;
+    if(exibir) foco_biblioteca=foco_atual;
+    grade_favoritos=exibir;
+    reconstruir_indices(false);
+    if(!exibir && total_visiveis)
+        foco_atual=foco_biblioteca<total_visiveis?foco_biblioteca:total_visiveis-1;
+}
+
+size_t carousel_console_total_jogos(const ConsoleConfig *console) {
+    size_t count=0;
+    for(size_t i=0;i<total_jogos;++i)
+        if(jogos[i].sistema==console) ++count;
+    return count;
 }
 
 size_t carousel_total_visiveis(void) { return total_visiveis; }
@@ -386,7 +411,7 @@ const char *obter_caminho_jogo_atual(void) {
         : NULL;
 }
 
-static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
+static void desenhar_jogo_modo(size_t index, SDL_Rect pos_molde, int intensidade, GameViewMode modo) {
     /* Mesma selecao e mesma lista de jogos: somente troca o renderizador. */
     const ConsoleConfig *sis = jogos[index].sistema;
     SDL_Texture *molde = NULL;
@@ -400,7 +425,7 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
         }
     }
 
-    if(ui_game_view_use_card(molde != NULL)) {
+    if(modo==GAME_VIEW_CARD || !molde) {
         ui_cards_desenhar(renderer,
                           jogos[index].arte_card ? jogos[index].arte_card
                                                  : jogos[index].arte_capa,
@@ -485,6 +510,10 @@ static void desenhar_jogo(size_t index, SDL_Rect pos_molde, int intensidade) {
     }
 }
 
+static void desenhar_jogo(size_t index,SDL_Rect pos,int intensidade) {
+    desenhar_jogo_modo(index,pos,intensidade,ui_game_view_get());
+}
+
 /* Geometria compartilhada entre desenho, mouse e navegacao da grade. */
 static void grade_geometria(SDL_Rect area,int *colunas,int *lado,
                             int *gap_x,int *gap_y,int *y0) {
@@ -548,23 +577,35 @@ int carousel_clicar_grade(int x,int y,SDL_Rect area) {
     }
     return 0;
 }
+static void desenhar_grade(SDL_Rect area, GameViewMode (*modo_console)(const ConsoleConfig *)) {
+    int cols,lado,gx,gy,y0;
+    grade_geometria(area,&cols,&lado,&gx,&gy,&y0);
+    size_t tamanho_pagina=(size_t)cols*2;
+    size_t inicio=(foco_atual/tamanho_pagina)*tamanho_pagina;
+    size_t fim=inicio+tamanho_pagina;
+    if(fim>total_visiveis) fim=total_visiveis;
+    for(size_t i=inicio;i<fim;++i) {
+        SDL_Rect pos=grade_celula(area,cols,lado,gx,gy,y0,inicio,i-inicio);
+        size_t index=indices[i];
+        GameViewMode modo=modo_console?modo_console(jogos[index].sistema):ui_game_view_get();
+        if(modo_console && i==foco_atual)
+            ui_shapes_rounded(renderer,pos,14,(SDL_Color){200,70,130,255},2);
+        desenhar_jogo_modo(index,pos,i==foco_atual?255:230,modo);
+    }
+}
+
+void carousel_desenhar_grade_favoritos(SDL_Rect area,
+                                       GameViewMode (*modo_console)(const ConsoleConfig *)) {
+    if(total_visiveis) desenhar_grade(area,modo_console);
+}
+
 void desenhar_carousel(SDL_Rect area) {
     if (total_visiveis == 0 || area.w <= 0 || area.h <= 0) return;
 
     if (ui_game_view_get()==GAME_VIEW_CARD) {
         CardLayout layout=ui_card_layout_get();
         if(layout==CARD_LAYOUT_GRID) {
-            int cols,lado,gx,gy,y0;
-            grade_geometria(area,&cols,&lado,&gx,&gy,&y0);
-            size_t tamanho_pagina=(size_t)cols*2;
-            size_t inicio=(foco_atual/tamanho_pagina)*tamanho_pagina;
-            size_t fim=inicio+tamanho_pagina;
-            if(fim>total_visiveis) fim=total_visiveis;
-            for(size_t i=inicio;i<fim;++i) {
-                SDL_Rect pos=grade_celula(area,cols,lado,gx,gy,y0,
-                                          inicio,i-inicio);
-                desenhar_jogo(indices[i],pos,i==foco_atual?255:230);
-            }
+            desenhar_grade(area,NULL);
             return;
         }
 
@@ -666,6 +707,8 @@ void mover_carousel_direita(void) {
 void fechar_carousel(void) {
     game_favorites_close();
     filtros=(FiltrosJogos){0};
+    grade_favoritos=false;
+    foco_biblioteca=0;
     ui_cards_liberar_ajustes();
     for (int i = 0; i < CACHE_CORES; ++i) {
         cartucho_visual_liberar(&cache_cores[i].visual);

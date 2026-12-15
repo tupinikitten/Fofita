@@ -1,5 +1,7 @@
 #include "ui_quick_menu.h"
 #include "game_session.h"
+#include "game_favorites.h"
+#include "ui_carousel.h"
 #include "core_paths.h"
 #include "libretro_core.h"
 #include "input_rules.h"
@@ -22,7 +24,7 @@ static const char *session_profile_root;
 static bool core_choice, preferred_core;
 static bool core_installed[2];
 static bool has_core_choice(void) { return session_console && session_console->core_alternativo; }
-static int main_count(void) { return session_console?5:4; }
+static int main_count(void) { return session_console?6:5; }
 static bool opened=false;
 static int page=QUICK_MAIN;
 static int main_choice=0, settings_choice;
@@ -162,7 +164,7 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
             ui_quick_menu_close();
             return UI_QUICK_RESUME;
         }
-        if(main_choice==3 && count==5) {
+        if(main_choice==3 && session_console) {
             settings_choice=0;
             page=QUICK_SETTINGS;
             say("");
@@ -171,6 +173,13 @@ UiQuickMenuAction ui_quick_menu_key(SDL_Keycode key) {
         if(main_choice==count-1) {
             ui_quick_menu_close();
             return UI_QUICK_DASHBOARD;
+        }
+        if(main_choice==count-2) {
+            const char *rom=game_session_rom();
+            const bool removendo=game_favorites_contains(rom);
+            if(!carousel_alternar_favorito(rom)) say("Não foi possível salvar os favoritos");
+            else say(removendo?"Jogo removido dos favoritos":"Jogo adicionado aos favoritos");
+            return UI_QUICK_NONE;
         }
         const CoreCapabilities *caps=game_session_capabilities();
         if(!caps || !caps->save_states_available) {
@@ -277,6 +286,11 @@ static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
     if(kind>0 && kind<5 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
     switch(kind) {
     case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
+    case 5:
+        ui_shapes_rounded(r,(SDL_Rect){cx-9,cy-8,11,11},5,c,0);
+        ui_shapes_rounded(r,(SDL_Rect){cx-2,cy-8,11,11},5,c,0);
+        ui_shapes_triangle(r,cx-9,cy-2,cx+9,cy-2,cx,cy+9,c);
+        break;
     case 1:
         bar(r,cx-1,cy-9,3,12,c);
         ui_shapes_triangle(r,cx-7,cy,cx+7,cy,cx,cy+8,c);
@@ -399,15 +413,19 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         const char *options[]={"Continuar jogando","Salvar estado","Carregar estado","Configuracoes do console","Voltar ao Dashboard"};
         int count=main_count();
         for(int i=0;i<count;i++) {
-            SDL_Rect row={328,214+i*(count==5?66:82),624,count==5?58:72};
-            int kind=(i==count-1)?3:(i==3?4:i);
+            bool favorito=i==count-2;
+            SDL_Rect row={328,214+i*(count==6?56:66),624,count==6?48:58};
+            int kind=favorito?5:(i==count-1)?3:(i==3?4:i);
             bool on=i==main_choice;
             ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
             if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
             int cy=row.y+row.h/2;
             ui_shapes_rounded(r,(SDL_Rect){row.x+16,cy-20,40,40},20,on?theme.accent:theme.panel,0);
             glyph(r,kind,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
-            txt(options[(i==count-1)?4:i],row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
+            const char *rotulo=favorito
+                ? (game_favorites_contains(game_session_rom())?"Remover dos favoritos":"Adicionar aos favoritos")
+                : options[i==count-1?4:i];
+            txt(rotulo,row.x+74,cy-ui_texto_altura(2)/2,2,on?theme.text:theme.muted);
             if(on && !ui_shapes_icon(r,"angle-small-right",(SDL_Rect){row.x+row.w-48,cy-16,32,32},theme.accent))
                 ui_shapes_triangle(r,row.x+row.w-34,cy-8,row.x+row.w-34,cy+8,row.x+row.w-22,cy,theme.accent);
         }
