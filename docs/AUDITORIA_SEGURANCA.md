@@ -711,3 +711,11 @@ O funil combina somente favoritos e somente jogos com capa no console selecionad
 - AUD-PERF: alocar os índices uma vez por carregamento da biblioteca e reconstruí-los somente ao trocar de console, alterar filtros ou atualizar a arte relevante. Carregar a lista ordenada de favoritos no início e manter a marca em memória durante a navegação.
 - AUD-PRIV: gravar somente caminhos relativos de ROM em fofita_favoritos.cfg, junto das preferências locais. O arquivo não abre ROMs nem escreve em caminhos fornecidos pelo catálogo. Limitar quantidade e tamanho dos registros, preservar arquivo malformado e efetivar alterações em memória após a gravação atômica.
 - AUD-GATE: prova portável de gravação, reabertura, distinção de ROMs, falha de substituição e configuração corrompida. A prova Windows cobre o funil e o coração pelo menu real, filtros combinados, persistência, remoção com resultado vazio e alternância card/cartucho.
+
+### Revisao incremental — 15/12/2026 — camadas e cores dos cartuchos NES e GBA
+
+Adicionar ao NES as camadas de verso e placa e criar o molde, as camadas e a etiqueta do GBA, com o mesmo motor de cores do GBC. O registro do GBA passa a apontar para assets/gba/body/cartridge_base.png (598x326) e para a pasta de capas labels/gba; a prévia da janela de cores respeita a proporção do molde. Nenhuma alteração em cartridge_color.c, cartridge_visual.c, persistência ou núcleos.
+
+- AUD-PERF: três PNGs novos do GBA (cerca de 320 KB) e dois do NES (cerca de 310 KB), todos abaixo do limite de 64 MiB. A composição continua sendo refeita somente ao mudar de cor; o canvas do GBA (598x326) tem menos pixels que o dos demais. FPS e memória no Switch não foram medidos.
+- AUD-PRIV: sem novas leituras de caminhos do usuário, rede, permissões ou dependências. O script tools/preparar_camadas_cartucho.py só lê e grava imagens passadas por argumento, é de uso manual e não faz parte do pacote.
+- AUD-GATE: novo tests/test_cartuchos_assets.c, executado por tests/run_unit.sh, lê apenas o cabeçalho IHDR dos PNGs e exige que molde, verso e placa tenham o tamanho do registro, que a etiqueta caiba no molde e que NES, GBC e GBA tenham as duas camadas (GB não tem). Testes de cores e de registro preservados. Não validado: aparência no jogo (carrossel e janela de cores) e CI.

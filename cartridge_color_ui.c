@@ -597,7 +597,16 @@ static void desenhar_previa(SDL_Renderer *r, const CorCartucho *cor) {
         cartucho_visual_aplicar(&previa, &camadas, r, cor);
         previa_atualizada = SDL_GetTicks();
     }
+    /* Cabe no espaco de 340x389 mantendo a proporcao do molde: em pe (NES,
+       GB, GBC) preenche tudo; deitado (GBA) fica centralizado. */
     SDL_Rect cart = {fundo.x + 10, fundo.y + (fundo.h - 389) / 2, 340, 389};
+    if (camadas.molde->w > 0 && camadas.molde->h > 0) {
+        float esc = fminf(340.0f / camadas.molde->w, 389.0f / camadas.molde->h);
+        cart.w = (int)lroundf(camadas.molde->w * esc);
+        cart.h = (int)lroundf(camadas.molde->h * esc);
+        cart.x = fundo.x + 10 + (340 - cart.w) / 2;
+        cart.y = fundo.y + (fundo.h - cart.h) / 2;
+    }
     float luz = 0;
     if (brilha) /* alterna apagado e aceso */
         luz = fminf(1, fmaxf(0, 0.5f + 1.4f * sinf(agora / 900.0f)));
