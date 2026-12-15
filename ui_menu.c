@@ -185,11 +185,10 @@ static int *efeito_campo(int foco_atual) {
     DmgAjustes *a=&efeito_dmg[efeito_modo-SHADER_DMG_ORIGINAL];
     return foco_atual==2?&a->ghost:foco_atual==3?&a->grade:&a->sombra;
 }
-static int efeito_retorno;
 static void efeito_voltar(void) {
     efeito_previa_foco=0;
     previa_cena_fechar(); shader_fechar(); shader_limpar_falha();
-    efeito_dropdown=0; tela_configuracoes=efeito_retorno; opcao_configuracoes=1; total_opcoes_config=4;
+    efeito_dropdown=0; tela_configuracoes=2; opcao_configuracoes=1; total_opcoes_config=4;
 }
 
 static Foco foco = FOCO_CARROSSEL;
@@ -299,8 +298,7 @@ static void sincronizar_dmg(void) {
 }
 static GbcAjustes gbc_ajustes[GBC_VARIANTES];
 static int gbc_variante;
-static void efeito_abrir(int retorno) {
-    efeito_retorno=retorno;
+static void efeito_abrir(void) {
     efeito_modo=(shader_temporal(video_shader)||video_shader==SHADER_GBC_LCD)
         ?video_shader:SHADER_NENHUM;
     efeito_ultimo_dmg=efeito_lcd()?efeito_modo:SHADER_DMG_ORIGINAL;
@@ -1565,7 +1563,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 switch(opcao_configuracoes) {
                 case 0: video_proporcao=video_proporcao==VIDEO_PROP_CONVENCIONAL?VIDEO_PROP_ORIGINAL:VIDEO_PROP_CONVENCIONAL; break;
                 case 1:
-                    efeito_abrir(2);
+                    efeito_abrir();
                     return MENU_ACAO_NENHUMA;
                 case 2: video_proporcao=video_escala=video_shader=0; video_filtro=VIDEO_FILTRO_SHARP; video_dmg_padroes(dmg_ajustes); sincronizar_dmg(); video_gbc_padroes(gbc_ajustes); gbc_variante=0; sincronizar_gbc(); shader_limpar_falha(); break;
                 case 3: tela_configuracoes=1; opcao_configuracoes=1; total_opcoes_config=4; break;
@@ -1670,7 +1668,7 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 ui_menu_aviso("RetroAchievements: em desenvolvimento");
                 break;
             case LATERAL_FILTROS:
-                efeito_abrir(0);
+                ui_menu_aviso("Filtros de jogos: em desenvolvimento");
                 break;
             case LATERAL_FAVORITOS:
                 ui_menu_aviso("Favoritos: em desenvolvimento");
@@ -2561,7 +2559,7 @@ void ui_menu_desenhar(void) {
     }
 
     if (sidebar_visivel && !tela_configuracoes && !tela_aparencia && !ui_cards_editando())
-        ui_texto_desenhar_centro("Funil: editor de efeitos   |   Engrenagem: console e vídeo   |   Em jogo: Tab abre o menu rápido",
+        ui_texto_desenhar_centro("Engrenagem: console e vídeo   |   Em jogo: Tab abre o menu rápido",
                                  x_area+largura_area/2,vh-31,1,
                                  cor_texto_ui(),cor_sombra_ui());
 

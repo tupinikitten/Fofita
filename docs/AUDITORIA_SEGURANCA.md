@@ -695,3 +695,11 @@ O aviso após a correção do dispositivo de áudio vinha da validação dos met
 - AUD-PERF: manter teto de 192000 amostras estéreo por chamada, fila de saída de 250 ms e conversão de áudio para a taxa do dispositivo. Limitar a taxa de entrada a 2200000 Hz para cobrir os clocks usados por GB, GBC e SGB.
 - AUD-PRIV: registrar somente valores numéricos de geometria, FPS e áudio. Sem novos caminhos, permissões ou dependências de distribuição.
 - AUD-GATE: preservar as provas Gambatte e adicionar sonda Libretro que exige a negociação a 48 kHz no modo GB e anuncia 2097152 Hz no modo GBC. Verificar abertura e vídeo e testar separadamente a fila e a conversão de PCM legado com SDL. A DLL e ROM efetivamente instaladas no computador do relato permanecem sem reprodução direta.
+
+### Revisao incremental — 14/12/2026 — ação do funil no Dashboard
+
+O funil fica reservado aos filtros da biblioteca e informa que estão em desenvolvimento. Remover o atalho indevido e a respectiva dica no rodapé. Abrir o editor de efeitos pelas configurações de vídeo e retornar à mesma linha ao sair.
+
+- AUD-PERF: substituir a abertura do editor no funil pelo aviso de menu existente. Nenhum novo processamento por quadro.
+- AUD-PRIV: o aviso não lê nem grava a biblioteca ou o perfil.
+- AUD-GATE: verificar que o funil mantém a navegação lateral por mouse e teclado e que o editor abre pelas configurações de vídeo. Preservar as verificações de edição, cancelamento e persistência.

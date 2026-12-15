@@ -148,8 +148,14 @@ int main(int argc, char **argv) {
     VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
     VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
 
-    /* O funil da lateral abre o mesmo editor com um clique. */
-    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir editor pelo funil");
+    /* O funil permanece na barra lateral via mouse e teclado. */
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"ativar filtros de jogos");
+    tecla(SDLK_RETURN);
+    for(int i=0;i<3;++i) tecla(SDLK_DOWN);
+    VERIFICAR(ui_menu_tecla(SDLK_RETURN,0)==MENU_ACAO_SAIR,"funil nao abre modal");
+    VERIFICAR(ui_menu_clique(43,277)==MENU_ACAO_NENHUMA,"abrir configuracoes");
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* Vídeo */
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* Editor de efeitos */
     desenhar();
     tecla(SDLK_RETURN); /* dropdown */
     tecla(SDLK_DOWN); tecla(SDLK_ESCAPE); /* cancelar escolha */
