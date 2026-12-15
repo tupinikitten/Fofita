@@ -119,6 +119,65 @@ static void testar_lista_consoles(void) {
     tecla(SDLK_DOWN);
 }
 
+static void selecionar_nes(void) {
+    tecla(SDLK_UP); tecla(SDLK_RIGHT); tecla(SDLK_DOWN);
+    VERIFICAR(ui_menu_console_atual() && !strcmp(ui_menu_console_atual()->id,"nes"),
+              "biblioteca do NES selecionada");
+}
+
+static bool testar_biblioteca(void) {
+    const char *arquivo="fofita_favoritos.cfg";
+    const char *rom="roms/nes/Metroid (USA).nes";
+    if(!criar_sentinela(rom)) return false;
+    remove(arquivo);
+    init_carousel();
+    if(!ui_menu_init()) return false;
+    selecionar_nes();
+    VERIFICAR(carousel_total_visiveis()==2,"dois jogos no NES");
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir funil");
+    desenhar();
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
+    VERIFICAR(carousel_filtros().com_capa && carousel_total_visiveis()==1,"filtrar jogo com capa");
+    VERIFICAR(obter_caminho_jogo_atual() && !strcmp(obter_caminho_jogo_atual(),rom),"capa seleciona Metroid");
+    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"abrir favoritos pelo coração");
+    desenhar();
+    tecla(SDLK_RETURN);
+    VERIFICAR(carousel_jogo_favorito() && carousel_total_visiveis()==1,"favoritar jogo com foco preservado");
+
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"combinar filtros pelo funil");
+    tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
+    VERIFICAR(carousel_filtros().favoritos && carousel_filtros().com_capa &&
+              carousel_total_visiveis()==1,"filtros combinados");
+    desenhar();
+    ui_menu_fechar();
+    fechar_carousel();
+
+    init_carousel();
+    if(!ui_menu_init()) return false;
+    selecionar_nes();
+    VERIFICAR(!carousel_filtros().favoritos && !carousel_filtros().com_capa,"nova sessão sem filtros");
+    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"reabrir favoritos");
+    tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
+    VERIFICAR(carousel_total_visiveis()==1 && carousel_jogo_favorito() &&
+              obter_caminho_jogo_atual() && !strcmp(obter_caminho_jogo_atual(),rom),
+              "favorito persiste apos reabrir biblioteca");
+    ui_game_view_set(GAME_VIEW_CARTRIDGE);
+    desenhar();
+    VERIFICAR(ui_menu_clique(43,388)==MENU_ACAO_NENHUMA,"abrir favoritos no modo cartucho");
+    tecla(SDLK_RETURN);
+    VERIFICAR(carousel_total_visiveis()==0 && !obter_caminho_jogo_atual(),"remover último favorito");
+    desenhar();
+
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir funil sem resultados");
+    tecla(SDLK_DOWN); tecla(SDLK_DOWN); tecla(SDLK_RETURN); tecla(SDLK_ESCAPE);
+    VERIFICAR(carousel_total_visiveis()==2 && !carousel_filtros().favoritos,"limpar filtros repõe os jogos");
+    ui_menu_fechar();
+    fechar_carousel();
+    VERIFICAR(remove(arquivo)==0,"remover dados de favoritos da cópia de teste");
+    VERIFICAR(remove(rom)==0,"remover sentinela com capa da cópia de teste");
+    return true;
+}
+
 int main(int argc, char **argv) {
     /* Impede uso acidental do teste numa instalacao pessoal. */
     if (argc!=2 || strcmp(argv[1],"--copia-ci")!=0) return 2;
@@ -148,11 +207,9 @@ int main(int argc, char **argv) {
     VERIFICAR(video_shader == SHADER_NENHUM, "sem configuracao o shader fica desligado");
     VERIFICAR(video_escala==0 && video_filtro==VIDEO_FILTRO_SHARP,"politica automatica de escala e filtro");
 
-    /* O funil permanece na barra lateral via mouse e teclado. */
-    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"ativar filtros de jogos");
-    tecla(SDLK_RETURN);
-    for(int i=0;i<3;++i) tecla(SDLK_DOWN);
-    VERIFICAR(ui_menu_tecla(SDLK_RETURN,0)==MENU_ACAO_SAIR,"funil nao abre modal");
+    /* O funil abre a biblioteca. O editor fica nas configurações de vídeo. */
+    VERIFICAR(ui_menu_clique(43,331)==MENU_ACAO_NENHUMA,"abrir filtros de jogos");
+    tecla(SDLK_ESCAPE);
     VERIFICAR(ui_menu_clique(43,277)==MENU_ACAO_NENHUMA,"abrir configuracoes");
     tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* Vídeo */
     tecla(SDLK_DOWN); tecla(SDLK_RETURN); /* Editor de efeitos */
@@ -236,6 +293,7 @@ int main(int argc, char **argv) {
               "Atari vazio reaparece com layout salvo");
     ui_menu_fechar();
     fechar_carousel();
+    if(!testar_biblioteca()) return 2;
     fechar_video_audio();
     remove("fofita_menu.cfg");
     return testes_resumo("test_menu");

@@ -143,6 +143,10 @@ static char preview_custom_path[1024] = "";
 
 static int item_lateral = LATERAL_CONFIGURACOES;
 static int tela_configuracoes = 0;
+typedef enum { BIBLIOTECA_FECHADA, BIBLIOTECA_FILTROS, BIBLIOTECA_FAVORITOS } TelaBiblioteca;
+static TelaBiblioteca tela_biblioteca;
+static int opcao_biblioteca;
+
 static int opcao_configuracoes = 0;
 static int total_opcoes_config = 4;
 /* Submenu de remapeamento, sem modificar sidebar ou Aparencia. */
@@ -1107,6 +1111,7 @@ int ui_menu_init(void) {
     aplicar_selecao();
     foco = FOCO_CARROSSEL;
     foco_antes_da_lateral=FOCO_CARROSSEL;
+    tela_biblioteca=BIBLIOTECA_FECHADA;
     item_lateral = LATERAL_CONFIGURACOES;
     return 1;
 }
@@ -1204,7 +1209,49 @@ int ui_menu_capturar_remapeamento(const SDL_Event *event) {
     return 0;
 }
 
+static int biblioteca_quantidade(void) {
+    return tela_biblioteca==BIBLIOTECA_FILTROS?4:3;
+}
+
+static void biblioteca_tecla(SDL_Keycode tecla) {
+    const int total=biblioteca_quantidade();
+    if(tecla==SDLK_ESCAPE || tecla==SDLK_LEFT) {
+        tela_biblioteca=BIBLIOTECA_FECHADA;
+    } else if(tecla==SDLK_UP || tecla==SDLK_DOWN) {
+        opcao_biblioteca=(opcao_biblioteca+total+(tecla==SDLK_UP?-1:1))%total;
+        ui_som_tocar(UI_SOM_NAVEGACAO);
+    } else if(tecla_confirmar(tecla)) {
+        if(opcao_biblioteca==total-1) {
+            tela_biblioteca=BIBLIOTECA_FECHADA;
+            return;
+        }
+        if(tela_biblioteca==BIBLIOTECA_FAVORITOS && opcao_biblioteca==0) {
+            if(!obter_caminho_jogo_atual()) {
+                ui_menu_aviso("Selecione um jogo para marcar");
+                tela_biblioteca=BIBLIOTECA_FECHADA;
+                return;
+            }
+            const bool removendo=carousel_jogo_favorito();
+            if(!carousel_alternar_favorito()) ui_menu_aviso("Não foi possível salvar os favoritos");
+            else ui_menu_aviso(removendo?"Jogo removido dos favoritos":"Jogo adicionado aos favoritos");
+            tela_biblioteca=BIBLIOTECA_FECHADA;
+            return;
+        }
+        FiltrosJogos filtros=carousel_filtros();
+        if(opcao_biblioteca==2) filtros=(FiltrosJogos){0};
+        else if(tela_biblioteca==BIBLIOTECA_FILTROS && opcao_biblioteca==1)
+            filtros.com_capa=!filtros.com_capa;
+        else filtros.favoritos=!filtros.favoritos;
+        carousel_definir_filtros(filtros);
+        ui_som_tocar(UI_SOM_TROCA);
+    }
+}
+
 MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
+    if(tela_biblioteca!=BIBLIOTECA_FECHADA) {
+        biblioteca_tecla(tecla);
+        return MENU_ACAO_NENHUMA;
+    }
     if(tela_controles) {
         if(capturando_controle) return MENU_ACAO_NENHUMA;
         if(tecla==SDLK_ESCAPE) tela_controles=0;
@@ -1668,10 +1715,12 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 ui_menu_aviso("RetroAchievements: em desenvolvimento");
                 break;
             case LATERAL_FILTROS:
-                ui_menu_aviso("Filtros de jogos: em desenvolvimento");
+                tela_biblioteca=BIBLIOTECA_FILTROS;
+                opcao_biblioteca=0;
                 break;
             case LATERAL_FAVORITOS:
-                ui_menu_aviso("Favoritos: em desenvolvimento");
+                tela_biblioteca=BIBLIOTECA_FAVORITOS;
+                opcao_biblioteca=obter_caminho_jogo_atual()?0:1;
                 break;
             }
         }
@@ -1719,7 +1768,8 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         else if (tecla_confirmar(tecla)) {
             if (total_visiveis > 0 && carousel_total_visiveis() > 0)
                 return MENU_ACAO_INICIAR_JOGO;
-            ui_menu_aviso("Nenhuma ROM neste console");
+            ui_menu_aviso(carousel_console_tem_jogos(console_selecionado())
+                ?"Nenhum jogo com os filtros atuais":"Nenhuma ROM neste console");
         }
         break;
 
@@ -1738,11 +1788,12 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
 /* Mesma geometria para renderizacao e hit-test (mouse/controle/teclado).
    Nenhum item fica fora do painel quando a janela e menor. */
 typedef enum {
-    MODAL_NENHUM, MODAL_CONFIG, MODAL_CONTROLES, MODAL_CUSTOMIZACAO,
+    MODAL_NENHUM, MODAL_CONFIG, MODAL_CONTROLES, MODAL_CUSTOMIZACAO, MODAL_BIBLIOTECA,
     MODAL_BARRA_LATERAL, MODAL_CONSOLES, MODAL_JOGOS, MODAL_WALLPAPERS
 } MenuModal;
 
 static MenuModal menu_modal_atual(void) {
+    if(tela_biblioteca!=BIBLIOTECA_FECHADA) return MODAL_BIBLIOTECA;
     if(tela_controles) return MODAL_CONTROLES;
     if(tela_wallpapers) return MODAL_WALLPAPERS;
     if(tela_estilo_lateral) return MODAL_BARRA_LATERAL;
@@ -1754,6 +1805,7 @@ static MenuModal menu_modal_atual(void) {
 }
 static int menu_modal_quantidade(MenuModal m) {
     switch(m) {
+    case MODAL_BIBLIOTECA: return biblioteca_quantidade();
     case MODAL_CONTROLES: return TOTAL_OPCOES_CONTROLES;
     case MODAL_BARRA_LATERAL: return TOTAL_OPCOES_LATERAL;
     case MODAL_CONSOLES: return TOTAL_OPCOES_CONSOLES;
@@ -1766,7 +1818,7 @@ static int menu_modal_quantidade(MenuModal m) {
 }
 static SDL_Rect menu_modal_geometria(MenuModal m,int vw,int vh,int *passo) {
     int n=menu_modal_quantidade(m);
-    int largura=m==MODAL_CONTROLES?500:m==MODAL_BARRA_LATERAL?460:
+    int largura=m==MODAL_BIBLIOTECA?430:m==MODAL_CONTROLES?500:m==MODAL_BARRA_LATERAL?460:
                 m==MODAL_CONSOLES?450:
                 m==MODAL_JOGOS?460:
                 m==MODAL_WALLPAPERS?535:
@@ -1924,6 +1976,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
                 if(capturando_controle) return MENU_ACAO_NENHUMA;
                 opcao_controles=item; break;
             case MODAL_CONFIG: opcao_configuracoes=item; break;
+            case MODAL_BIBLIOTECA: opcao_biblioteca=item; break;
             default: break;
             }
             return ui_menu_tecla(SDLK_RETURN,0);
@@ -1993,7 +2046,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
 void ui_menu_arrastar(int mx,int my) { cores_ui_arrastar(mx,my); }
 void ui_menu_soltar(void) { cores_ui_soltar(); }
 void ui_menu_rolagem(int direcao) {
-    if(tela_controles || cores_ui_ativa() || ui_cards_editando() || tela_previa_wallpaper ||
+    if(tela_biblioteca!=BIBLIOTECA_FECHADA || tela_controles || cores_ui_ativa() || ui_cards_editando() || tela_previa_wallpaper ||
        tela_aparencia || tela_configuracoes || tela_estilo_lateral ||
        tela_estilo_consoles || tela_visualizacao || tela_wallpapers ||
        !direcao) return;
@@ -2006,7 +2059,7 @@ void ui_menu_rolagem(int direcao) {
 
 /* Arrastar uma imagem para a janela abre a previa, sem modificar preferencias ate confirmar. */
 void ui_menu_wallpaper_solto(const char *caminho) {
-    if(cores_ui_ativa()) return;
+    if(cores_ui_ativa() || tela_biblioteca!=BIBLIOTECA_FECHADA) return;
     if(!caminho || !*caminho || !extensao_imagem(caminho)) {
         ui_menu_aviso("Solte um PNG, JPG ou GIF"); return;
     }
@@ -2312,6 +2365,8 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
     }
 }
 
+static void desenhar_icone_fallback(int indice,SDL_Rect caixa,SDL_Color cor);
+
 static void desenhar_linha_titulo(int x_area, int vw, int y) {
 
     if (carousel_total_visiveis() == 0) return;
@@ -2319,21 +2374,27 @@ static void desenhar_linha_titulo(int x_area, int vw, int y) {
     char bruto[256], nome[256];
     carousel_nome_jogo_atual(bruto, sizeof(bruto));
 
-    int max_texto = vw - 2 * (SETA_TAM + 36);
+    const bool favorito=carousel_jogo_favorito();
+    const int espaco_icone=favorito?28:0;
+    const int centro=x_area+vw/2+espaco_icone/2;
+    int max_texto = vw - 2 * (SETA_TAM + 36) - espaco_icone;
     ui_texto_ajustar(bruto, max_texto, 2, nome, sizeof(nome));
     int titulo_largura = ui_texto_largura(nome, 2);
-    SDL_Rect faixa_titulo = { x_area + (vw - titulo_largura) / 2, y - 15,
+    SDL_Rect faixa_titulo = { centro - titulo_largura / 2, y - 15,
                               titulo_largura, ui_texto_altura(2) };
     SDL_Color sombra_titulo;
     SDL_Color tinta_titulo = cor_legenda_local(faixa_titulo, 0, &sombra_titulo);
-    ui_texto_desenhar_centro(nome, x_area + vw / 2, y - 15, 2,
+    if(favorito)
+        desenhar_icone_fallback(LATERAL_FAVORITOS,
+            (SDL_Rect){faixa_titulo.x-espaco_icone,y-9,22,22},tinta_titulo);
+    ui_texto_desenhar_centro(nome, centro, y - 15, 2,
                              tinta_titulo, sombra_titulo);
 
     if (carousel_total_visiveis() > 1) {
         int meio = ui_texto_largura(nome, 2) / 2;
         Uint8 alfa = foco == FOCO_CARROSSEL ? 255 : 130;
-        SDL_Rect esq = { x_area + vw / 2 - meio - 16 - SETA_TAM, y - 10, SETA_TAM, SETA_TAM };
-        SDL_Rect dir = { x_area + vw / 2 + meio + 16, y - 10, SETA_TAM, SETA_TAM };
+        SDL_Rect esq = { centro - espaco_icone - meio - 16 - SETA_TAM, y - 10, SETA_TAM, SETA_TAM };
+        SDL_Rect dir = { centro + meio + 16, y - 10, SETA_TAM, SETA_TAM };
 
         desenhar_encaixado(seta_esq, 512, 512, esq, alfa);
         desenhar_encaixado(seta_dir, 512, 512, dir, alfa);
@@ -2510,13 +2571,16 @@ void ui_menu_desenhar(void) {
                       vh - ALTURA_CABECALHO - ALTURA_TITULO - AREA_ANIMACAO_FUTURA };
     if (area.h < 0) area.h = 0;
 
+    const FiltrosJogos filtros=carousel_filtros();
     if (total_visiveis > 0) {
         if (carousel_total_visiveis() > 0) {
             desenhar_carousel(area);
         } else {
             char pasta[160];
-            snprintf(pasta, sizeof(pasta), "Coloque as ROMs em %s/", console_selecionado()->pasta_roms);
-            ui_texto_desenhar_centro("Nenhuma ROM encontrada", x_area + largura_area / 2,
+            const bool sem_resultados=carousel_console_tem_jogos(console_selecionado());
+            if(sem_resultados) snprintf(pasta,sizeof(pasta),"Abra o funil para ajustar os filtros");
+            else snprintf(pasta,sizeof(pasta),"Coloque as ROMs em %s/",console_selecionado()->pasta_roms);
+            ui_texto_desenhar_centro(sem_resultados?"Nenhum jogo com os filtros atuais":"Nenhuma ROM encontrada", x_area + largura_area / 2,
                                      area.y + area.h / 2 - 20, 2,
                                      cor_texto_ui(), cor_sombra_ui());
             ui_texto_desenhar_centro(pasta, x_area + largura_area / 2,
@@ -2558,10 +2622,14 @@ void ui_menu_desenhar(void) {
                                  estilo.tinta,(SDL_Color){0,0,0,0});
     }
 
-    if (sidebar_visivel && !tela_configuracoes && !tela_aparencia && !ui_cards_editando())
-        ui_texto_desenhar_centro("Engrenagem: console e vídeo   |   Em jogo: Tab abre o menu rápido",
-                                 x_area+largura_area/2,vh-31,1,
-                                 cor_texto_ui(),cor_sombra_ui());
+    if (!tela_configuracoes && !tela_aparencia && !ui_cards_editando()) {
+        const char *rodape=filtros.favoritos && filtros.com_capa?"Filtros ativos: favoritos e jogos com capa"
+            :filtros.favoritos?"Filtro ativo: somente favoritos"
+            :filtros.com_capa?"Filtro ativo: somente jogos com capa"
+            :sidebar_visivel?"Engrenagem: console e vídeo   |   Em jogo: Tab abre o menu rápido":NULL;
+        if(rodape) ui_texto_desenhar_centro(rodape,x_area+largura_area/2,vh-31,1,
+                                           cor_texto_ui(),cor_sombra_ui());
+    }
 
     if (ui_cards_editando()) {
         UiCardAjuste ajuste=ui_cards_edicao_atual();
@@ -2736,6 +2804,8 @@ void ui_menu_desenhar(void) {
                               modal==MODAL_WALLPAPERS?"WALLPAPERS":
                               modal==MODAL_CUSTOMIZACAO?"CUSTOMIZAÇÃO":
                               (tela_configuracoes==3?"EDITOR DE EFEITOS":"CONFIGURAÇÕES");
+        if(modal==MODAL_BIBLIOTECA)
+            cabecalho=tela_biblioteca==BIBLIOTECA_FILTROS?"FILTROS DE JOGOS":"FAVORITOS";
         char titulo_console[160];
         const ConsoleConfig *c_titulo=modal==MODAL_CONTROLES?console_controles:console_selecionado();
         if(c_titulo && (modal==MODAL_CONTROLES || modal==MODAL_JOGOS ||
@@ -2753,6 +2823,20 @@ void ui_menu_desenhar(void) {
             char nome[180]={0};
             int selecionado=0;
             switch(modal) {
+            case MODAL_BIBLIOTECA: {
+                selecionado=opcao_biblioteca==i;
+                const char *rotulo="Voltar";
+                if(tela_biblioteca==BIBLIOTECA_FILTROS) {
+                    if(i==0) rotulo=filtros.favoritos?"Somente favoritos: Sim":"Somente favoritos: Não";
+                    if(i==1) rotulo=filtros.com_capa?"Somente jogos com capa: Sim":"Somente jogos com capa: Não";
+                    if(i==2) rotulo="Limpar filtros";
+                } else {
+                    if(i==0) rotulo=carousel_jogo_favorito()?"Remover jogo dos favoritos":"Adicionar jogo aos favoritos";
+                    if(i==1) rotulo=filtros.favoritos?"Somente favoritos: Sim":"Somente favoritos: Não";
+                }
+                snprintf(nome,sizeof(nome),"%s",rotulo);
+                break;
+            }
             case MODAL_BARRA_LATERAL:
                 selecionado=opcao_estilo_lateral==i;
                 switch(i) {

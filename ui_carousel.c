@@ -1,4 +1,5 @@
 #include "imagem_segura.h"
+#include "game_favorites.h"
 #include "ui_carousel.h"
 #include "ui_game_view.h"
 #include "ui_cards.h"
@@ -16,6 +17,7 @@
 
 #define INITIAL_GAME_CAPACITY 64
 #define MAX_PATH_SIZE 1024
+#define ARQUIVO_FAVORITOS "fofita_favoritos.cfg"
 
 typedef struct {
     char nome_arquivo[256];
@@ -23,6 +25,7 @@ typedef struct {
     SDL_Texture *arte_capa;
     SDL_Texture *arte_card; /* Arte quadrada opcional, independente do cartucho. */
     const ConsoleConfig *sistema;
+    bool favorito;
 } Jogo;
 
 typedef struct {
@@ -60,6 +63,7 @@ static size_t foco_atual = 0;       /* posicao dentro de 'indices' (jogos visive
 static size_t *indices = NULL;        /* indices em 'jogos' dos jogos do console filtrado */
 static size_t total_visiveis = 0;
 static const ConsoleConfig *console_filtro = NULL;
+static FiltrosJogos filtros;
 static ConsoleRuntime *runtime_consoles = NULL;
 static size_t total_consoles = 0;
 static int colunas_grade_atual = 5;
@@ -247,26 +251,55 @@ void init_carousel(void) {
     for (size_t i = 0; i < total_consoles; ++i)
         escanear_pasta_console(&configs[i], configs[i].pasta_roms);
 
+    if(game_favorites_load(ARQUIVO_FAVORITOS)) {
+        for(size_t i=0;i<total_jogos;++i)
+            jogos[i].favorito=game_favorites_contains(jogos[i].caminho_completo_rom);
+    }
+    indices=total_jogos?malloc(total_jogos*sizeof(*indices)):NULL;
     printf("Total de jogos encontrados: %zu\n", total_jogos);
     carousel_definir_console(NULL);
 }
 
-static void reconstruir_indices(void) {
-    free(indices);
-    indices = total_jogos > 0 ? (size_t *)malloc(total_jogos * sizeof(size_t)) : NULL;
-    total_visiveis = 0;
-    foco_atual = 0;
-
-    if (!indices) return;
-
-    for (size_t i = 0; i < total_jogos; ++i)
-        if (!console_filtro || jogos[i].sistema == console_filtro)
-            indices[total_visiveis++] = i;
+static void reconstruir_indices(bool manter) {
+    const size_t anterior=foco_atual;
+    const size_t jogo=manter && total_visiveis?indices[anterior]:total_jogos;
+    total_visiveis=0;
+    foco_atual=0;
+    if(!indices) return;
+    for(size_t i=0;i<total_jogos;++i) {
+        if((console_filtro && jogos[i].sistema!=console_filtro) ||
+           (filtros.favoritos && !jogos[i].favorito) ||
+           (filtros.com_capa && !jogos[i].arte_card && !jogos[i].arte_capa)) continue;
+        if(i==jogo) foco_atual=total_visiveis;
+        indices[total_visiveis++]=i;
+    }
+    if(jogo<total_jogos && total_visiveis && indices[foco_atual]!=jogo)
+        foco_atual=anterior<total_visiveis?anterior:total_visiveis-1;
 }
 
 void carousel_definir_console(const ConsoleConfig *console) {
-    console_filtro = console;
-    reconstruir_indices();
+    console_filtro=console;
+    reconstruir_indices(false);
+}
+
+FiltrosJogos carousel_filtros(void) { return filtros; }
+
+void carousel_definir_filtros(FiltrosJogos novos) {
+    filtros=novos;
+    reconstruir_indices(true);
+}
+
+bool carousel_jogo_favorito(void) {
+    return total_visiveis && jogos[indices[foco_atual]].favorito;
+}
+
+bool carousel_alternar_favorito(void) {
+    if(!total_visiveis) return false;
+    Jogo *jogo=&jogos[indices[foco_atual]];
+    if(!game_favorites_toggle(jogo->caminho_completo_rom)) return false;
+    jogo->favorito=!jogo->favorito;
+    if(filtros.favoritos) reconstruir_indices(true);
+    return true;
 }
 
 size_t carousel_total_visiveis(void) { return total_visiveis; }
@@ -309,8 +342,8 @@ void carousel_recarregar_cards(void) {
         if(j->arte_card) SDL_DestroyTexture(j->arte_card);
         j->arte_card=nova;
     }
+    if(filtros.com_capa) reconstruir_indices(true);
 }
-
 
 /* A contagem nao inclui etiquetas fisicas utilizadas como fallback. */
 size_t carousel_contar_cards_exclusivos(void) {
@@ -631,6 +664,8 @@ void mover_carousel_direita(void) {
 }
 
 void fechar_carousel(void) {
+    game_favorites_close();
+    filtros=(FiltrosJogos){0};
     ui_cards_liberar_ajustes();
     for (int i = 0; i < CACHE_CORES; ++i) {
         cartucho_visual_liberar(&cache_cores[i].visual);

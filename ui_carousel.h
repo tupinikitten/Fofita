@@ -25,6 +25,14 @@ SDL_Texture *carousel_capa_atual(void);
 
 /* Mostra so os jogos de 'console' (NULL = todos) e volta o foco para o primeiro. */
 void carousel_definir_console(const ConsoleConfig *console);
+typedef struct {
+    bool favoritos;
+    bool com_capa;
+} FiltrosJogos;
+FiltrosJogos carousel_filtros(void);
+void carousel_definir_filtros(FiltrosJogos filtros);
+bool carousel_jogo_favorito(void);
+bool carousel_alternar_favorito(void);
 size_t carousel_total_visiveis(void);
 bool carousel_console_tem_jogos(const ConsoleConfig *console);
 bool carousel_na_borda_esquerda(bool grade);

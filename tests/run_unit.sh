@@ -25,3 +25,6 @@ cd "$OUT"
 
 (cd ../.. && $CC $FLAGS $SDL_CFLAGS tests/test_imagens.c -o "$OUT/test_imagens" $SDL_LIBS)
 ./test_imagens
+
+(cd ../.. && $CC $FLAGS game_favorites.c tests/test_game_favorites.c -o "$OUT/test_game_favorites")
+./test_game_favorites

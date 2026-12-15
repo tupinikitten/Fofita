@@ -703,3 +703,11 @@ O funil fica reservado aos filtros da biblioteca e informa que estão em desenvo
 - AUD-PERF: substituir a abertura do editor no funil pelo aviso de menu existente. Nenhum novo processamento por quadro.
 - AUD-PRIV: o aviso não lê nem grava a biblioteca ou o perfil.
 - AUD-GATE: verificar que o funil mantém a navegação lateral por mouse e teclado e que o editor abre pelas configurações de vídeo. Preservar as verificações de edição, cancelamento e persistência.
+
+### Revisao incremental — 14/12/2026 — filtros da biblioteca e favoritos
+
+O funil combina somente favoritos e somente jogos com capa no console selecionado. O coração altera o favorito do jogo em foco e oferece acesso ao mesmo filtro. Cartuchos, carrosséis e grade usam os mesmos índices. Ao filtrar, o foco permanece na ROM anterior quando ela ainda está visível. Uma lista vazia por filtro recebe indicação distinta da biblioteca sem ROMs.
+
+- AUD-PERF: alocar os índices uma vez por carregamento da biblioteca e reconstruí-los somente ao trocar de console, alterar filtros ou atualizar a arte relevante. Carregar a lista ordenada de favoritos no início e manter a marca em memória durante a navegação.
+- AUD-PRIV: gravar somente caminhos relativos de ROM em fofita_favoritos.cfg, junto das preferências locais. O arquivo não abre ROMs nem escreve em caminhos fornecidos pelo catálogo. Limitar quantidade e tamanho dos registros, preservar arquivo malformado e efetivar alterações em memória após a gravação atômica.
+- AUD-GATE: prova portável de gravação, reabertura, distinção de ROMs, falha de substituição e configuração corrompida. A prova Windows cobre o funil e o coração pelo menu real, filtros combinados, persistência, remoção com resultado vazio e alternância card/cartucho.
