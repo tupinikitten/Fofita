@@ -48,22 +48,24 @@ static bool start_failed(const char *message) {
 }
 
 double core_frame_rate(void) { return core_fps; }
-static bool configure_av(const struct retro_system_av_info *av) {
-    if(!av || !isfinite(av->timing.fps) || av->timing.fps<10.0 ||
-       av->timing.fps>240.0 || !isfinite(av->timing.sample_rate) ||
-       av->timing.sample_rate<8000.0 || av->timing.sample_rate>192000.0 ||
-       !av->geometry.base_width || !av->geometry.base_height ||
+static const char *configure_av(const struct retro_system_av_info *av) {
+    if(!av || !isfinite(av->timing.fps) || av->timing.fps<10.0 || av->timing.fps>240.0)
+        return "Taxa de quadros do nucleo invalida";
+    if(!av->geometry.base_width || !av->geometry.base_height ||
        av->geometry.base_width>4096 || av->geometry.base_height>4096 ||
        !core_gl_fits(&av->geometry) ||
        !isfinite(av->geometry.aspect_ratio) || av->geometry.aspect_ratio<0.0f ||
        av->geometry.aspect_ratio>16.0f)
-        return false;
-    if(!configurar_audio_core((int)(av->timing.sample_rate+0.5)))
-        fprintf(stderr,"Saida de audio indisponivel; continuando sem som.\n");
+        return "Geometria de video do nucleo invalida";
+    const double hz=av->timing.sample_rate;
+    const int rate=isfinite(hz) && hz>=8000.0 && hz<=FOFITA_AUDIO_CORE_MAX_HZ
+        ? (int)(hz+0.5) : 0;
+    if(!configurar_audio_core(rate))
+        fprintf(stderr,"Saida de audio indisponivel (%.3f Hz); continuando sem som.\n",hz);
     core_fps=av->timing.fps;
     proporcao_video=av->geometry.aspect_ratio>0.0f?av->geometry.aspect_ratio:
         (float)av->geometry.base_width/av->geometry.base_height;
-    return true;
+    return NULL;
 }
 /* Funcoes opcionais: nao tornam invalido um core que nao as exporta.
    Os recursos reais sao consultados somente depois de carregar o jogo. */
@@ -444,8 +446,13 @@ bool retro_environment_cb(unsigned cmd, void *data) {
         *(const char**)data=dir;
         return true;
     }
+    if(cmd==RETRO_ENVIRONMENT_GET_TARGET_SAMPLE_RATE) {
+        if(!data) return false;
+        *(unsigned*)data=FOFITA_AUDIO_TARGET_HZ;
+        return true;
+    }
     if(cmd==RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO)
-        return jogo_carregado && configure_av(data);
+        return jogo_carregado && !configure_av(data);
     if (cmd == RETRO_ENVIRONMENT_SET_GEOMETRY) {
         const struct retro_game_geometry *geometria =
             (const struct retro_game_geometry *)data;
@@ -664,11 +671,13 @@ bool load_game(const char* game_path) {
         unload_game();
         return start_failed("Framebuffer OpenGL do nucleo indisponivel");
     }
-    if(!configure_av(&av)) {
+    printf("Core AV: %ux%u, %.3f fps, %.3f Hz\n",av.geometry.base_width,
+           av.geometry.base_height,av.timing.fps,av.timing.sample_rate);
+    const char *av_error=configure_av(&av);
+    if(av_error) {
         unload_game();
-        return start_failed("Geometria ou temporizacao do nucleo invalida");
+        return start_failed(av_error);
     }
-    printf("Core AV: %.3f fps, %.3f Hz\n",av.timing.fps,av.timing.sample_rate);
     atualizar_capacidades();
     estado_tem_quadro=false;
 

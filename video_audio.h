@@ -25,6 +25,10 @@ void obter_tamanho_ui(int *w, int *h);
 bool game_video_rect(SDL_Rect *out);
 
 bool init_video_audio(void);
+#define FOFITA_AUDIO_TARGET_HZ 48000
+/* Algumas DLLs antigas de GB entregam PCM a metade do clock do console. */
+#define FOFITA_AUDIO_CORE_MAX_HZ 2200000
+/* Rate zero desativa o audio da sessao quando o core fornece uma taxa invalida. */
 bool configurar_audio_core(int rate);
 bool audio_core_disponivel(void);
 void fechar_video_audio(void);

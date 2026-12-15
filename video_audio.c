@@ -145,7 +145,7 @@ bool init_video_audio(void) {
 }
 
 static SDL_AudioDeviceID abrir_audio_jogo(void) {
-    const int rates[]={48000,44100};
+    const int rates[]={FOFITA_AUDIO_TARGET_HZ,44100};
     SDL_AudioSpec spec={0};
     spec.format=AUDIO_S16SYS;
     spec.channels=2;
@@ -166,12 +166,16 @@ bool audio_core_disponivel(void) {
 }
 
 bool configurar_audio_core(int rate) {
-    if(rate<8000 || rate>192000) return false;
+    if(rate && (rate<8000 || rate>FOFITA_AUDIO_CORE_MAX_HZ)) return false;
     if(audio_core_rate==rate && audio_core_disponivel()) return true;
 
     if(audio_stream) SDL_FreeAudioStream(audio_stream);
     audio_stream=NULL;
     audio_core_rate=0;
+    if(!rate) {
+        if(dispositivo_audio) SDL_ClearQueuedAudio(dispositivo_audio);
+        return false;
+    }
     if(dispositivo_audio && SDL_GetAudioDeviceStatus(dispositivo_audio)==SDL_AUDIO_STOPPED) {
         SDL_CloseAudioDevice(dispositivo_audio);
         dispositivo_audio=0;

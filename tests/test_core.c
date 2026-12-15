@@ -244,15 +244,19 @@ int main(int argc, char **argv) {
     bool sem_audio=argc==5 && strcmp(argv[4],"--sem-audio")==0;
     if(sem_audio && SDL_setenv("SDL_AUDIODRIVER","fofita-sem-dispositivo",1)!=0) return 2;
     if (!init_video_audio()) { fprintf(stderr, "%s\n", SDL_GetError()); return 2; }
-    if(sem_audio) {
-        VERIFICAR(game_session_start(nucleo,rom), "sessao inicia com audio indisponivel");
-        VERIFICAR(!audio_core_disponivel(), "driver de audio indisponivel na sonda");
+    bool sonda_audio=argc==5 && strcmp(argv[4],"--sonda-audio")==0;
+    if(sem_audio || sonda_audio) {
+        VERIFICAR(game_session_start(nucleo,rom), "sessao inicia na sonda de audio");
+        VERIFICAR(audio_core_disponivel()!=sem_audio, "estado esperado do dispositivo");
+        pausar_audio(false);
         for(int i=0;i<3;++i) game_session_run_frame();
-        VERIFICAR(textura_jogo!=NULL, "core produz quadro com audio indisponivel");
+        VERIFICAR(textura_jogo!=NULL, "core produz quadro na sonda de audio");
         game_session_stop();
         remove(rom);
         fechar_video_audio();
-        return testes_resumo(gbc?"test_core gbc sem audio":"test_core gb sem audio");
+        char label[64];
+        snprintf(label,sizeof(label),"test_core %s %s",console,sem_audio?"sem audio":"sonda audio");
+        return testes_resumo(label);
     }
     VERIFICAR(!load_game(rom), "ROM sem core rejeitada");
     close_core(); run_core();

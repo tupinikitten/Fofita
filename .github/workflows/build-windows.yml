@@ -558,6 +558,7 @@ jobs:
             -o build/gpu/test_core.exe $SDL -lopengl32 -lm
           gcc -std=gnu11 -O1 -g -Wall tests/test_menu.c "${APP[@]}" \
             -o build/gpu/test_menu.exe $SDL -lopengl32 -lm
+          gcc $FLAGS -shared tests/stub_libretro_gb_audio.c -o build/gpu/cores/probe_gb_audio_libretro.dll
           # Copiado so para a pasta de testes, nunca para dist/.
           cp gb-core/gambatte_libretro.dll build/gpu/cores/
           queue=(/mingw64/bin/opengl32.dll)
@@ -599,6 +600,7 @@ jobs:
           done
           for console in gb gbc; do
             ./test_core.exe "$console" cores/gambatte_libretro.dll tmp --sem-audio
+            ./test_core.exe "$console" cores/probe_gb_audio_libretro.dll tmp --sonda-audio
           done
           # Pasta com espacos e acentos (comum em perfis do Windows em pt-BR),
           # usando os caminhos padrao do app para a biblioteca e o preset.

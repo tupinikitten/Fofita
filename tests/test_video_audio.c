@@ -65,7 +65,7 @@ static void test_video(void) {
 static void test_audio(void) {
     static const int16_t samples[12001 * 2] = {1000, -1000};
     assert(!configurar_audio_core(7999));
-    assert(!configurar_audio_core(192001));
+    assert(!configurar_audio_core(FOFITA_AUDIO_CORE_MAX_HZ+1));
     assert(configurar_audio_core(48000));
     assert(SDL_GetAudioDeviceStatus(dispositivo_audio) == SDL_AUDIO_PAUSED);
     assert(retro_audio_sample_batch_cb(samples, 12) == 12);
@@ -112,6 +112,18 @@ static void test_audio(void) {
     assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
     pausar_audio(true);
     assert(retro_audio_sample_batch_cb(samples, 4096) == 4096);
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
+
+    assert(configurar_audio_core(2097152));
+    assert(audio_core_disponivel());
+    pausar_audio(false);
+    SDL_PauseAudioDevice(dispositivo_audio, 1);
+    for(int i=0;i<8;++i)
+        assert(retro_audio_sample_batch_cb(samples, 8192) == 8192);
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) > 0);
+    assert(SDL_GetQueuedAudioSize(dispositivo_audio) <= 48000);
+    assert(!configurar_audio_core(0));
+    assert(!audio_core_disponivel());
     assert(SDL_GetQueuedAudioSize(dispositivo_audio) == 0);
 }
 

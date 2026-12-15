@@ -687,3 +687,11 @@ O aviso observado após retro_load_game indicava falha na configuração audiovi
 - AUD-PERF: limitar entradas a 250 ms na frequência do core, saída a 250 ms na frequência negociada e drenagem a blocos fixos. Limpar fila e conversor nas transições de sessão e recriar o conversor na troca de taxa.
 - AUD-PRIV: diagnóstico fixo sem nomes de dispositivos ou caminhos. Sem arquivos, dependências, dados de ROM ou permissões adicionais.
 - AUD-GATE: preservar provas existentes de áudio e vídeo. Adicionar conversão de 32768 Hz, limite da fila e pausa, além da abertura e produção de quadro de GB e GBC com driver de áudio indisponível. O runner não reproduz os dispositivos físicos do computador do relato.
+
+### Revisao incremental — 14/12/2026 — negociação de frequência para GB/GBC
+
+O aviso após a correção do dispositivo de áudio vinha da validação dos metadados, que rejeitava frequências acima de 192 kHz junto com geometria e FPS. O SameBoy consulta GET_TARGET_SAMPLE_RATE e usa metade do clock do console quando o frontend não responde (origem LIJI32/SameBoy ea667ad79aa28409f034b1fd6da7304e1844750d, libretro/libretro.c). Responder 48 kHz e admitir PCM legado de aproximadamente 2,1 MHz dentro de um teto explícito. Metadados de áudio inválidos silenciam a sessão. Geometria e FPS inválidos continuam bloqueando a abertura com avisos separados.
+
+- AUD-PERF: manter teto de 192000 amostras estéreo por chamada, fila de saída de 250 ms e conversão de áudio para a taxa do dispositivo. Limitar a taxa de entrada a 2200000 Hz para cobrir os clocks usados por GB, GBC e SGB.
+- AUD-PRIV: registrar somente valores numéricos de geometria, FPS e áudio. Sem novos caminhos, permissões ou dependências de distribuição.
+- AUD-GATE: preservar as provas Gambatte e adicionar sonda Libretro que exige a negociação a 48 kHz no modo GB e anuncia 2097152 Hz no modo GBC. Verificar abertura e vídeo e testar separadamente a fila e a conversão de PCM legado com SDL. A DLL e ROM efetivamente instaladas no computador do relato permanecem sem reprodução direta.
