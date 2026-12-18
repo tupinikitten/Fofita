@@ -745,3 +745,11 @@ As execuções 50353349921 (tentativa original e reexecução do job `windows`) 
 - AUD-PERF: `pacman -Syy --noconfirm` atualiza o índice de pacotes antes de instalar o Mesa; ocorre uma vez por job, fora do caminho de compilação e do loop de testes. Tempo adicional de sincronização não medido; nenhuma métrica de runtime ou pacote é alterada.
 - AUD-PRIV: operação local no ambiente isolado do runner, sem credenciais, dados de usuário, rede de aplicação ou alteração no pacote distribuído. Nenhuma chave, token ou caminho pessoal é registrado.
 - AUD-GATE: revisão no mesmo commit da alteração do workflow, preservando ações fixadas por SHA, quality-gate e a exigência de que os testes GPU rodem com a `librashader.dll` do pacote. A CI desta alteração deve concluir as etapas finais e publicar o artefato; até lá, nenhuma versão é aprovada para distribuição pública.
+
+### Revisao incremental — 18/12/2026 — Mesa removido do MINGW64
+
+A execução 50356712790 confirmou que mesmo após `pacman -Syy` o alvo `mingw-w64-x86_64-mesa` não existe. O índice oficial atual do repositório `mingw64` não contém nenhum pacote Mesa ou provedor `opengl32.dll`; o equivalente `mingw-w64-ucrt-x86_64-mesa` existe apenas no UCRT64 e não é compatível de forma segura com os executáveis de teste compilados em MINGW64. Não houve alteração em código de jogo, cores, assets ou pacote publicado.
+
+- AUD-PERF: nenhum custo adicional de runtime; a sondagem `pacman -Si` e a eventual instalação ocorrem uma vez por job, antes dos testes GPU. Quando o pacote falta, a etapa GPU é ignorada e o restante da CI continua, sem alterar métricas do executável.
+- AUD-PRIV: consulta somente ao índice local do pacman, sem credenciais, dados de usuário, rede de aplicação ou novos arquivos no pacote. O aviso no log é fixo e não contém caminhos pessoais.
+- AUD-GATE: a ausência é registrada com aviso explícito (`GPU_TESTS=0`) em vez de disfarçar sucesso; a etapa de testes GPU só executa quando `GPU_TESTS=1`. Quality-gate, testes sem GPU, empacotamento, abertura do executável, integridade e publicação do ZIP permanecem obrigatórios. A perda temporária da cobertura GPU é uma limitação conhecida deste build e deve ser restaurada quando houver provedor OpenGL de software disponível para MINGW64.
