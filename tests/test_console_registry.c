@@ -11,6 +11,38 @@ static const ConsoleConfig *find_id(const char *id) {
         if(strcmp(all[i].id,id)==0) return &all[i];
     return NULL;
 }
+
+static int png_size(const char *caminho, int *w, int *h) {
+    static const unsigned char assinatura[8] = {0x89,'P','N','G','\r','\n',0x1a,'\n'};
+    unsigned char cab[24];
+    FILE *f = fopen(caminho, "rb");
+    if(!f) return 0;
+    if(fread(cab, 1, sizeof(cab), f) != sizeof(cab)) { fclose(f); return 0; }
+    fclose(f);
+    if(memcmp(cab, assinatura, sizeof(assinatura))) return 0;
+    if(cab[12] != 'I' || cab[13] != 'H' || cab[14] != 'D' || cab[15] != 'R') return 0;
+    *w = (cab[16] << 24) | (cab[17] << 16) | (cab[18] << 8) | cab[19];
+    *h = (cab[20] << 24) | (cab[21] << 16) | (cab[22] << 8) | cab[23];
+    return *w > 0 && *h > 0;
+}
+
+static void caminho_camada(const char *molde, const char *nome, char *saida,
+                           size_t tamanho) {
+    const char *barra = strrchr(molde, '/');
+    assert(barra);
+    int n = snprintf(saida, tamanho, "%.*s%s", (int)(barra - molde + 1), molde, nome);
+    assert(n > 0 && (size_t)n < tamanho);
+}
+
+static void verificar_camada(const ConsoleConfig *c, const char *nome,
+                             int esperada) {
+    char caminho[256];
+    int w = 0, h = 0;
+    caminho_camada(c->caminho_molde, nome, caminho, sizeof(caminho));
+    int existe = png_size(caminho, &w, &h);
+    assert(existe == esperada);
+    if(esperada) assert(w == c->molde_w && h == c->molde_h);
+}
 int main(void) {
     size_t count=0;
     const ConsoleConfig *all=console_registry_get_all(&count);
@@ -86,6 +118,47 @@ int main(void) {
     assert(strcmp(find_id("sms")->caminho_core,find_id("genesis")->caminho_core)==0);
     for(size_t i=0; i<count; ++i)
         assert(all[i].caminho_core);
+
+    /* Moldes, areas de etiqueta e regimen de materiais medidos nos PNGs. */
+    struct {
+        const char *id, *molde;
+        int w, h, ox, oy, lw, lh, rb, rt, solidos, camadas;
+    } esperado[] = {
+        {"atari2600", "assets/atari2600/body/cartridge_base.png", 393,484, 30,34,333,420, 6,5, 1, 0},
+        {"nes",       "assets/nes/body/cartridge_base.png",       730,835, 301,30,321,517, 9,0, 0, 1},
+        {"snes",      "assets/snes/body/cartridge_base.png",      699,456, 132,8,438,448, 12,0, 0, 1},
+        {"gb",        "assets/gb/body/cartridge_base.png",        730,835, 119,254,492,433, 18,18, 0, 1},
+        {"gbc",       "assets/gbc/body/cartridge_base.png",       730,835, 131,282,468,428, 19,19, 0, 1},
+        {"gba",       "assets/gba/body/cartridge_base.png",       598,326, 82,75,433,204, 11,11, 0, 1},
+        {"n64",       "assets/n64/body/cartridge_base.png",       494,321, 120,28,254,268, 12,29, 0, 1},
+        {"nds",       "assets/nds/body/cartridge_base.png",       588,625, 55,35,479,513, 30,15, 0, 1},
+        {"gamegear",  "assets/gamegear/body/cartridge_base.png",  562,574, 52,110,457,336, 12,47, 1, 0},
+        {"genesis",   "assets/genesis/body/cartridge_base.png",   745,483, 111,0,523,425, 14,0, 1, 0}
+    };
+    for(size_t i=0; i<sizeof(esperado)/sizeof(esperado[0]); ++i) {
+        const ConsoleConfig *c = find_id(esperado[i].id);
+        assert(c && c->caminho_molde);
+        assert(strcmp(c->caminho_molde, esperado[i].molde)==0);
+        assert(c->molde_w==esperado[i].w && c->molde_h==esperado[i].h);
+        assert(c->off_x==esperado[i].ox && c->off_y==esperado[i].oy);
+        assert(c->label_w==esperado[i].lw && c->label_h==esperado[i].lh);
+        assert(c->raio_cantos_inferiores==esperado[i].rb);
+        assert(c->raio_cantos_superiores==esperado[i].rt);
+        assert(c->somente_materiais_solidos==esperado[i].solidos);
+        assert(c->off_x>=0 && c->off_y>=0 && c->label_w>0 && c->label_h>0);
+        assert(c->off_x+c->label_w<=c->molde_w);
+        assert(c->off_y+c->label_h<=c->molde_h);
+        int w = 0, h = 0;
+        assert(png_size(c->caminho_molde, &w, &h));
+        assert(w == c->molde_w && h == c->molde_h);
+        verificar_camada(c, "cartridge_back.png", esperado[i].camadas);
+        verificar_camada(c, "cartridge_chipset.png", esperado[i].camadas);
+    }
+    /* Mega Drive e Genesis usam o mesmo molde; sem molde, sem etiqueta. */
+    assert(!find_id("sms")->caminho_molde);
+    assert(!find_id("ps1")->caminho_molde);
+    assert(!find_id("psp")->caminho_molde);
+    assert(!find_id("dreamcast")->caminho_molde);
 
     /* Sentinelas descartaveis; a descoberta nao executa DLLs.
        Apenas no ambiente de teste, sem sobrescrever arquivos existentes. */

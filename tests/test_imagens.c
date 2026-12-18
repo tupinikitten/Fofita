@@ -8,7 +8,9 @@ static int validar(const Uint8 *p,int n,int animado) {
     SDL_RWclose(r);
     return ok;
 }
-int main(void) {
+int main(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
     Uint8 png[]={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,16,0,0,0,16};
     VERIFICAR(validar(png,sizeof png,0),"cabecalho PNG valido");
     png[16]=1;

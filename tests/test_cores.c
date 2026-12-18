@@ -250,10 +250,39 @@ static void testar_brilho_e_hsv(void) {
             }
 }
 
-int main(void) {
+static void testar_materiais_por_console(void) {
+    ConsoleConfig c = {0};
+    VERIFICAR(cores_material_permitido(NULL, MAT_PLASTICO), "plastico sem console");
+    VERIFICAR(cores_material_permitido(&c, MAT_ORIGINAL), "original com camadas");
+    VERIFICAR(cores_material_permitido(&c, MAT_PLASTICO), "plastico com camadas");
+    VERIFICAR(cores_material_permitido(&c, MAT_METALICO), "metalico com camadas");
+    VERIFICAR(cores_material_permitido(&c, MAT_TRANSLUCIDO), "translucido com camadas");
+    VERIFICAR(cores_material_permitido(&c, MAT_GLITTER), "glitter com camadas");
+    VERIFICAR(cores_material_permitido(&c, MAT_BRILHO_ESCURO), "brilho com camadas");
+    c.somente_materiais_solidos = 1;
+    VERIFICAR(cores_material_permitido(&c, MAT_ORIGINAL), "original base-only");
+    VERIFICAR(cores_material_permitido(&c, MAT_PLASTICO), "plastico base-only");
+    VERIFICAR(cores_material_permitido(&c, MAT_METALICO), "metalico base-only");
+    VERIFICAR(!cores_material_permitido(&c, MAT_TRANSLUCIDO), "translucido bloqueado");
+    VERIFICAR(!cores_material_permitido(&c, MAT_GLITTER), "glitter bloqueado");
+    VERIFICAR(!cores_material_permitido(&c, MAT_BRILHO_ESCURO), "brilho bloqueado");
+    CorCartucho cor;
+    cores_montar_personalizada(&cor, 10, 20, 30, MAT_GLITTER);
+    cores_respeitar_console(&c, &cor);
+    VERIFICAR(cor.material == MAT_PLASTICO && cor.flocos == 0 &&
+              cor.opacidade == 255, "glitter persistido degradado");
+    cores_montar_personalizada(&cor, 10, 20, 30, MAT_METALICO);
+    cores_respeitar_console(&c, &cor);
+    VERIFICAR(cor.material == MAT_METALICO, "metalico preservado");
+}
+
+int main(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
     SDL_SetMainReady();
     testar_gravacao_atomica();
     testar_paleta_e_arquivo();
+    testar_materiais_por_console();
     testar_camadas();
     testar_brilho_e_hsv();
     return testes_resumo("test_cores");

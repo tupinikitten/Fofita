@@ -87,21 +87,24 @@ int cartucho_visual_serve(const CartuchoVisual *v, const CartuchoCamadas *c,
 
 void cartucho_visual_aplicar(CartuchoVisual *v, const CartuchoCamadas *c,
                              SDL_Renderer *r, const CorCartucho *cor) {
-    if (!c || !c->molde || !r || !cor || cartucho_visual_serve(v, c, cor)) return;
+    if (!c || !c->molde || !r || !cor) return;
+    CorCartucho efetiva = *cor;
+    cores_respeitar_console(c->console, &efetiva);
+    if (cartucho_visual_serve(v, c, &efetiva)) return;
     cartucho_visual_liberar(v);
     v->camadas = c;
-    v->cor = *cor;
+    v->cor = efetiva;
     v->pronto = 1; /* mesmo com falha: nao repetir a cada quadro */
     v->base = para_textura(r, cores_compor(c->molde, c->verso, c->placa,
-                                           c->console, cor, 0), SDL_BLENDMODE_BLEND);
-    if (cor->material == MAT_BRILHO_ESCURO) {
+                                           c->console, &efetiva, 0), SDL_BLENDMODE_BLEND);
+    if (efetiva.material == MAT_BRILHO_ESCURO) {
         v->aceso = para_textura(r, cores_compor(c->molde, c->verso, c->placa,
-                                c->console, cor, 1), SDL_BLENDMODE_BLEND);
+                                c->console, &efetiva, 1), SDL_BLENDMODE_BLEND);
         v->halo = para_textura(r, cores_compor_halo(c->molde), SDL_BLENDMODE_ADD);
-    } else if (cor->material == MAT_GLITTER) {
+    } else if (efetiva.material == MAT_GLITTER) {
         for (int i = 0; i < 2; ++i)
             v->cintilacao[i] = para_textura(r,
-                cores_compor_cintilacao(c->molde, cor, i), SDL_BLENDMODE_ADD);
+                cores_compor_cintilacao(c->molde, &efetiva, i), SDL_BLENDMODE_ADD);
     }
 }
 

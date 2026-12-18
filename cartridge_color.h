@@ -28,6 +28,10 @@ typedef struct {
     Uint8 multicolor;     /* glitter holografico */
 } CorCartucho;
 
+/* Degrada para plastico material indisponivel no console (inclusive em cor
+   persistida por versao anterior). Nao altera MAT_ORIGINAL. */
+void cores_respeitar_console(const ConsoleConfig *console, CorCartucho *cor);
+
 #define CORES_MAX_PERSONALIZADAS 12
 #define CORES_ARQUIVO "fofita_cores.cfg"
 
@@ -44,6 +48,9 @@ int cores_total_fixas(void);
 const CorCartucho *cores_obter(int indice);  /* indice invalido = Original */
 int cores_indice(const char *id);            /* -1 se nao existir */
 const char *cores_nome_material(MaterialCartucho m);
+/* Materiais que dependem de verso/placa so sao validos quando o console tem
+   essas camadas. MAT_ORIGINAL, plastico e metalico sao sempre validos. */
+int cores_material_permitido(const ConsoleConfig *console, MaterialCartucho m);
 
 /* Personalizadas. Materiais aceitos: plastico, translucido, glitter e
    metalico. Devolvem o indice da cor, ou -1. */

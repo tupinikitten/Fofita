@@ -33,6 +33,9 @@ typedef struct {
     const char *nome_core_principal;
     const char *nome_core_alternativo;
     int raio_cantos_superiores;
+    /* Sistemas cujo molde e apenas a frente (sem verso/placa) nao podem usar
+       materiais que mostram o interior: transparente, glitter ou brilho. */
+    int somente_materiais_solidos;
 } ConsoleConfig;
 
 const ConsoleConfig *console_registry_get_all(size_t *quantidade);

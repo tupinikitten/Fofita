@@ -67,6 +67,20 @@ static const SDL_Color SEM_SOMBRA = {0, 0, 0, 0};
 
 static const char *rom_atual(void) { return obter_caminho_jogo_atual(); }
 
+/* Sistemas sem verso/placa so aceitam plastico e metalico. */
+static int material_permitido(MaterialCartucho m) {
+    return cores_material_permitido(console, m);
+}
+static MaterialCartucho material_seguinte(MaterialCartucho atual, int passo) {
+    if (atual < MAT_PLASTICO || atual > MAT_METALICO) atual = MAT_PLASTICO;
+    for (int tentativa = 0; tentativa < 4; ++tentativa) {
+        int m = (int)atual - MAT_PLASTICO;
+        atual = (MaterialCartucho)(MAT_PLASTICO + (m + (passo > 0 ? 1 : 3)) % 4);
+        if (material_permitido(atual)) return atual;
+    }
+    return MAT_PLASTICO;
+}
+
 static void fechar_previa(void) {
     cartucho_visual_liberar(&previa);
     if (previa_aberta) cartucho_camadas_fechar(&camadas);
@@ -164,6 +178,7 @@ static void abrir_editor(int indice) {
     ed_material = (c->material >= MAT_PLASTICO && c->material <= MAT_METALICO)
                   ? c->material : c->material == MAT_BRILHO_ESCURO
                   ? MAT_TRANSLUCIDO : MAT_PLASTICO;
+    if (!material_permitido(ed_material)) ed_material = MAT_PLASTICO;
     ed_h = 0; ed_s = 0; ed_v = 0;
     de_rgb();
     ed_linha = cores_editor() == EDITOR_BARRAS ? L_MATIZ : L_RODA;
@@ -174,6 +189,11 @@ static void abrir_editor(int indice) {
 }
 
 static void salvar_edicao(void) {
+    if (!material_permitido(ed_material)) {
+        snprintf(mensagem, sizeof(mensagem),
+                 "Este sistema so aceita plastico e metalico");
+        return;
+    }
     int i = ed_indice >= 0
             ? cores_atualizar(ed_indice, ed_r, ed_g, ed_b, ed_material)
             : cores_adicionar(ed_r, ed_g, ed_b, ed_material);
@@ -260,12 +280,10 @@ static void ajustar(int linha, int passo) {
         de_rgb();
         break;
     }
-    case L_MATERIAL: {
-        int m = (int)ed_material - MAT_PLASTICO;
-        ed_material = (MaterialCartucho)(MAT_PLASTICO + (m + (passo > 0 ? 1 : 3)) % 4);
+    case L_MATERIAL:
+        ed_material = material_seguinte(ed_material, passo);
         ui_som_tocar(UI_SOM_TROCA);
         break;
-    }
     default: break;
     }
 }
@@ -299,6 +317,12 @@ static void definir_roda(int x, int y) {
 
 static void usar_cursor(void) {
     if (cursor_no_mais()) { abrir_editor(-1); return; }
+    if (!material_permitido(cores_obter(cursor)->material)) {
+        snprintf(mensagem, sizeof(mensagem),
+                 "Material indisponivel neste cartucho");
+        ui_som_tocar(UI_SOM_NAVEGACAO);
+        return;
+    }
     cores_definir_jogo(rom_atual(), cores_obter(cursor)->id);
     gravar("Cor aplicada neste cartucho");
     ui_som_tocar(UI_SOM_TROCA);
@@ -775,7 +799,10 @@ static void desenhar_editor(SDL_Renderer *r) {
         desenhar_roda(r);
     }
 
-    carrossel(L_MATERIAL, "Material", cores_nome_material(ed_material));
+    char mat[64];
+    snprintf(mat, sizeof(mat), "%s%s", cores_nome_material(ed_material),
+             console && console->somente_materiais_solidos ? "  (so solidos)" : "");
+    carrossel(L_MATERIAL, "Material", mat);
     botao(area_item(L_SALVAR), "Salvar", ed_linha == L_SALVAR);
     botao(area_item(L_CANCELAR), "Cancelar", ed_linha == L_CANCELAR);
 
@@ -819,6 +846,10 @@ static void desenhar_grade(SDL_Renderer *r) {
     const int y = BOTOES_Y - 104;
     texto(nome, CONTEUDO_X, y, 2, estilo.tinta);
     if (mensagem[0]) texto(mensagem, CONTEUDO_X, y + 34, 1, estilo.alerta);
+    else if (!cursor_no_mais() &&
+             !material_permitido(cores_obter(cursor)->material))
+        texto("Material indisponivel neste cartucho", CONTEUDO_X, y + 34, 1,
+              estilo.alerta);
     texto(cursor_do_usuario()
               ? "Clique ou Enter: aplicar   E: editar   F: apagar"
               : "Clique ou Enter: aplicar   - e =: trocar de cartucho",

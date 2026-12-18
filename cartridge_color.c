@@ -78,6 +78,23 @@ static int material_personalizavel(MaterialCartucho m) {
            m == MAT_GLITTER || m == MAT_METALICO;
 }
 
+int cores_material_permitido(const ConsoleConfig *console, MaterialCartucho m) {
+    if (m < 0 || m >= MAT_TOTAL) return 0;
+    if (console && console->somente_materiais_solidos &&
+        (m == MAT_TRANSLUCIDO || m == MAT_GLITTER || m == MAT_BRILHO_ESCURO))
+        return 0;
+    return 1;
+}
+
+void cores_respeitar_console(const ConsoleConfig *console, CorCartucho *cor) {
+    if (!cor || cores_material_permitido(console, cor->material)) return;
+    cor->material = MAT_PLASTICO;
+    cor->opacidade = 255;
+    cor->difusao = 0;
+    cor->flocos = 0;
+    cor->multicolor = 0;
+}
+
 void cores_montar_personalizada(CorCartucho *c, Uint8 r, Uint8 g, Uint8 b,
                                 MaterialCartucho m) {
     if (!material_personalizavel(m)) m = MAT_PLASTICO;
@@ -430,6 +447,9 @@ SDL_Surface *cores_compor(SDL_Surface *molde, SDL_Surface *verso,
                           const ConsoleConfig *console,
                           const CorCartucho *cor, int aceso) {
     if (!superficie_valida(molde) || !cor) return NULL;
+    CorCartucho efetiva = *cor;
+    cores_respeitar_console(console, &efetiva);
+    cor = &efetiva;
     const int w = molde->w, h = molde->h;
     if (verso && (!superficie_valida(verso) ||
                   verso->w != w || verso->h != h)) verso = NULL;
