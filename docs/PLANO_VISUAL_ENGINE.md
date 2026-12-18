@@ -484,3 +484,11 @@ Paletas DMG mantidas byte a byte conforme decisão da usuária. GBC: contraste m
 
 ### Recuperação de regressão — 03/12/2026
 Pausa da evolução da prévia não implica desativação. Restauradas geometria lateral e navegação Tab do baseline 54e0cf7, preservando a fazenda de 530aeb3 e todos os recursos associados; GBC aplicado à prévia sem quantização DMG. Nenhuma mudança nas paletas ou shader GBC. CI e regressão manual pendentes; demais frentes intactas.
+
+### Correcoes dos cartuchos apos teste — 18/12/2026
+- **Placa no fundo:** gerada por tools/preparar_camadas_cartucho.py com ancora de base (contatos junto a abertura) em vez de centralizada. SNES medido na referencia "ref snes.png" (escala 1,015, contatos a ~14 px da borda); NES com o encaixe do print aprovado (verso de volta a silhueta da base); GBA com o recorte sob o pino do verso; N64 a 78% da placa original para caber na carcaca; NDS a 160% (sem referencia: ajuste de uma constante no script). GB e GBC mantidos como a usuaria enviou.
+- **So frente (Atari 2600, Game Gear, Mega Drive/Genesis):** a grade de cores nao mostra translucido, glitter nem brilho no escuro (prontas e criadas pelo usuario); o editor mantem o carrossel sem essas opcoes e o texto "(so solidos)" saiu. A cor continua guardada, so fica oculta.
+- **Etiquetas:** capas passam a ser lidas de labels/<id> em todos os consoles (a antiga assets/<id> segue como alternativa). SNES: a etiqueta e so a area de cima (438x196, cantos de baixo 15 px); antes cobria tambem o rebaixo do encaixe.
+- **DS:** 70% do encaixe no carrossel, na grade e na previa da janela de cores (campo escala_cartucho_pct).
+- **Editor de cor:** a cor nova parte da cor aplicada ao cartucho ou, no Original, da mediana de cor do corpo do molde (nao mais um azul fixo). Pink agora #DC85B6.
+- **Previa da janela de cores:** volta a respeitar a proporcao do molde (perdida no 4e62ed5).

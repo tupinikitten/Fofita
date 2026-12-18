@@ -50,6 +50,10 @@ int cores_indice(const char *id);            /* -1 se nao existir */
 const char *cores_nome_material(MaterialCartucho m);
 /* Materiais que dependem de verso/placa so sao validos quando o console tem
    essas camadas. MAT_ORIGINAL, plastico e metalico sao sempre validos. */
+/* Cor do proprio cartucho (mediana por canal do corpo, fora da etiqueta);
+   0 se o molde for invalido. */
+int cores_cor_do_molde(SDL_Surface *molde, const ConsoleConfig *console,
+                       Uint8 *r, Uint8 *g, Uint8 *b);
 int cores_material_permitido(const ConsoleConfig *console, MaterialCartucho m);
 
 /* Personalizadas. Materiais aceitos: plastico, translucido, glitter e

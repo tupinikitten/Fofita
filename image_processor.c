@@ -151,6 +151,13 @@ SDL_Texture *image_processor_load_cover(
         carregada = imagem_carregar(caminho);
     }
 
+    /* Pasta antiga das capas (assets/<console>), de antes de labels/<console>. */
+    if (!carregada && console->id) {
+        snprintf(caminho, sizeof(caminho), "assets/%s/%s.png",
+                 console->id, nome_sem_extensao);
+        carregada = imagem_carregar(caminho);
+    }
+
     if (!carregada) {
         snprintf(caminho, sizeof(caminho), "assets/%s.png",
                  nome_sem_extensao);

@@ -105,7 +105,37 @@ static int indice_aplicado(void) {
 static int tem_mais(void) {
     return cores_total() - cores_total_fixas() < CORES_MAX_PERSONALIZADAS;
 }
-static int total_celulas(void) { return cores_total() + tem_mais(); }
+/* Cores de materiais que o cartucho nao mostra (translucido, glitter e brilho
+   no escuro em moldes so com a frente) ficam ocultas: nao ocupam celula nem
+   entram na navegacao. "cursor" continua sendo o indice da cor; so a grade
+   trabalha com celulas. */
+static int cor_visivel(int idx) {
+    return cores_material_permitido(console, cores_obter(idx)->material);
+}
+static int total_visiveis(void) {
+    int n = 0;
+    for (int i = 0; i < cores_total(); ++i) n += cor_visivel(i);
+    return n;
+}
+static int total_celulas(void) { return total_visiveis() + tem_mais(); }
+/* Celula -> indice da cor (a ultima celula, "+", vale cores_total()). */
+static int cor_da_celula(int cel) {
+    for (int i = 0, v = 0; i < cores_total(); ++i)
+        if (cor_visivel(i) && v++ == cel) return i;
+    return cores_total();
+}
+/* Indice da cor -> celula (cor oculta cai na primeira celula, "Original"). */
+static int celula_da_cor(int idx) {
+    if (idx >= cores_total()) return total_visiveis();
+    int v = 0;
+    for (int i = 0; i < idx; ++i) v += cor_visivel(i);
+    return cor_visivel(idx) ? v : 0;
+}
+/* Cor aplicada ao cartucho, ou Original se ela estiver oculta neste molde. */
+static int cursor_inicial(void) {
+    const int i = indice_aplicado();
+    return cor_visivel(i) ? i : 0;
+}
 static int cursor_no_mais(void) { return tem_mais() && cursor == cores_total(); }
 static int cursor_do_usuario(void) {
     return cursor >= cores_total_fixas() && cursor < cores_total();
@@ -118,9 +148,9 @@ int cores_ui_abrir(void) {
     arraste = ARRASTE_NADA;
     confirmar_apagar = -1;
     mensagem[0] = '\0';
-    cursor = indice_aplicado();
     console = NULL;
     atualizar_console();
+    cursor = cursor_inicial();
     return 1;
 }
 
@@ -150,7 +180,7 @@ static void mudar_cartucho(int direcao) {
     if (direcao < 0) mover_carousel_esquerda();
     else mover_carousel_direita();
     atualizar_console();
-    cursor = indice_aplicado();
+    cursor = cursor_inicial();
     confirmar_apagar = -1;
     mensagem[0] = '\0';
     ui_som_tocar(UI_SOM_NAVEGACAO);
@@ -168,10 +198,18 @@ static void de_rgb(void) {
 }
 
 static void abrir_editor(int indice) {
-    const CorCartucho *c = cores_obter(indice >= 0 ? indice : cursor);
+    /* Cor nova: parte da cor do cartucho em questao (a aplicada, ou a do
+       proprio molde quando esta no Original). */
+    const CorCartucho *c = indice >= 0 ? cores_obter(indice)
+                                       : cores_do_jogo(rom_atual());
     ed_indice = indice;
     if (indice < 0 && c->material == MAT_ORIGINAL) {
-        ed_r = 60; ed_g = 130; ed_b = 220;
+        Uint8 r = 0, g = 0, b = 0;
+        if (previa_aberta && cores_cor_do_molde(camadas.molde, console, &r, &g, &b)) {
+            ed_r = r; ed_g = g; ed_b = b;
+        } else {
+            ed_r = 128; ed_g = 128; ed_b = 128;
+        }
     } else {
         ed_r = c->r; ed_g = c->g; ed_b = c->b;
     }
@@ -343,7 +381,9 @@ static void apagar_cursor(void) {
     confirmar_apagar = -1;
     cores_remover(cursor);
     gravar("Cor apagada");
-    if (cursor >= total_celulas()) cursor = total_celulas() - 1;
+    if (cursor > cores_total() - 1 + tem_mais())
+        cursor = cores_total() - 1 + tem_mais();
+    while (cursor < cores_total() && !cor_visivel(cursor)) --cursor;
 }
 
 static void tecla_editor(SDL_Keycode t, int confirma) {
@@ -382,13 +422,14 @@ void cores_ui_tecla(SDL_Keycode t) {
     const int confirma = t == SDLK_RETURN || t == SDLK_KP_ENTER || t == SDLK_x;
     if (editando) { tecla_editor(t, confirma); return; }
     const int n = total_celulas();
-    int novo = cursor;
+    const int cel = celula_da_cor(cursor);
+    int novo = cel;
     if (t == SDLK_ESCAPE) { cores_ui_liberar(); return; }
-    else if (t == SDLK_LEFT) novo = (cursor + n - 1) % n;
-    else if (t == SDLK_RIGHT) novo = (cursor + 1) % n;
-    else if (t == SDLK_UP && cursor >= GRADE_COLUNAS) novo = cursor - GRADE_COLUNAS;
-    else if (t == SDLK_DOWN && cursor / GRADE_COLUNAS < (n - 1) / GRADE_COLUNAS)
-        novo = cursor + GRADE_COLUNAS < n ? cursor + GRADE_COLUNAS : n - 1;
+    else if (t == SDLK_LEFT) novo = (cel + n - 1) % n;
+    else if (t == SDLK_RIGHT) novo = (cel + 1) % n;
+    else if (t == SDLK_UP && cel >= GRADE_COLUNAS) novo = cel - GRADE_COLUNAS;
+    else if (t == SDLK_DOWN && cel / GRADE_COLUNAS < (n - 1) / GRADE_COLUNAS)
+        novo = cel + GRADE_COLUNAS < n ? cel + GRADE_COLUNAS : n - 1;
     else if (t == SDLK_MINUS || t == SDLK_KP_MINUS) mudar_cartucho(-1);
     else if (t == SDLK_EQUALS || t == SDLK_PLUS || t == SDLK_KP_PLUS)
         mudar_cartucho(1);
@@ -396,8 +437,8 @@ void cores_ui_tecla(SDL_Keycode t) {
     else if (t == SDLK_e) editar_cursor();
     /* no controle, o botao X envia 'f' */
     else if (t == SDLK_f || t == SDLK_DELETE) apagar_cursor();
-    if (novo != cursor) {
-        cursor = novo;
+    if (novo != cel) {
+        cursor = cor_da_celula(novo);
         confirmar_apagar = -1;
         mensagem[0] = '\0';
         ui_som_tocar(UI_SOM_NAVEGACAO);
@@ -481,7 +522,7 @@ void cores_ui_clique(int x, int y) {
     if (editando) { clique_editor(x, y); return; }
     for (int i = 0; i < total_celulas(); ++i) {
         if (!dentro(x, y, celula(i))) continue;
-        cursor = i;
+        cursor = cor_da_celula(i);
         confirmar_apagar = -1;
         usar_cursor();      /* clicar ja aplica */
         return;
@@ -621,7 +662,18 @@ static void desenhar_previa(SDL_Renderer *r, const CorCartucho *cor) {
         cartucho_visual_aplicar(&previa, &camadas, r, cor);
         previa_atualizada = SDL_GetTicks();
     }
+    /* Cabe no espaco de 340x389 mantendo a proporcao do molde: em pe (NES,
+       GB, GBC) preenche tudo; deitado (GBA, SNES, N64...) fica centralizado;
+       cartuchos pequenos (DS) seguem a escala do registro. */
     SDL_Rect cart = {fundo.x + 10, fundo.y + (fundo.h - 389) / 2, 340, 389};
+    if (camadas.molde && camadas.molde->w > 0 && camadas.molde->h > 0) {
+        float esc = fminf(340.0f / camadas.molde->w, 389.0f / camadas.molde->h) *
+                    console_escala_cartucho(console);
+        cart.w = (int)lroundf(camadas.molde->w * esc);
+        cart.h = (int)lroundf(camadas.molde->h * esc);
+        cart.x = fundo.x + 10 + (340 - cart.w) / 2;
+        cart.y = fundo.y + (fundo.h - cart.h) / 2;
+    }
     float luz = 0;
     if (brilha) /* alterna apagado e aceso */
         luz = fminf(1, fmaxf(0, 0.5f + 1.4f * sinf(agora / 900.0f)));
@@ -799,10 +851,7 @@ static void desenhar_editor(SDL_Renderer *r) {
         desenhar_roda(r);
     }
 
-    char mat[64];
-    snprintf(mat, sizeof(mat), "%s%s", cores_nome_material(ed_material),
-             console && console->somente_materiais_solidos ? "  (so solidos)" : "");
-    carrossel(L_MATERIAL, "Material", mat);
+    carrossel(L_MATERIAL, "Material", cores_nome_material(ed_material));
     botao(area_item(L_SALVAR), "Salvar", ed_linha == L_SALVAR);
     botao(area_item(L_CANCELAR), "Cancelar", ed_linha == L_CANCELAR);
 
@@ -820,16 +869,17 @@ static void desenhar_grade(SDL_Renderer *r) {
     const int aplicada = indice_aplicado();
     for (int i = 0; i < total_celulas(); ++i) {
         SDL_Rect c = celula(i);
-        if (i == cores_total()) {
+        const int idx = cor_da_celula(i);
+        if (idx == cores_total()) {
             caixa(c, 12, estilo.campo);
             centro("+", c.x + c.w / 2, ui_texto_y_no_meio(c.y + c.h / 2, 2), 2,
                    estilo.tinta);
-        } else amostra(r, c, cores_obter(i));
-        if (i == aplicada) { /* marca a cor deste cartucho */
+        } else amostra(r, c, cores_obter(idx));
+        if (idx == aplicada) { /* marca a cor deste cartucho */
             ponto(r, c.x + c.w - 4, c.y + 4, 9, estilo.tinta);
             ponto(r, c.x + c.w - 4, c.y + 4, 5, estilo.fundo);
         }
-        if (i == cursor)
+        if (idx == cursor)
             borda((SDL_Rect){c.x - 5, c.y - 5, c.w + 10, c.h + 10}, 16,
                   estilo.destaque, 3);
     }

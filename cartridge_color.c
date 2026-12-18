@@ -16,7 +16,7 @@ static const CorCartucho fixas[] = {
     {"original","Original",0,0,0,MAT_ORIGINAL,255,0,0,0},
     PLASTICO("opaque-red","Opaque Red",0xB0,0x1E,0x32),
     PLASTICO("orange","Orange",0xE8,0x73,0x1C),
-    PLASTICO("pink","Pink",0xC8,0x92,0x98),
+    PLASTICO("pink","Pink",0xDC,0x85,0xB6),
     PLASTICO("yellow","Yellow",0xE2,0xBC,0x2C),
     PLASTICO("green","Green",0x5A,0x8A,0x0C),
     PLASTICO("seafoam-green","Seafoam Green",0xA6,0xCB,0xB8),
@@ -440,6 +440,26 @@ static SDL_Surface *montar_interior(SDL_Surface *verso, SDL_Surface *placa,
             o[3] = cor_byte(a * 255);
         }
     return s;
+}
+
+int cores_cor_do_molde(SDL_Surface *molde, const ConsoleConfig *console,
+                       Uint8 *r, Uint8 *g, Uint8 *b) {
+    if (!superficie_valida(molde) || !r || !g || !b) return 0;
+    unsigned hist[3][256];
+    unsigned total = 0;
+    memset(hist, 0, sizeof(hist));
+    for (int y = 0; y < molde->h; ++y)
+        for (int x = 0; x < molde->w; ++x) {
+            const Uint8 *p = pixel(molde, x, y);
+            if (p[3] < 220 || no_painel(console, molde->w, molde->h, x, y)) continue;
+            for (int c = 0; c < 3; ++c) ++hist[c][p[c]];
+            ++total;
+        }
+    if (!total) return 0;
+    *r = (Uint8)mediana(hist[0], total, 128);
+    *g = (Uint8)mediana(hist[1], total, 128);
+    *b = (Uint8)mediana(hist[2], total, 128);
+    return 1;
 }
 
 SDL_Surface *cores_compor(SDL_Surface *molde, SDL_Surface *verso,

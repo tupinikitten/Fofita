@@ -461,6 +461,10 @@ static void desenhar_jogo_modo(size_t index, SDL_Rect pos_molde, int intensidade
             int render_w = (int)(molde_tex_w * escala_molde + 0.5f);
             int render_h = (int)(molde_tex_h * escala_molde + 0.5f);
 
+            /* Cartuchos menores que o encaixe (DS) encolhem pelo centro. */
+            const float fator = console_escala_cartucho(sis);
+            render_w = (int)(render_w * fator + 0.5f);
+            render_h = (int)(render_h * fator + 0.5f);
             pos_molde.x += (pos_molde.w - render_w) / 2;
             pos_molde.y += (pos_molde.h - render_h) / 2;
             pos_molde.w = render_w;

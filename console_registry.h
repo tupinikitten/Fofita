@@ -36,7 +36,15 @@ typedef struct {
     /* Sistemas cujo molde e apenas a frente (sem verso/placa) nao podem usar
        materiais que mostram o interior: transparente, glitter ou brilho. */
     int somente_materiais_solidos;
+    /* Tamanho do cartucho na tela em % do encaixe (0 = 100). O cartucho do DS
+       e fisicamente bem menor que os demais e fica a 70%. */
+    int escala_cartucho_pct;
 } ConsoleConfig;
+
+/* Fator de tela do cartucho (1.0 = encaixe inteiro). */
+static inline float console_escala_cartucho(const ConsoleConfig *c) {
+    return c && c->escala_cartucho_pct > 0 ? c->escala_cartucho_pct / 100.0f : 1.0f;
+}
 
 const ConsoleConfig *console_registry_get_all(size_t *quantidade);
 const ConsoleConfig *console_registry_find_by_extension(const char *extensao);

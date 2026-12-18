@@ -126,7 +126,7 @@ int main(void) {
     } esperado[] = {
         {"atari2600", "assets/atari2600/body/cartridge_base.png", 393,484, 30,34,333,420, 6,5, 1, 0},
         {"nes",       "assets/nes/body/cartridge_base.png",       730,835, 301,30,321,517, 9,0, 0, 1},
-        {"snes",      "assets/snes/body/cartridge_base.png",      699,456, 132,8,438,448, 12,0, 0, 1},
+        {"snes",      "assets/snes/body/cartridge_base.png",      699,456, 132,8,438,196, 15,0, 0, 1},
         {"gb",        "assets/gb/body/cartridge_base.png",        730,835, 119,254,492,433, 18,18, 0, 1},
         {"gbc",       "assets/gbc/body/cartridge_base.png",       730,835, 131,282,468,428, 19,19, 0, 1},
         {"gba",       "assets/gba/body/cartridge_base.png",       598,326, 82,75,433,204, 11,11, 0, 1},
@@ -145,6 +145,12 @@ int main(void) {
         assert(c->raio_cantos_inferiores==esperado[i].rb);
         assert(c->raio_cantos_superiores==esperado[i].rt);
         assert(c->somente_materiais_solidos==esperado[i].solidos);
+        /* Capas de todo console com molde ficam em labels/<id>. */
+        char pasta[64];
+        snprintf(pasta, sizeof(pasta), "labels/%s", c->id);
+        assert(c->pasta_capas && strcmp(c->pasta_capas, pasta)==0);
+        /* Somente o DS e reduzido na tela (70%). */
+        assert(console_escala_cartucho(c) == (strcmp(c->id,"nds")==0 ? 0.7f : 1.0f));
         assert(c->off_x>=0 && c->off_y>=0 && c->label_w>0 && c->label_h>0);
         assert(c->off_x+c->label_w<=c->molde_w);
         assert(c->off_y+c->label_h<=c->molde_h);
