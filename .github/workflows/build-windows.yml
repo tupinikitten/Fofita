@@ -536,7 +536,13 @@ jobs:
 
       # Instalado somente depois do pacote pronto, para nunca entrar nele.
       - name: Instalar OpenGL por software (somente testes)
-        run: pacman -S --noconfirm --needed mingw-w64-x86_64-mesa
+        run: |
+          set -euo pipefail
+          # O cache do setup-msys2 pode restaurar um indice pacman anterior ao
+          # pacote mesa. Atualizar o indice antes de instalar evita
+          # "target not found" em runner com cache antigo.
+          pacman -Syy --noconfirm
+          pacman -S --noconfirm --needed mingw-w64-x86_64-mesa
 
       - name: Testes de GPU com a librashader.dll do pacote (Mesa llvmpipe)
         timeout-minutes: 10
