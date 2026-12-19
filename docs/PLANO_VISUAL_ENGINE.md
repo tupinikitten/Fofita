@@ -492,3 +492,11 @@ Pausa da evolução da prévia não implica desativação. Restauradas geometria
 - **DS:** 70% do encaixe no carrossel, na grade e na previa da janela de cores (campo escala_cartucho_pct).
 - **Editor de cor:** a cor nova parte da cor aplicada ao cartucho ou, no Original, da mediana de cor do corpo do molde (nao mais um azul fixo). Pink agora #DC85B6.
 - **Previa da janela de cores:** volta a respeitar a proporcao do molde (perdida no 4e62ed5).
+
+### Correcoes apos novo teste — 19/12/2026
+
+- **Editor de cor:** a primeira celula (Original) mostra a cor real do molde do console em vez do texto "PNG"; uma cor nova parte dessa mesma cor.
+- **Favoritos:** botao Voltar retirado da grade; a saida e por Esc/Backspace/Tab ou pelo coracao da barra lateral. O coracao do titulo e o do menu rapido agora sao um desenho preenchido e suave.
+- **Menu rapido:** gamepad rosa no preset Colorful; no preset Light o icone do item selecionado usa a cor do painel para contrastar com o circulo claro.
+- **SNES:** a etiqueta cobre a placa de cima ate o rebaixo (132,8,438,258), reduzindo as faixas laterais preenchidas quando a arte e mais quadrada que a area.
+

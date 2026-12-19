@@ -2001,25 +2001,16 @@ static SDL_Rect area_biblioteca(int vw,int vh) {
                       vh-ALTURA_CABECALHO-ALTURA_TITULO-AREA_ANIMACAO_FUTURA};
 }
 
-static SDL_Rect favoritos_voltar(int vw) {
-    return (SDL_Rect){vw-133,48,105,34};
-}
-
 /* Clique em qualquer cartucho lateral move o mesmo indice do titulo. */
 MenuAcao ui_menu_clique(int mx,int my) {
     int vw=0,vh=0;
     obter_tamanho_ui(&vw,&vh);
     if(vw<=0 || vh<=0) return MENU_ACAO_NENHUMA;
     if(tela_biblioteca==BIBLIOTECA_FAVORITOS) {
-        const SDL_Rect voltar=favoritos_voltar(vw);
         const SDL_Point ponto={mx,my};
         SDL_Rect sidebar;
         int lista_y, passo;
         obter_geometria_sidebar(vh,&sidebar,&lista_y,&passo,NULL);
-        if(SDL_PointInRect(&ponto,&voltar)) {
-            ui_menu_fechar_favoritos();
-            return MENU_ACAO_NENHUMA;
-        }
         if(!sidebar_visivel || !SDL_PointInRect(&ponto,&sidebar)) {
             return carousel_clicar_grade(mx,my,area_biblioteca(vw,vh))==2
                 ? MENU_ACAO_INICIAR_JOGO : MENU_ACAO_NENHUMA;
@@ -2463,8 +2454,9 @@ static void desenhar_linha_titulo(int x_area, int vw, int y) {
     SDL_Color sombra_titulo;
     SDL_Color tinta_titulo = cor_legenda_local(faixa_titulo, 0, &sombra_titulo);
     if(favorito)
-        desenhar_icone_fallback(LATERAL_FAVORITOS,
-            (SDL_Rect){faixa_titulo.x-espaco_icone,y-9,22,22},tinta_titulo);
+        ui_shapes_heart(renderer,
+            (SDL_Rect){faixa_titulo.x-espaco_icone,y-9,22,22},
+            (SDL_Color){226,76,134,255});
     ui_texto_desenhar_centro(nome, centro, y - 15, 2,
                              tinta_titulo, sombra_titulo);
 
@@ -2626,10 +2618,7 @@ static void desenhar_faixa_pausa(int centro,int y) {
 }
 
 static void desenhar_favoritos(int vw,int vh) {
-    const UiEstiloJanela estilo=ui_menu_estilo_janela();
-    const SDL_Color sem_sombra={0,0,0,0};
     const SDL_Rect area=area_biblioteca(vw,vh);
-    const SDL_Rect voltar=favoritos_voltar(vw);
     const SDL_Rect coracao={area.x+18,25,30,30};
     if(icones_laterais[LATERAL_FAVORITOS]) {
         SDL_Texture *icone=icones_laterais[LATERAL_FAVORITOS];
@@ -2640,9 +2629,6 @@ static void desenhar_favoritos(int vw,int vh) {
     ui_texto_desenhar("Favoritos",coracao.x+coracao.w+10,
                       ui_texto_y_no_meio(coracao.y+coracao.h/2,2),2,
                       cor_texto_ui(),cor_sombra_ui());
-    desenhar_capsula(voltar,estilo.fundo,estilo.borda);
-    ui_texto_desenhar_centro("Voltar",voltar.x+voltar.w/2,
-                            ui_texto_y_no_meio(voltar.y+voltar.h/2,1),1,estilo.tinta,sem_sombra);
     const ConsoleConfig *console=carousel_console_atual();
     if(console) {
         carousel_desenhar_grade_favoritos(area,modo_console);

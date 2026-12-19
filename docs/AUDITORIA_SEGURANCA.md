@@ -761,3 +761,12 @@ Reposiciona a placa (chipset) no fundo do cartucho em NES, SNES, N64, NDS e GBA 
 - AUD-PERF: cinco PNGs de placa/verso regravados (mesmo tamanho dos moldes, bem abaixo do limite de 64 MiB). A composicao so e refeita ao mudar de cor; a amostragem da cor do cartucho roda uma vez por abertura do editor (uma passada pelo molde).
 - AUD-PRIV: sem novas leituras fora das pastas do aplicativo, sem rede e sem dependencias novas. A pasta antiga assets/<console>/ so e consultada se a de labels/ nao tiver a capa. tools/preparar_camadas_cartucho.py e de uso manual e nao entra no pacote.
 - AUD-GATE: tests/test_console_registry.c passa a exigir labels/<id> em todo console com molde, a etiqueta do SNES (438x196) e a escala so do DS; test_cores e test_imagens preservados. Nao validado: aparencia no aplicativo e CI.
+
+### Revisao incremental — 19/12/2026 — correcoes pos-teste (editor de cor, favoritos, menu rapido, SNES)
+
+Troca o texto "PNG" da primeira cor do editor pela cor real do molde de cada cartucho (e usa a mesma cor como ponto de partida de uma cor nova); retira o botao Voltar da grade de favoritos (a saida segue por Esc/Backspace/Tab e pelo coracao da barra lateral); desenha um coracao preenchido e suave (ui_shapes_heart) no titulo dos jogos favoritados e no item "Adicionar aos favoritos" do menu rapido; no menu rapido, o gamepad do preset Colorful passa ao rosa do destaque e o icone do item selecionado ganha contraste com o circulo de destaque (preset Light); a etiqueta do SNES passa a cobrir a placa superior ate o rebaixo (438x258).
+
+- AUD-PERF: a cor do molde e calculada uma vez por troca de console (uma passada pelo molde); o coracao e uma textura 128 px gerada uma vez por renderer (16 amostras por pixel, fora do loop de quadro). Nao medido em Windows/Switch.
+- AUD-PRIV: sem rede, sem novos arquivos lidos ou gravados, sem dependencias novas.
+- AUD-GATE: tests/test_console_registry.c atualizado para a etiqueta do SNES e tests/test_menu.c adaptado a retirada do botao Voltar (esse teste so roda com GPU, hoje ignorado na CI). Nao validado: aparencia no aplicativo; a altura da etiqueta do SNES foi estimada pela placa do molde e pela proporcao da arte enviada, sem referencia numerica.
+

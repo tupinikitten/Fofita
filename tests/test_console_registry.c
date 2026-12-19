@@ -126,7 +126,7 @@ int main(void) {
     } esperado[] = {
         {"atari2600", "assets/atari2600/body/cartridge_base.png", 393,484, 30,34,333,420, 6,5, 1, 0},
         {"nes",       "assets/nes/body/cartridge_base.png",       730,835, 301,30,321,517, 9,0, 0, 1},
-        {"snes",      "assets/snes/body/cartridge_base.png",      699,456, 132,8,438,196, 15,0, 0, 1},
+        {"snes",      "assets/snes/body/cartridge_base.png",      699,456, 132,8,438,258, 15,0, 0, 1},
         {"gb",        "assets/gb/body/cartridge_base.png",        730,835, 119,254,492,433, 18,18, 0, 1},
         {"gbc",       "assets/gbc/body/cartridge_base.png",       730,835, 131,282,468,428, 19,19, 0, 1},
         {"gba",       "assets/gba/body/cartridge_base.png",       598,326, 82,75,433,204, 11,11, 0, 1},

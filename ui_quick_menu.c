@@ -286,11 +286,7 @@ static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
     if(kind>0 && kind<5 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
     switch(kind) {
     case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
-    case 5:
-        ui_shapes_rounded(r,(SDL_Rect){cx-9,cy-8,11,11},5,c,0);
-        ui_shapes_rounded(r,(SDL_Rect){cx-2,cy-8,11,11},5,c,0);
-        ui_shapes_triangle(r,cx-9,cy-2,cx+9,cy-2,cx,cy+9,c);
-        break;
+    case 5: ui_shapes_heart(r,(SDL_Rect){cx-11,cy-10,22,22},c); break;
     case 1:
         bar(r,cx-1,cy-9,3,12,c);
         ui_shapes_triangle(r,cx-7,cy,cx+7,cy,cx,cy+8,c);
@@ -395,7 +391,8 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         head_x+=64;
     } else {
         ui_shapes_rounded(r,(SDL_Rect){head_x,126,48,48},12,theme.tile,0);
-        ui_shapes_icon(r,"gamepad",(SDL_Rect){head_x+7,133,34,34},theme.text);
+        ui_shapes_icon(r,"gamepad",(SDL_Rect){head_x+7,133,34,34},
+                       ui_menu_preset_ativo()==UI_PRESET_COLORFUL?theme.accent:theme.text);
         head_x+=64;
     }
     txt((page==QUICK_CONSOLE || page==QUICK_CORE || page==QUICK_SETTINGS)?"Configuracoes do console":page==QUICK_MAIN?"Menu rapido":(saving?"Salvar estado":"Carregar estado"),head_x,ui_texto_y_no_meio(147,2),2,theme.text);
@@ -421,7 +418,14 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
             if(on) ui_shapes_rounded(r,row,18,theme.accent,2);
             int cy=row.y+row.h/2;
             ui_shapes_rounded(r,(SDL_Rect){row.x+16,cy-20,40,40},20,on?theme.accent:theme.panel,0);
-            glyph(r,kind,row.x+36,cy,on?(SDL_Color){255,255,255,255}:theme.accent);
+            /* Item selecionado: o icone precisa contrastar com o circulo de
+               destaque (claro no preset Light, rosa/azul nos demais). */
+            SDL_Color tinta_icone=theme.accent;
+            if(on) {
+                int lum=(theme.accent.r*299+theme.accent.g*587+theme.accent.b*114)/1000;
+                tinta_icone=lum>150?theme.panel:(SDL_Color){255,255,255,255};
+            }
+            glyph(r,kind,row.x+36,cy,tinta_icone);
             const char *rotulo=favorito
                 ? (game_favorites_contains(game_session_rom())?"Remover dos favoritos":"Adicionar aos favoritos")
                 : options[i==count-1?4:i];

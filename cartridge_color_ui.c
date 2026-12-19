@@ -58,6 +58,7 @@ static int arraste = ARRASTE_NADA, arraste_linha = 0;
 static CartuchoCamadas camadas;
 static CartuchoVisual previa;
 static int previa_aberta = 0;
+static Uint8 molde_r = 128, molde_g = 128, molde_b = 128; /* cor real do molde */
 static Uint32 previa_atualizada = 0;
 static SDL_Texture *roda = NULL;
 static int roda_lado = 0;
@@ -94,6 +95,9 @@ static void atualizar_console(void) {
     fechar_previa();
     console = novo;
     previa_aberta = console && cartucho_camadas_abrir(&camadas, console);
+    molde_r = molde_g = molde_b = 128;
+    if (previa_aberta)
+        cores_cor_do_molde(camadas.molde, console, &molde_r, &molde_g, &molde_b);
     previa_atualizada = 0;
 }
 
@@ -204,12 +208,7 @@ static void abrir_editor(int indice) {
                                        : cores_do_jogo(rom_atual());
     ed_indice = indice;
     if (indice < 0 && c->material == MAT_ORIGINAL) {
-        Uint8 r = 0, g = 0, b = 0;
-        if (previa_aberta && cores_cor_do_molde(camadas.molde, console, &r, &g, &b)) {
-            ed_r = r; ed_g = g; ed_b = b;
-        } else {
-            ed_r = 128; ed_g = 128; ed_b = 128;
-        }
+        ed_r = molde_r; ed_g = molde_g; ed_b = molde_b;
     } else {
         ed_r = c->r; ed_g = c->g; ed_b = c->b;
     }
@@ -584,9 +583,9 @@ static void ponto(SDL_Renderer *r, int cx, int cy, int raio, SDL_Color c) {
 /* Amostra pequena que sugere o material. */
 static void amostra(SDL_Renderer *r, SDL_Rect a, const CorCartucho *c) {
     if (c->material == MAT_ORIGINAL) {
-        caixa(a, 12, (SDL_Color){150, 150, 156, 255});
-        centro("PNG", a.x + a.w / 2, ui_texto_y_no_meio(a.y + a.h / 2, 1), 1,
-               (SDL_Color){30, 32, 40, 255});
+        /* A cor que o cartucho ja tem de fabrica, sem texto. */
+        caixa(a, 12, (SDL_Color){molde_r, molde_g, molde_b, 255});
+        borda(a, 12, fraca(estilo.tinta, 55), 1);
         return;
     }
     SDL_Color cor = {c->r, c->g, c->b, 255};

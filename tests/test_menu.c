@@ -162,7 +162,10 @@ static bool testar_biblioteca(void) {
               "grade reúne favoritos NES e GB");
     VERIFICAR(ui_menu_tecla(SDLK_RETURN,0)==MENU_ACAO_INICIAR_JOGO,
               "confirmar na grade abre o jogo em foco");
-    VERIFICAR(ui_menu_clique(1195,65)==MENU_ACAO_NENHUMA,"voltar da grade pelo botão");
+    /* O botao Voltar foi retirado: o canto antigo dele nao fecha mais a grade. */
+    VERIFICAR(ui_menu_clique(1195,65)==MENU_ACAO_NENHUMA && carousel_total_visiveis()==2,
+              "sem botao Voltar nos favoritos");
+    VERIFICAR(ui_menu_tecla(SDLK_ESCAPE,0)==MENU_ACAO_NENHUMA,"voltar da grade pelo teclado");
     VERIFICAR(ui_menu_console_atual() && !strcmp(ui_menu_console_atual()->id,"snes"),
               "voltar da grade preserva o sistema do Dashboard");
 
