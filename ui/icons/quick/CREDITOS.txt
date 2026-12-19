@@ -6,6 +6,10 @@ serem coloridos pelo tema em tempo de execucao):
   angle-small-left, gamepad: Uicons by Flaticon - https://www.flaticon.com/uicons
 - arrows-updown, arrows-leftright: "Two arrows icons" created by chehuna -
   https://www.flaticon.com/free-icons/two-arrows (Flaticon)
+- favorite-add, favorite-remove: "Add like icons" created by Delwar018 -
+  https://www.flaticon.com/free-icons/add-like (Flaticon)
+- heart: "Heart icons" created by Magnific -
+  https://www.flaticon.com/free-icons/heart (Flaticon)
 
 Termos de uso do Flaticon (atribuicao obrigatoria no plano gratuito) e a
 compatibilidade com distribuicao publica ainda precisam ser conferidos pelo

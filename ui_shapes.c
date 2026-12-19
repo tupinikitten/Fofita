@@ -47,54 +47,6 @@ static SDL_Texture *icon_texture(SDL_Renderer *r,const char *name) {
     e->renderer=r; e->tex=tex; e->tried=1;
     return tex;
 }
-/* Coracao preenchido: curva implicita (x^2+y^2-1)^3 - x^2*y^3 <= 0, com
-   4x4 amostras por pixel. Textura branca de 128 px, tingida na hora. */
-#define HEART_LADO 128
-static SDL_Texture *heart_tex[4];
-static SDL_Renderer *heart_renderer[4];
-static SDL_Texture *heart_texture(SDL_Renderer *r) {
-    int livre=-1;
-    for(int i=0;i<4;++i) {
-        if(heart_renderer[i]==r && heart_tex[i]) return heart_tex[i];
-        if(livre<0 && !heart_tex[i]) livre=i;
-    }
-    if(livre<0) return NULL;
-    SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,HEART_LADO,HEART_LADO,32,SDL_PIXELFORMAT_RGBA32);
-    if(!s) return NULL;
-    if(SDL_LockSurface(s)!=0) {SDL_FreeSurface(s);return NULL;}
-    for(int y=0;y<HEART_LADO;++y) {
-        Uint8 *linha=(Uint8*)s->pixels+(size_t)y*s->pitch;
-        for(int x=0;x<HEART_LADO;++x) {
-            int dentro=0;
-            for(int sy=0;sy<4;++sy)
-                for(int sx=0;sx<4;++sx) {
-                    float fx=((x+(sx+0.5f)/4.0f)/HEART_LADO*2.0f-1.0f)*1.28f;
-                    float fy=(1.0f-(y+(sy+0.5f)/4.0f)/HEART_LADO*2.0f)*1.28f+0.10f;
-                    float a=fx*fx+fy*fy-1.0f;
-                    if(a*a*a-fx*fx*fy*fy*fy<=0.0f) ++dentro;
-                }
-            Uint8 *p=linha+x*4;
-            p[0]=p[1]=p[2]=255;
-            p[3]=(Uint8)(dentro*255/16);
-        }
-    }
-    SDL_UnlockSurface(s);
-    SDL_Texture *tex=SDL_CreateTextureFromSurface(r,s);
-    SDL_FreeSurface(s);
-    if(!tex) return NULL;
-    SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND);
-    SDL_SetTextureScaleMode(tex,SDL_ScaleModeLinear);
-    heart_tex[livre]=tex; heart_renderer[livre]=r;
-    return tex;
-}
-void ui_shapes_heart(SDL_Renderer *r,SDL_Rect area,SDL_Color c) {
-    if(!r || area.w<=0 || area.h<=0) return;
-    SDL_Texture *tex=heart_texture(r);
-    if(!tex) return;
-    SDL_SetTextureColorMod(tex,c.r,c.g,c.b);
-    SDL_SetTextureAlphaMod(tex,c.a);
-    SDL_RenderCopy(r,tex,NULL,&area);
-}
 int ui_shapes_icon(SDL_Renderer *r,const char *name,SDL_Rect area,SDL_Color c) {
     if(!r || !name || area.w<=0 || area.h<=0) return 0;
     SDL_Texture *tex=icon_texture(r,name);
@@ -121,10 +73,6 @@ void ui_shapes_close(void) {
         cache[i].tex=NULL;
     }
     cache_count=cache_next=0;
-    for(int i=0;i<4;++i) {
-        if(heart_tex[i]) SDL_DestroyTexture(heart_tex[i]);
-        heart_tex[i]=NULL; heart_renderer[i]=NULL;
-    }
 }
 static SDL_Texture *make_texture(SDL_Renderer *r,int w,int h,int radius,SDL_Color c,int border) {
     for(int i=0;i<cache_count;++i) {

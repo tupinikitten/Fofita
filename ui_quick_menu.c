@@ -282,11 +282,13 @@ static void tray(SDL_Renderer *r,int cx,int cy,SDL_Color c) {
     bar(r,cx+7,cy+4,3,8,c);
 }
 static void glyph(SDL_Renderer *r,int kind,int cx,int cy,SDL_Color c) {
-    static const char *const names[]={NULL,"save","download","exit","settings-sliders"};
-    if(kind>0 && kind<5 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
+    static const char *const names[]={NULL,"save","download","exit","settings-sliders",
+                                     "favorite-add","favorite-remove"};
+    if(kind>0 && kind<7 && ui_shapes_icon(r,names[kind],(SDL_Rect){cx-12,cy-12,24,24},c)) return;
     switch(kind) {
     case 0: ui_shapes_triangle(r,cx-5,cy-8,cx-5,cy+8,cx+8,cy,c); break;
-    case 5: ui_shapes_heart(r,(SDL_Rect){cx-11,cy-10,22,22},c); break;
+    case 5: bar(r,cx-9,cy-1,19,3,c); bar(r,cx,cy-10,3,19,c); break;
+    case 6: bar(r,cx-9,cy-1,19,3,c); break;
     case 1:
         bar(r,cx-1,cy-9,3,12,c);
         ui_shapes_triangle(r,cx-7,cy,cx+7,cy,cx,cy+8,c);
@@ -412,7 +414,7 @@ void ui_quick_menu_draw(SDL_Renderer *r) {
         for(int i=0;i<count;i++) {
             bool favorito=i==count-2;
             SDL_Rect row={328,214+i*(count==6?56:66),624,count==6?48:58};
-            int kind=favorito?5:(i==count-1)?3:(i==3?4:i);
+            int kind=favorito?(game_favorites_contains(game_session_rom())?6:5):(i==count-1)?3:(i==3?4:i);
             bool on=i==main_choice;
             ui_shapes_rounded(r,row,18,on?theme.selected:theme.tile,0);
             if(on) ui_shapes_rounded(r,row,18,theme.accent,2);

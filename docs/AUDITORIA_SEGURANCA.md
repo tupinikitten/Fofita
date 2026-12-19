@@ -770,3 +770,11 @@ Troca o texto "PNG" da primeira cor do editor pela cor real do molde de cada car
 - AUD-PRIV: sem rede, sem novos arquivos lidos ou gravados, sem dependencias novas.
 - AUD-GATE: tests/test_console_registry.c atualizado para a etiqueta do SNES e tests/test_menu.c adaptado a retirada do botao Voltar (esse teste so roda com GPU, hoje ignorado na CI). Nao validado: aparencia no aplicativo; a altura da etiqueta do SNES foi estimada pela placa do molde e pela proporcao da arte enviada, sem referencia numerica.
 
+### Revisao incremental — 19/12/2026 — icones de favoritos (PNG do Flaticon)
+
+Troca o coracao desenhado por codigo (ui_shapes_heart, removido) por icones PNG enviados pela usuaria: no menu rapido, "favorite-add" (coracao com +) ou "favorite-remove" (coracao com −) conforme o jogo ja esteja ou nao nos favoritos; ao lado do titulo, "heart" (contorno) com a mesma tinta e sombra do texto do titulo. Creditos de autoria acrescentados em ui/icons/quick/CREDITOS.txt.
+
+- AUD-PERF: tres PNGs de 96x96 (alguns KB) carregados sob demanda e mantidos no cache de icones (13 de 16 vagas); sem custo por quadro alem do desenho do icone.
+- AUD-PRIV: sem rede, sem novas leituras fora de ui/icons/quick, sem dependencias novas.
+- AUD-GATE: os icones sao convertidos para branco com transparencia para serem tingidos pelo tema. A licenca do Flaticon (atribuicao no plano gratuito) continua pendente de conferencia pelo mantenedor antes de distribuicao publica; CREDITOS.txt nao e aprovacao de licenca. Nao validado: aparencia no aplicativo.
+

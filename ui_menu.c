@@ -2453,10 +2453,13 @@ static void desenhar_linha_titulo(int x_area, int vw, int y) {
                               titulo_largura, ui_texto_altura(2) };
     SDL_Color sombra_titulo;
     SDL_Color tinta_titulo = cor_legenda_local(faixa_titulo, 0, &sombra_titulo);
-    if(favorito)
-        ui_shapes_heart(renderer,
-            (SDL_Rect){faixa_titulo.x-espaco_icone,y-9,22,22},
-            (SDL_Color){226,76,134,255});
+    if(favorito) {
+        /* Mesma tinta e sombra do titulo, para seguir a paleta da fonte. */
+        const SDL_Rect coracao={faixa_titulo.x-espaco_icone,y-10,24,24};
+        if(sombra_titulo.a)
+            ui_shapes_icon(renderer,"heart",(SDL_Rect){coracao.x+1,coracao.y+2,coracao.w,coracao.h},sombra_titulo);
+        ui_shapes_icon(renderer,"heart",coracao,tinta_titulo);
+    }
     ui_texto_desenhar_centro(nome, centro, y - 15, 2,
                              tinta_titulo, sombra_titulo);
 

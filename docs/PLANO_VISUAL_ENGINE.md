@@ -499,4 +499,4 @@ Pausa da evolução da prévia não implica desativação. Restauradas geometria
 - **Favoritos:** botao Voltar retirado da grade; a saida e por Esc/Backspace/Tab ou pelo coracao da barra lateral. O coracao do titulo e o do menu rapido agora sao um desenho preenchido e suave.
 - **Menu rapido:** gamepad rosa no preset Colorful; no preset Light o icone do item selecionado usa a cor do painel para contrastar com o circulo claro.
 - **SNES:** a etiqueta cobre a placa de cima ate o rebaixo (132,8,438,258), reduzindo as faixas laterais preenchidas quando a arte e mais quadrada que a area.
-
+- **Icones de favoritos (19/12/2026):** menu rapido usa coracao com + (adicionar) ou − (remover); o titulo dos jogos favoritados usa o coracao de contorno na tinta e sombra do texto do titulo.

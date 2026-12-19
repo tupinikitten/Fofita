@@ -14,8 +14,6 @@ void ui_shapes_triangle(SDL_Renderer *r,int x1,int y1,int x2,int y2,int x3,int y
    "color". Devolve 0 se o arquivo nao existir (o chamador desenha o reserva).
    Apenas nomes fixos do codigo: nunca passe texto vindo do usuario. */
 int ui_shapes_icon(SDL_Renderer *r,const char *name,SDL_Rect area,SDL_Color color);
-/* Coracao preenchido e suave (favoritos), tingido por "color". */
-void ui_shapes_heart(SDL_Renderer *r,SDL_Rect area,SDL_Color color);
 /* Tecla com icone no lugar do rotulo; devolve a largura desenhada. */
 int ui_shapes_keycap_icon(SDL_Renderer *r,const char *name,int x,int y,SDL_Color fill,SDL_Color ink);
 /* Libera as texturas; chamar antes de destruir o renderer. */
