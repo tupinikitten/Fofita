@@ -206,6 +206,16 @@ int main(void) {
     prova.caminho_core=NULL;
     assert(console_registry_core_preferido(&prova,true)==legado);
     for(size_t i=0;i<3;++i) assert(remove(fixtures[i])==0);
+    /* Todo console tem arte de cabecalho (ui/consoles/<id>_icon.png). */
+    static const char *const ids_icone[]={"atari2600","nes","snes","gb","gbc","gba","n64",
+        "nds","sms","gamegear","genesis","ps1","psp","dreamcast"};
+    for(size_t i=0;i<sizeof(ids_icone)/sizeof(ids_icone[0]);++i) {
+        const ConsoleConfig *c=find_id(ids_icone[i]);
+        assert(c && c->caminho_icone);
+        FILE *f=fopen(c->caminho_icone,"rb");
+        assert(f);
+        if(f) fclose(f);
+    }
     puts("B1: registro e selecao de cores OK");
     return 0;
 }

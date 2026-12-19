@@ -34,3 +34,11 @@ aplicativo ou use o submenu para atualizar os pacotes de consoles.
 
 Pacotes opcionais de usuarios continuam em `ui/consoles/styles/` e usam
 a mesma otimizacao. Nao ha necessidade de mover as artes oficiais para la.
+
+## Artes atuais (19/12/2026)
+
+As 14 artes do cabecalho (atari2600, nes, snes, gb, gbc, gba, n64, nds, sms,
+gamegear, genesis, ps1, psp, dreamcast) foram recortadas ate a borda do
+desenho (sem margem transparente) para terem tamanho visual parecido. Nomes:
+`<id>_icon.png`; o NDS usa `ds_icon.png`. O cabecalho mostra ate 5 consoles
+por vez, sem setas e sem contador; os icones nao selecionados sao opacos.

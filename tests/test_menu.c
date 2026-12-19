@@ -93,20 +93,13 @@ static void testar_lista_consoles(void) {
         tecla(SDLK_RIGHT);
     }
     VERIFICAR(ui_menu_console_atual()==&all[0],"volta ao primeiro console");
-    /* A faixa tem menos espaco do que 14 slots: mouse chega aos ultimos
-       sistemas pelas setas e seleciona os icones sem precisar de teclado. */
-    for(size_t i=1;i<count;++i) {
-        VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique avancar");
-        VERIFICAR(ui_menu_console_atual()==&all[i],"mouse avancar: %s",all[i].id);
-    }
-    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique volta inicio");
-    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse circula");
-    VERIFICAR(ui_menu_clique(104,60)==MENU_ACAO_NENHUMA,"clique anterior");
-    VERIFICAR(ui_menu_console_atual()==&all[count-1],"mouse retorna Dreamcast");
-    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"clique inicio novamente");
-    VERIFICAR(ui_menu_console_atual()==&all[0],"mouse reinicia selecao");
-    /* No layout inicial, o segundo slot representa NES. */
-    VERIFICAR(ui_menu_clique(343,35)==MENU_ACAO_NENHUMA,"clique NES");
+    /* O cabecalho nao tem mais setas: clicar nas pontas nao navega. */
+    VERIFICAR(ui_menu_clique(FOFITA_UI_W-26,60)==MENU_ACAO_NENHUMA,"sem seta de avancar");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"clique na ponta direita nao navega");
+    VERIFICAR(ui_menu_clique(104,60)==MENU_ACAO_NENHUMA,"sem seta de voltar");
+    VERIFICAR(ui_menu_console_atual()==&all[0],"clique na ponta esquerda nao navega");
+    /* Faixa de 5 slots de 112 px centrada na area: o segundo slot e o NES. */
+    VERIFICAR(ui_menu_clique(567,35)==MENU_ACAO_NENHUMA,"clique NES");
     VERIFICAR(ui_menu_console_atual()==&all[1],"selecao direta NES");
     tecla(SDLK_LEFT);
     tecla(SDLK_h);

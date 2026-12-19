@@ -39,6 +39,7 @@
 #define AREA_ANIMACAO_FUTURA 104
 #define SLOT_W 112
 #define SLOT_H 58
+#define CABECALHO_SLOTS 5
 #define ICONE_MAX_W 84
 #define ICONE_MAX_H 54
 #define SETA_TAM 24
@@ -1973,15 +1974,16 @@ static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
     }
     return MENU_ACAO_NENHUMA;
 }
-/* Mesma geometria para desenho e mouse: a faixa comporta menos de 14
-   consoles. Reservar as pontas para navegar sem depender de teclado. */
+/* Mesma geometria para desenho e mouse. A faixa mostra ate CABECALHO_SLOTS
+   consoles (extensao tirada do menu default); sem setas nem contador, a
+   navegacao e por teclado/controle ou clicando no icone. */
 typedef struct {
     int inicio, mostrados, x0;
-    SDL_Rect esquerda, direita;
 } CabecalhoLayout;
 static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
     CabecalhoLayout g={0};
-    int max_slots=(largura_area-112)/SLOT_W;
+    int max_slots=largura_area/SLOT_W;
+    if(max_slots>CABECALHO_SLOTS) max_slots=CABECALHO_SLOTS;
     if(max_slots<1) max_slots=1;
     if(total_visiveis>max_slots) {
         g.inicio=sel-max_slots/2;
@@ -1991,8 +1993,6 @@ static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
     g.mostrados=total_visiveis-g.inicio;
     if(g.mostrados>max_slots) g.mostrados=max_slots;
     g.x0=x_area+(largura_area-g.mostrados*SLOT_W)/2;
-    g.esquerda=(SDL_Rect){x_area+4,38,44,46};
-    g.direita=(SDL_Rect){x_area+largura_area-48,38,44,46};
     return g;
 }
 
@@ -2069,12 +2069,7 @@ MenuAcao ui_menu_clique(int mx,int my) {
     if(consoles_cabecalho_visivel && my>=0 && my<ALTURA_CABECALHO &&
        mx>=SIDEBAR_RECOLHIDA && mx<vw && total_visiveis>0) {
         CabecalhoLayout g=cabecalho_layout(SIDEBAR_RECOLHIDA,vw-SIDEBAR_RECOLHIDA);
-        SDL_Point ponto={mx,my};
-        if(total_visiveis>g.mostrados && SDL_PointInRect(&ponto,&g.esquerda)) {
-            foco=FOCO_CABECALHO; trocar_console(-1); ui_som_tocar(UI_SOM_NAVEGACAO);
-        } else if(total_visiveis>g.mostrados && SDL_PointInRect(&ponto,&g.direita)) {
-            foco=FOCO_CABECALHO; trocar_console(1); ui_som_tocar(UI_SOM_NAVEGACAO);
-        } else if(mx>=g.x0 && mx<g.x0+g.mostrados*SLOT_W) {
+        if(mx>=g.x0 && mx<g.x0+g.mostrados*SLOT_W) {
             int novo=g.inicio+(mx-g.x0)/SLOT_W;
             foco=FOCO_CABECALHO;
             if(novo!=sel) { sel=novo; aplicar_selecao(); ui_som_tocar(UI_SOM_NAVEGACAO); }
@@ -2377,18 +2372,6 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
 
     CabecalhoLayout g=cabecalho_layout(x_area,vw);
     int inicio=g.inicio, mostrados=g.mostrados, x0=g.x0;
-    if(total_visiveis>mostrados) {
-        ui_texto_desenhar_centro("<",g.esquerda.x+g.esquerda.w/2,
-                                 ui_texto_y_no_meio(g.esquerda.y+g.esquerda.h/2,3),3,
-                                 cor_texto_ui(),cor_sombra_ui());
-        ui_texto_desenhar_centro(">",g.direita.x+g.direita.w/2,
-                                 ui_texto_y_no_meio(g.direita.y+g.direita.h/2,3),3,
-                                 cor_texto_ui(),cor_sombra_ui());
-    }
-    char contador[32];
-    snprintf(contador,sizeof(contador),"%d/%d",sel+1,total_visiveis);
-    ui_texto_desenhar_centro(contador,g.esquerda.x+g.esquerda.w/2,7,1,
-                             cor_texto_ui(),cor_sombra_ui());
     const int y0 = 6;
 
     for (int k = 0; k < mostrados; ++k) {
@@ -2405,7 +2388,7 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
 
         if (item->icone) {
             desenhar_encaixado(item->icone, item->icone_w, item->icone_h,
-                               caixa_icone, selecionado ? 255 : 175);
+                               caixa_icone, 255);
         } else {
             /* Sem icone: mostra o identificador do console. */
             char sigla[TAM_ID];

@@ -778,3 +778,11 @@ Troca o coracao desenhado por codigo (ui_shapes_heart, removido) por icones PNG 
 - AUD-PRIV: sem rede, sem novas leituras fora de ui/icons/quick, sem dependencias novas.
 - AUD-GATE: os icones sao convertidos para branco com transparencia para serem tingidos pelo tema. A licenca do Flaticon (atribuicao no plano gratuito) continua pendente de conferencia pelo mantenedor antes de distribuicao publica; CREDITOS.txt nao e aprovacao de licenca. Nao validado: aparencia no aplicativo.
 
+### Revisao incremental — 19/12/2026 — carrossel de consoles (icones novos, sem setas/contador/transparencia)
+
+Substitui as artes dos 8 consoles que ja tinham icone e adiciona icone para snes, n64, sms, gamegear, genesis e dreamcast (14 PNGs em ui/consoles, recortados ate a borda do desenho). No cabecalho: icones nao selecionados deixam de ser translucidos, o contador "n/total" e as setas "<" ">" (e suas areas de clique) saem, e a faixa mostra ate 5 consoles (CABECALHO_SLOTS), extensao tirada do menu default enviado. A navegacao continua por teclado/controle e por clique no icone. A pedido da usuaria, areas de clique das setas foram removidas junto com o desenho.
+
+- AUD-PERF: os PNGs maiores (ate 1,3 mil px) sao reduzidos na carga pela rotina existente (media de area) e ficam como textura compacta; sem custo novo por quadro (menos desenho: sem texto de contador/setas).
+- AUD-PRIV: sem rede nem novos caminhos de leitura alem de ui/consoles/<id>_icon.png ja usados.
+- AUD-GATE: test_console_registry agora exige icone existente para os 14 consoles; test_menu (so com GPU, hoje ignorado na CI) foi adaptado a falta das setas e ao novo layout de 5 slots. Nao validado: aparencia no aplicativo, nem o desempenho no Switch.
+
