@@ -786,3 +786,11 @@ Substitui as artes dos 8 consoles que ja tinham icone e adiciona icone para snes
 - AUD-PRIV: sem rede nem novos caminhos de leitura alem de ui/consoles/<id>_icon.png ja usados.
 - AUD-GATE: test_console_registry agora exige icone existente para os 14 consoles; test_menu (so com GPU, hoje ignorado na CI) foi adaptado a falta das setas e ao novo layout de 5 slots. Nao validado: aparencia no aplicativo, nem o desempenho no Switch.
 
+### Revisao incremental — 25/12/2026 — pacotes de icones de consoles (linhas)
+
+Adiciona tres pacotes opcionais em ui/consoles/styles (`linhas-colorful`, `linhas-light`, `linhas-dark`), cada um com os 14 PNGs `<id>_icon.png` dos consoles registrados, gerados a partir da arte enviada pela usuaria (traco engrossado, recorte ate a borda, lado maior de ate 540 px). Nao ha mudanca de codigo: o carregamento e o de pacotes pessoais ja existente (ui_menu.c, `pacote_contem_icone_console`). Documentado em ui/consoles/styles/README.md. O pacote padrao continua sendo o oficial de ui/consoles.
+
+- AUD-PERF: 42 PNGs de ate 72 KB cada (cerca de 1,3 MB no total, nenhum perto do limite de 64 MiB). So o pacote escolhido e lido, e cada arte e reduzida na carga pela rotina existente (168 x 108 px); sem custo novo por quadro.
+- AUD-PRIV: sem rede, sem novos caminhos de leitura e sem dependencias; os nomes dos pacotes seguem a validacao existente (`nome_pacote_valido`).
+- AUD-GATE: nao validado no aplicativo (aparencia, selecao do pacote em Customizacao > Consoles) nem os testes da suite, que dependem de SDL2; validado apenas que os PNGs abrem, tem canal alfa e dimensoes dentro de `img_dim`. Licenca: arte da propria usuaria, sem material de terceiros.
+

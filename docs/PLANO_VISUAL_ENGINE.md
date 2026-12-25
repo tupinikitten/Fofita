@@ -501,3 +501,4 @@ Pausa da evolução da prévia não implica desativação. Restauradas geometria
 - **SNES:** a etiqueta cobre a placa de cima ate o rebaixo (132,8,438,258), reduzindo as faixas laterais preenchidas quando a arte e mais quadrada que a area.
 - **Icones de favoritos (19/12/2026):** menu rapido usa coracao com + (adicionar) ou − (remover); o titulo dos jogos favoritados usa o coracao de contorno na tinta e sombra do texto do titulo.
 - **Carrossel de consoles (19/12/2026):** 14 artes novas em ui/consoles; icones opacos; sem contador e sem setas; faixa de 5 consoles centrada, como no menu default.
+- **Pacotes de icones de consoles (25/12/2026):** `linhas-colorful`, `linhas-light` e `linhas-dark` em ui/consoles/styles, com os 14 consoles; escolha em Customizacao > Consoles.
