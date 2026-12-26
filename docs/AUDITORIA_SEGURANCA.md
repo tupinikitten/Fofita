@@ -794,3 +794,11 @@ Adiciona tres pacotes opcionais em ui/consoles/styles (`linhas-colorful`, `linha
 - AUD-PRIV: sem rede, sem novos caminhos de leitura e sem dependencias; os nomes dos pacotes seguem a validacao existente (`nome_pacote_valido`).
 - AUD-GATE: nao validado no aplicativo (aparencia, selecao do pacote em Customizacao > Consoles) nem os testes da suite, que dependem de SDL2; validado apenas que os PNGs abrem, tem canal alfa e dimensoes dentro de `img_dim`. Licenca: arte da propria usuaria, sem material de terceiros.
 
+
+### Revisao incremental — 25/12/2026 — pilula e L1/R1 no carrossel de consoles
+
+Desenha uma pilula translucida (mesmo vidro da barra lateral) atras dos icones do cabecalho, com selecao em capsula e as teclas L1/R1 nas pontas; nova opcao "Fundo do carrossel: Pilula / Somente icones" (chave `console_pill=` em fofita.cfg, padrao ligado). L1/R1 do controle (mapeados para `-`/`=` pelo frontend) e cliques nas teclas trocam de console. Remove o contador "(n)" de "Atualizar pacotes" nas duas telas e renomeia "Consoles" para "Carrossel de consoles".
+
+- AUD-PERF: tres retangulos arredondados e dois textos curtos por quadro; sem alocacao nem leitura de disco novas.
+- AUD-PRIV: sem rede nem novos caminhos; apenas uma chave inteira nova no arquivo de configuracao, lida com atoi.
+- AUD-GATE: nao compilado nem executado neste ambiente (faltam os headers do SDL2); a suite de testes nao foi rodada. Pendente: conferir no aplicativo a aparencia, o clique em L1/R1 e o modal com 5 linhas.

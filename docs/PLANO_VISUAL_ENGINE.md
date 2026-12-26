@@ -502,3 +502,5 @@ Pausa da evolução da prévia não implica desativação. Restauradas geometria
 - **Icones de favoritos (19/12/2026):** menu rapido usa coracao com + (adicionar) ou − (remover); o titulo dos jogos favoritados usa o coracao de contorno na tinta e sombra do texto do titulo.
 - **Carrossel de consoles (19/12/2026):** 14 artes novas em ui/consoles; icones opacos; sem contador e sem setas; faixa de 5 consoles centrada, como no menu default.
 - **Pacotes de icones de consoles (25/12/2026):** `linhas-colorful`, `linhas-light` e `linhas-dark` em ui/consoles/styles, com os 14 consoles; escolha em Customizacao > Consoles.
+
+- **Pilula e L1/R1 no carrossel de consoles (25/12/2026):** pilula padrao atras do cabecalho (opcao "Fundo do carrossel" em Customizacao > Carrossel de consoles), teclas L1/R1 nas pontas, selecao em capsula, sem contador em "Atualizar pacotes". Nao validado no aplicativo.

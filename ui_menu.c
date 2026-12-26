@@ -40,6 +40,12 @@
 #define SLOT_W 112
 #define SLOT_H 58
 #define CABECALHO_SLOTS 5
+#define CAB_PILULA_Y 12
+#define CAB_PILULA_H 66
+#define CAB_PAD 12
+#define CAB_GAP 10
+#define CAB_TECLA_W 38
+#define CAB_TECLA_H 30
 #define ICONE_MAX_W 84
 #define ICONE_MAX_H 54
 #define SETA_TAM 24
@@ -119,6 +125,7 @@ static int tela_estilo_lateral = 0;
 static int opcao_estilo_lateral = 0;
 static int sidebar_pilula = 1;
 static int consoles_cabecalho_visivel = 1;
+static int consoles_pilula = 1;
 #define MAX_PACOTES_USUARIO 32
 #define TAM_PACOTE 48
 static char pacotes_usuario[MAX_PACOTES_USUARIO][TAM_PACOTE];
@@ -135,7 +142,7 @@ static char pacotes_consoles[MAX_PACOTES_USUARIO][TAM_PACOTE];
 static int total_pacotes_consoles = 0;
 #define TOTAL_OPCOES_APARENCIA 7
 #define TOTAL_OPCOES_LATERAL 6
-#define TOTAL_OPCOES_CONSOLES 4
+#define TOTAL_OPCOES_CONSOLES 5
 #define TOTAL_OPCOES_VISUALIZACAO 6
 static int tela_previa_wallpaper = 0;
 static int preview_indice = 0;
@@ -399,6 +406,8 @@ static void carregar_config(void) {
             sidebar_pilula=atoi(linha+13)!=0;
         } else if (strncmp(linha,"console_strip=",14)==0) {
             consoles_cabecalho_visivel=atoi(linha+14)!=0;
+        } else if (strncmp(linha,"console_pill=",13)==0) {
+            consoles_pilula=atoi(linha+13)!=0;
         } else if (strncmp(linha,"console_icon_pack=",18)==0) {
             snprintf(pacote_consoles,sizeof(pacote_consoles),
                      "%s",linha+18);
@@ -462,6 +471,7 @@ static void salvar_config(void) {
     fprintf(f,"sidebar_pack=%s\nsidebar_pill=%d\nconsole_strip=%d\n",
             pacote_usuario_selecionado,sidebar_pilula,
             consoles_cabecalho_visivel);
+    fprintf(f,"console_pill=%d\n",consoles_pilula);
     fprintf(f,"console_icon_pack=%s\n",pacote_consoles);
 
     if(!config_finalizar(f,temp,ARQUIVO_CONFIG,1))
@@ -1441,12 +1451,13 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
                 if(!consoles_cabecalho_visivel && foco==FOCO_CABECALHO)
                     foco=FOCO_CARROSSEL;
                 break;
-            case 2:
+            case 2: consoles_pilula=!consoles_pilula; break;
+            case 3:
                 escanear_pacotes_consoles();
                 recarregar_icones_consoles();
                 ui_menu_aviso("Pacotes de consoles atualizados");
                 break;
-            case 3: tela_estilo_consoles=0; break;
+            case 4: tela_estilo_consoles=0; break;
             }
             salvar_config();
         }
@@ -1701,6 +1712,13 @@ MenuAcao ui_menu_tecla(SDL_Keycode tecla, Uint16 modificadores) {
         ui_game_view_get()==GAME_VIEW_CARD && carousel_total_visiveis()>0) {
         if (ui_cards_iniciar_edicao(obter_caminho_jogo_atual()))
             ui_som_tocar(UI_SOM_TROCA);
+        return MENU_ACAO_NENHUMA;
+    }
+
+    /* L1/R1 (mapeados para - e = pelo frontend) trocam de console. */
+    if ((tecla==SDLK_MINUS || tecla==SDLK_EQUALS) && total_visiveis>1) {
+        trocar_console(tecla==SDLK_MINUS?-1:+1);
+        ui_som_tocar(UI_SOM_NAVEGACAO);
         return MENU_ACAO_NENHUMA;
     }
 
@@ -1979,10 +1997,14 @@ static MenuAcao efeito_clique(int x,int y,int vw,int vh) {
    navegacao e por teclado/controle ou clicando no icone. */
 typedef struct {
     int inicio, mostrados, x0;
+    int y0;                 /* topo dos slots */
+    SDL_Rect pilula;        /* w==0 sem pilula */
+    SDL_Rect l1, r1;
 } CabecalhoLayout;
 static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
     CabecalhoLayout g={0};
-    int max_slots=largura_area/SLOT_W;
+    const int reserva=consoles_pilula ? 2*(CAB_TECLA_W+CAB_GAP+CAB_PAD) : 0;
+    int max_slots=(largura_area-reserva)/SLOT_W;
     if(max_slots>CABECALHO_SLOTS) max_slots=CABECALHO_SLOTS;
     if(max_slots<1) max_slots=1;
     if(total_visiveis>max_slots) {
@@ -1993,6 +2015,15 @@ static CabecalhoLayout cabecalho_layout(int x_area,int largura_area) {
     g.mostrados=total_visiveis-g.inicio;
     if(g.mostrados>max_slots) g.mostrados=max_slots;
     g.x0=x_area+(largura_area-g.mostrados*SLOT_W)/2;
+    g.y0=6;
+    if(consoles_pilula) {
+        g.y0=CAB_PILULA_Y+(CAB_PILULA_H-SLOT_H)/2;
+        g.pilula=(SDL_Rect){g.x0-CAB_PAD,CAB_PILULA_Y,
+                            g.mostrados*SLOT_W+2*CAB_PAD,CAB_PILULA_H};
+        int ty=CAB_PILULA_Y+(CAB_PILULA_H-CAB_TECLA_H)/2;
+        g.l1=(SDL_Rect){g.pilula.x-CAB_GAP-CAB_TECLA_W,ty,CAB_TECLA_W,CAB_TECLA_H};
+        g.r1=(SDL_Rect){g.pilula.x+g.pilula.w+CAB_GAP,ty,CAB_TECLA_W,CAB_TECLA_H};
+    }
     return g;
 }
 
@@ -2069,6 +2100,11 @@ MenuAcao ui_menu_clique(int mx,int my) {
     if(consoles_cabecalho_visivel && my>=0 && my<ALTURA_CABECALHO &&
        mx>=SIDEBAR_RECOLHIDA && mx<vw && total_visiveis>0) {
         CabecalhoLayout g=cabecalho_layout(SIDEBAR_RECOLHIDA,vw-SIDEBAR_RECOLHIDA);
+        if(consoles_pilula && g.mostrados>0 && my>=g.l1.y && my<g.l1.y+g.l1.h) {
+            int dir=(mx>=g.l1.x && mx<g.l1.x+g.l1.w)?-1:
+                    (mx>=g.r1.x && mx<g.r1.x+g.r1.w)?1:0;
+            if(dir) { foco=FOCO_CABECALHO; trocar_console(dir); ui_som_tocar(UI_SOM_NAVEGACAO); return MENU_ACAO_NENHUMA; }
+        }
         if(mx>=g.x0 && mx<g.x0+g.mostrados*SLOT_W) {
             int novo=g.inicio+(mx-g.x0)/SLOT_W;
             foco=FOCO_CABECALHO;
@@ -2357,6 +2393,7 @@ static void desenhar_encaixado(SDL_Texture *tex, int w, int h, SDL_Rect caixa, U
     SDL_SetTextureAlphaMod(tex, 255);
 }
 
+static void contorno_selecao_esp(SDL_Rect r,int raio,SDL_Color cor,float esp);
 static void desenhar_cabecalho(int x_area, int largura_area) {
     int vw = largura_area;
 
@@ -2372,7 +2409,40 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
 
     CabecalhoLayout g=cabecalho_layout(x_area,vw);
     int inicio=g.inicio, mostrados=g.mostrados, x0=g.x0;
-    const int y0 = 6;
+    const int y0 = g.y0;
+    const int com_pilula = consoles_pilula;
+
+    if (com_pilula) {
+        const Preset preset = preset_ativo();
+        SDL_Color vidro = preset==PRESET_LIGHT ? (SDL_Color){25,37,73,142}
+                                               : (SDL_Color){221,238,251,148};
+        SDL_Color borda = preset==PRESET_LIGHT ? (SDL_Color){218,231,255,100}
+                                               : (SDL_Color){255,255,255,153};
+        arredondado((SDL_Rect){g.pilula.x+2,g.pilula.y+3,g.pilula.w,g.pilula.h},
+                    g.pilula.h/2,(SDL_Color){12,23,45,22},0);
+        desenhar_capsula(g.pilula,vidro,borda);
+        const SDL_Rect teclas[2]={g.l1,g.r1};
+        const char *nomes[2]={"L1","R1"};
+        for(int t=0;t<2;++t) {
+            arredondado(teclas[t],10,vidro,0);
+            arredondado(teclas[t],10,borda,1);
+            ui_texto_desenhar_centro(nomes[t],teclas[t].x+teclas[t].w/2,
+                                     teclas[t].y+(teclas[t].h-ui_texto_altura(2))/2,
+                                     2,cor_texto_ui(),cor_sombra_ui());
+        }
+        /* Selecao em capsula, como no menu lateral. */
+        int ks=sel-inicio;
+        if(ks>=0 && ks<mostrados) {
+            SDL_Rect cap={x0+ks*SLOT_W+6,g.pilula.y+6,SLOT_W-12,g.pilula.h-12};
+            SDL_Color destaque=(preset==PRESET_LIGHT)?(SDL_Color){255,255,255,60}
+                                                     :(SDL_Color){255,255,255,110};
+            arredondado(cap,cap.h/2,destaque,0);
+            contorno_selecao_esp(cap,cap.h/2,
+                                 foco==FOCO_CABECALHO?(SDL_Color){255,255,255,235}
+                                                      :(SDL_Color){255,255,255,150},
+                                 foco==FOCO_CABECALHO?3.0f:2.0f);
+        }
+    }
 
     for (int k = 0; k < mostrados; ++k) {
         int pos = inicio + k;
@@ -2400,6 +2470,7 @@ static void desenhar_cabecalho(int x_area, int largura_area) {
                                      cor_texto_ui(), cor_sombra_ui());
         }
 
+        if (com_pilula) continue; /* na pilula nao ha legenda */
         /* Nome curto (id em maiusculas) embaixo de cada icone; o selecionado ganha destaque. */
         char rotulo[TAM_ID];
         snprintf(rotulo, sizeof(rotulo), "%s", item->cfg->id);
@@ -2891,7 +2962,7 @@ void ui_menu_desenhar(void) {
         arredondado(painel,25,fundo,0);
         arredondado(painel,25,borda,1);
         const char *cabecalho=modal==MODAL_CONTROLES?"CONTROLES":modal==MODAL_BARRA_LATERAL?"BARRA LATERAL":
-                              modal==MODAL_CONSOLES?"CONSOLES":
+                              modal==MODAL_CONSOLES?"CARROSSEL DE CONSOLES":
                               modal==MODAL_JOGOS?"VISUALIZACAO DOS JOGOS":
                               modal==MODAL_WALLPAPERS?"WALLPAPERS":
                               modal==MODAL_CUSTOMIZACAO?"CUSTOMIZAÇÃO":
@@ -2964,8 +3035,7 @@ void ui_menu_desenhar(void) {
                              sidebar_pilula?"Pilula":"Somente icones");
                     break;
                 case 4:
-                    snprintf(nome,sizeof(nome),"Atualizar pacotes (%d)",
-                             total_pacotes_usuario);
+                    snprintf(nome,sizeof(nome),"Atualizar pacotes");
                     break;
                 default: snprintf(nome,sizeof(nome),"Voltar"); break;
                 }
@@ -2982,8 +3052,11 @@ void ui_menu_desenhar(void) {
                              consoles_cabecalho_visivel?"Mostrar":"Ocultar");
                     break;
                 case 2:
-                    snprintf(nome,sizeof(nome),"Atualizar pacotes (%d)",
-                             total_pacotes_consoles);
+                    snprintf(nome,sizeof(nome),"Fundo do carrossel: %s",
+                             consoles_pilula?"Pilula":"Somente icones");
+                    break;
+                case 3:
+                    snprintf(nome,sizeof(nome),"Atualizar pacotes");
                     break;
                 default: snprintf(nome,sizeof(nome),"Voltar"); break;
                 }
@@ -3044,7 +3117,7 @@ void ui_menu_desenhar(void) {
                 selecionado=opcao_aparencia==i;
                 switch(i) {
                 case 0: snprintf(nome,sizeof(nome),"Barra lateral"); break;
-                case 1: snprintf(nome,sizeof(nome),"Consoles"); break;
+                case 1: snprintf(nome,sizeof(nome),"Carrossel de consoles"); break;
                 case 2: snprintf(nome,sizeof(nome),"Visualizacao dos jogos"); break;
                 case 3:
                     snprintf(nome,sizeof(nome),"Cor dos titulos: %s",

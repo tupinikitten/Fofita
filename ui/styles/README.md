@@ -66,6 +66,6 @@ O menu **Customizacao > Barra lateral** concentra todas as preferencias deste co
 - **Fundo lateral:** Pilula ou Somente icones;
 - **Atualizar pacotes** e **Voltar**.
 
-A visibilidade da faixa superior de consoles foi movida para **Customizacao > Consoles**, junto da escolha dos icones personalizados de consoles. O menu da barra lateral nao altera mais esse controle.
+A visibilidade da faixa superior de consoles foi movida para **Customizacao > Carrossel de consoles**, junto da escolha dos icones personalizados de consoles. O menu da barra lateral nao altera mais esse controle.
 
 Essas preferencias nao alteram as ROMs, o backend, os cartuchos nem as capas dos cards. Os pacotes de cada usuario podem ficar apenas na pasta local da Fofita; nao e necessario inclui-los no GitHub.
